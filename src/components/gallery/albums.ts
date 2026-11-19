@@ -58,7 +58,7 @@ const parseSummary = (v: unknown): AlbumSummary | null => {
   // Checked like any photo's: its id and file go into URLs.
   const photo = parseMediaItem({ ...cover, platform: "-" });
   if (!photo) return null;
-  const { id, file, width, height, rotation } = photo;
+  const { id, file, width, height, rotation, kind } = photo;
   return {
     id: o.id,
     title,
@@ -66,7 +66,14 @@ const parseSummary = (v: unknown): AlbumSummary | null => {
     count:
       typeof o.count === "number" && Number.isInteger(o.count) ? o.count : 0,
     period: formatPeriod(dateKey(o.first), dateKey(o.last)),
-    cover: { id, file, width, height, ...(rotation ? { rotation } : {}) },
+    cover: {
+      id,
+      file,
+      width,
+      height,
+      ...(rotation ? { rotation } : {}),
+      ...(kind ? { kind } : {}),
+    },
     replacedTag: str(o.replaced_tag),
   };
 };

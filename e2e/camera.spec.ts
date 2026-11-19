@@ -19,7 +19,7 @@ test("camera: the caption links a photo to its camera page", async ({
 }) => {
   await page.goto("/");
   const images = page.getByTestId("gallery-image");
-  await expect(images).toHaveCount(5, { timeout: 10000 });
+  await expect(images).toHaveCount(6, { timeout: 10000 });
 
   // The caption (and its link) only takes clicks while the tile is hovered.
   const tile = page
@@ -187,7 +187,7 @@ test("camera: the site's links lead to every photo", async ({ page }) => {
   await page.goto("/camera/pentax-sp/");
   await goToPlace(page, "写真");
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByTestId("gallery-image")).toHaveCount(5, {
+  await expect(page.getByTestId("gallery-image")).toHaveCount(6, {
     timeout: 10000,
   });
   await expect(page.getByTestId("camera-header")).toHaveCount(0);
@@ -263,13 +263,13 @@ test("camera: an unknown ?camera= on a photo link is ignored", async ({
   // The photo URL opens it over every photo.
   await page.goto("/photo/reaxxxxxxb/?camera=no-such-camera");
   await expect(page.getByTestId("overlay")).toBeVisible({ timeout: 10000 });
-  await expect(page.getByTestId("gallery-image")).toHaveCount(5);
+  await expect(page.getByTestId("gallery-image")).toHaveCount(6);
   await expect(page.getByTestId("camera-header")).toHaveCount(0);
   // It leaves the address, and closing goes to the whole gallery.
   await expect(page).toHaveURL(/\/photo\/reaxxxxxxb\/$/);
   await page.getByTestId("overlay").click({ position: { x: 5, y: 5 } });
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByTestId("gallery-image")).toHaveCount(5);
+  await expect(page.getByTestId("gallery-image")).toHaveCount(6);
 
   // On the gallery, too.
   await page.goto("/?camera=no-such-camera&tag=night");
@@ -293,7 +293,7 @@ test("camera filter: picks a camera on the gallery, with tags, in the URL", asyn
 }) => {
   await page.goto("/");
   const images = page.getByTestId("gallery-image");
-  await expect(images).toHaveCount(5, { timeout: 10000 });
+  await expect(images).toHaveCount(6, { timeout: 10000 });
   const button = page.getByTestId("camera-filter-button");
   const list = page.getByRole("listbox", { name: "カメラ" });
   await expect(list).toBeHidden();
@@ -304,7 +304,7 @@ test("camera filter: picks a camera on the gallery, with tags, in the URL", asyn
   // shown at "model", most photos first, with their kind.
   const options = list.getByRole("option");
   await expect(options).toHaveText([
-    "すべてのカメラ5",
+    "すべてのカメラ6",
     "VirtualLens2バーチャルカメラ2",
     /^PENTAX SP.*1$/,
   ]);
@@ -358,7 +358,7 @@ test("camera filter: picks a camera on the gallery, with tags, in the URL", asyn
   await expect(button).toHaveText("カメラ");
   await chip(page, "Neos VR").click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(images).toHaveCount(5);
+  await expect(images).toHaveCount(6);
 });
 
 test("camera filter: the tags' counts follow it after a tag was pressed", async ({
@@ -369,7 +369,7 @@ test("camera filter: the tags' counts follow it after a tag was pressed", async 
   const tag = chip(page, "VRChat");
   await tag.click();
   await expect(tag).toHaveAttribute("aria-pressed", "true");
-  await expect(tag).toHaveText("VRChat3");
+  await expect(tag).toHaveText("VRChat4");
 
   await page.getByTestId("camera-filter-button").click();
   await page.getByRole("option", { name: /VirtualLens2/ }).click();
@@ -377,7 +377,7 @@ test("camera filter: the tags' counts follow it after a tag was pressed", async 
   await expect(tag).toHaveText("VRChat2");
 
   await page.getByRole("button", { name: "カメラの絞り込みを解除" }).click();
-  await expect(tag).toHaveText("VRChat3");
+  await expect(tag).toHaveText("VRChat4");
 });
 
 test("camera filter: chosen and cleared with the keyboard", async ({
@@ -385,7 +385,7 @@ test("camera filter: chosen and cleared with the keyboard", async ({
 }) => {
   await page.goto("/");
   const images = page.getByTestId("gallery-image");
-  await expect(images).toHaveCount(5, { timeout: 10000 });
+  await expect(images).toHaveCount(6, { timeout: 10000 });
   const button = page.getByTestId("camera-filter-button");
   const list = page.getByRole("listbox", { name: "カメラ" });
   const active = () =>
@@ -400,7 +400,7 @@ test("camera filter: chosen and cleared with the keyboard", async ({
   await button.focus();
   await page.keyboard.press("Enter");
   await expect(list).toBeFocused();
-  await expect.poll(active).toBe("すべてのカメラ5");
+  await expect.poll(active).toBe("すべてのカメラ6");
   await page.keyboard.press("ArrowDown");
   await expect.poll(active).toMatch(/^VirtualLens2/);
   await page.keyboard.press("Escape");
@@ -423,10 +423,10 @@ test("camera filter: chosen and cleared with the keyboard", async ({
   await page.keyboard.press(" ");
   await expect.poll(active).toMatch(/^PENTAX SP/);
   await page.keyboard.press("Home");
-  await expect.poll(active).toBe("すべてのカメラ5");
+  await expect.poll(active).toBe("すべてのカメラ6");
   await page.keyboard.press(" ");
   await expect(page).toHaveURL(/\/$/);
-  await expect(images).toHaveCount(5);
+  await expect(images).toHaveCount(6);
 
   // The × is the next stop after the chip, and clears it.
   await page.keyboard.press("ArrowDown");
@@ -460,7 +460,7 @@ test.describe("camera filter on a touch screen", () => {
   test("chosen and cleared by tapping", async ({ page }) => {
     await page.goto("/");
     const images = page.getByTestId("gallery-image");
-    await expect(images).toHaveCount(5, { timeout: 10000 });
+    await expect(images).toHaveCount(6, { timeout: 10000 });
     const button = page.getByTestId("camera-filter-button");
     const list = page.getByRole("listbox", { name: "カメラ" });
 
@@ -493,7 +493,7 @@ test.describe("camera filter on a touch screen", () => {
     expect((await clear.boundingBox())?.height).toBeGreaterThanOrEqual(40);
     await clear.tap();
     await expect(page).toHaveURL(/\/$/);
-    await expect(images).toHaveCount(5);
+    await expect(images).toHaveCount(6);
   });
 });
 

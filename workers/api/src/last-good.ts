@@ -69,9 +69,10 @@ export const LATEST_KEY = `${BASE}/latest`;
  * not; an outage right after such a deploy answers 503 until the entries
  * are built again. 2: a photo is a camera picture only while it is public.
  * 3: a photo's tags leave out the ones it hides (media.tag_visibility,
- * admin 0021).
+ * admin 0021). 4: videos are photos too, with `kind`, `duration_ms` and,
+ * for the image Worker, `play` (admin 0025).
  */
-export const ANSWER_RULES = "3";
+export const ANSWER_RULES = "4";
 
 /** The cache key of an entry. */
 export const dataKey = (version: string, name: string): string =>
