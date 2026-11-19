@@ -18,7 +18,12 @@ import {
   PHOTO_META_PARSER_DATE,
   type XmpSummary,
 } from "./photo-meta";
-import { DISPLAY_CONTENT_TYPE, DISPLAY_DIR, type UploadInit } from "./upload";
+import {
+  DISPLAY_CONTENT_TYPE,
+  DISPLAY_DIR,
+  NOT_IMAGE,
+  type UploadInit,
+} from "./upload";
 import { rotationOf, type Rotation } from "@shared/resized/rotation";
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
@@ -441,6 +446,7 @@ export const initEditUpload = async (
 ): Promise<EditInitOutcome> => {
   const [photo, sameRows] = await db.batch<{
     id: number;
+    kind?: string;
     media_id?: number;
     role?: string;
     status?: string;
@@ -450,7 +456,7 @@ export const initEditUpload = async (
   }>([
     db
       .prepare(
-        `SELECT id FROM media WHERE id = ?1 AND status = 'ready' AND trashed_at IS NULL`,
+        `SELECT id, kind FROM media WHERE id = ?1 AND status = 'ready' AND trashed_at IS NULL`,
       )
       .bind(mediaId),
     db
@@ -468,6 +474,17 @@ export const initEditUpload = async (
       message: "この写真はもうありません。再読み込みしてください",
       retry: false,
     };
+  }
+  // A video has no retouched files, and is none (0025).
+  if ((photo.results ?? [])[0].kind === "video") {
+    return {
+      kind: "conflict",
+      message: "動画にはレタッチした画像を追加できません",
+      retry: false,
+    };
+  }
+  if (init.kind === "video") {
+    return { kind: "conflict", message: NOT_IMAGE, retry: false };
   }
   const same = (sameRows.results ?? [])[0];
   if (same) {

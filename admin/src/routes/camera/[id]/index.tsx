@@ -74,6 +74,7 @@ import {
   UploadPanel,
   useUploader,
 } from "~/components/uploader";
+import { IMAGE_ACCEPT } from "~/lib/upload";
 import { getUploadConfig } from "~/lib/b2";
 import { deleteAllVersions, DeletePermissionError } from "~/lib/b2-delete";
 import {
@@ -1172,6 +1173,7 @@ export default component$(() => {
                   uploader={uploader}
                   dir={cameraImageDir(camera.slug)}
                   label="アップロード"
+                  accept={IMAGE_ACCEPT}
                   class="shrink-0"
                 />
               )}

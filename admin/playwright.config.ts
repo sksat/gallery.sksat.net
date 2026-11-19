@@ -10,7 +10,8 @@ const port = Number(process.env.ADMIN_E2E_PORT) || 5175;
 // file name order. The groups take about the same time: keep them so when a
 // spec grows (the job times are in the CI run). Unset: all specs.
 const groups: Record<string, string[]> = {
-  selection: ["selection"],
+  // upload-video adds rows; it runs after selection's counts.
+  selection: ["selection", "upload-video"],
   upload: ["upload"],
   // With the firefox project (its upload.spec.ts drops) in CI.
   "upload-rule": ["upload-rule"],

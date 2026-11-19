@@ -26,6 +26,9 @@ export type MediaFileRow = {
   tags: string;
   /** How it is turned for display (0022): its tile's image URL. */
   rotation: number;
+  /** 0025: a video's tile shows a play mark with its length. */
+  kind: "image" | "video";
+  duration_ms: number | null;
 };
 
 export type FilesParams = {
@@ -68,7 +71,7 @@ export const filesQuery = (
   }
   const whereSql = ` WHERE ${where.join(" AND ")}`;
   return {
-    sql: `SELECT id, file, path, platform, visibility, size, metadata_visibility, timestamp, camera_id, tags, rotation FROM media${whereSql} ORDER BY path LIMIT ?`,
+    sql: `SELECT id, file, path, platform, visibility, size, metadata_visibility, timestamp, camera_id, tags, rotation, kind, duration_ms FROM media${whereSql} ORDER BY path LIMIT ?`,
     args: [...args, params.limit + 1],
   };
 };
@@ -178,7 +181,7 @@ export const folderRange = (folder: string): [string, string] => {
  * (Left to itself the planner may pick the status or trash index, which
  * reads every photo.)
  */
-export const PHOTOS_UNDER_SQL = `SELECT id, file, path, platform, visibility, size, metadata_visibility, timestamp, camera_id, tags, rotation
+export const PHOTOS_UNDER_SQL = `SELECT id, file, path, platform, visibility, size, metadata_visibility, timestamp, camera_id, tags, rotation, kind, duration_ms
   FROM media INDEXED BY idx_media_path_live
   WHERE trashed_at IS NULL AND path >= ?1 AND path < ?2 AND +status = 'ready'
   ORDER BY path LIMIT ?3`;

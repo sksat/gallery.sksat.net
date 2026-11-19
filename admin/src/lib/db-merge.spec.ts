@@ -554,6 +554,30 @@ describe("findSimilarPhoto", () => {
     expect(await findSimilarPhoto(db, "/y/other_DxO.png", 99, hint)).toBeNull();
   });
 
+  it("never a video (0025), as a phone names a live photo's two files", async () => {
+    const { raw, db } = setup();
+    raw.exec(`
+      INSERT INTO media (id, file, path, platform, public_id, kind) VALUES
+        (10, '/p/IMG_1.mov', '/p/IMG_1.mov', 'Real', '5678923456', 'video'),
+        (11, '/p/IMG_1_DxO.jpg', '/p/IMG_1_DxO.jpg', 'Real', '6789234567', 'image')`);
+    const hint = { timestamp: null, creatorTool: null };
+    expect(await findSimilarPhoto(db, "/p/IMG_1.jpg", 99, hint)).toBeNull();
+    // Nor a pair to merge, and refused when asked for.
+    expect(
+      (await listMergeCandidates(db)).map((c) => c.original.id),
+    ).not.toContain(10);
+    for (const [into, from] of [
+      [10, 11],
+      [11, 10],
+    ]) {
+      await expect(mergePhotos(db, { into, from })).rejects.toThrow(
+        "動画は統合できません",
+      );
+    }
+    expect(photo(raw, 10)).toBeDefined();
+    expect(photo(raw, 11)).toBeDefined();
+  });
+
   it("reads a range of the live paths per name", () => {
     const { raw } = setup();
     for (const l of similarLookups(`${DIR}/a_DxO.jpg`)) {

@@ -69,10 +69,15 @@ import {
   type SelKey,
 } from "~/lib/selection";
 import { formatDecimalBytes } from "~/lib/storage";
-import type { MediaPlatform, Visibility } from "~/lib/types";
+import { thumbVideo, type MediaPlatform, type Visibility } from "~/lib/types";
 import { tagsWithFields } from "~/lib/bulk-tag-field";
 import { ContextMenu, type MenuItem } from "./context-menu";
-import { photoActions, photoCommandOf, photoMenuItems } from "./photo-actions";
+import {
+  onlyVideos,
+  photoActions,
+  photoCommandOf,
+  photoMenuItems,
+} from "./photo-actions";
 import { InlineName } from "./inline-name";
 import { CameraGlyph, CameraOverlay } from "./camera-label";
 import { PlatformBadge } from "./platform-badge";
@@ -119,6 +124,9 @@ export type FileTile = {
   tags: string[];
   /** How it is turned for display (0022): its thumbnail's URL. */
   rotation: number;
+  /** 0025: a video shows a play mark with its length. */
+  kind: "image" | "video";
+  duration_ms: number | null;
 };
 
 type Props = {
@@ -1389,6 +1397,8 @@ export const FileBrowser = component$<Props>(
         { kind: "separator", id: "s1" },
         ...photoMenuItems(actionsFor(pickedPhotos, folders.length > 0), {
           none: !photos,
+          // (A folder's photos are not known yet.)
+          videos: folders.length === 0 && onlyVideos(pickedPhotos),
         }),
         { kind: "separator", id: "s2" },
         {
@@ -1962,6 +1972,7 @@ export const FileBrowser = component$<Props>(
                           <Thumb
                             file={f.file}
                             rotation={f.rotation}
+                            video={thumbVideo(f)}
                             platform={f.platform}
                             imageBase={imageBase}
                             variant="list"
@@ -2037,6 +2048,7 @@ export const FileBrowser = component$<Props>(
                             <Thumb
                               file={f.file}
                               rotation={f.rotation}
+                              video={thumbVideo(f)}
                               platform={f.platform}
                               imageBase={imageBase}
                               variant="list"
@@ -2046,7 +2058,10 @@ export const FileBrowser = component$<Props>(
                               visibility={f.visibility}
                               class="absolute top-1.5 left-1.5 shadow-sm"
                             />
-                            <CameraOverlay name={f.camera_name} />
+                            <CameraOverlay
+                              name={f.camera_name}
+                              video={thumbVideo(f) !== null}
+                            />
                           </span>
                           {/* Two lines, broken anywhere: VRChat names only
                               differ near the end. */}

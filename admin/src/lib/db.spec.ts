@@ -260,6 +260,16 @@ describe("listMedia", () => {
     ]);
   });
 
+  it("tells a video and its length (0025)", async () => {
+    const raw = migratedSqlite();
+    raw.exec(`INSERT INTO media (file, platform, kind, duration_ms) VALUES
+      ('/a.mp4', 'Real', 'video', 2000), ('/b.png', 'Real', 'image', NULL)`);
+    const { rows } = await listMedia(sqliteD1(raw), { limit: 10, offset: 0 });
+    expect(
+      Object.fromEntries(rows.map((r) => [r.file, [r.kind, r.duration_ms]])),
+    ).toEqual({ "/a.mp4": ["video", 2000], "/b.png": ["image", null] });
+  });
+
   it("pages before joining, and keeps the page's order", async () => {
     const { rows } = await listMedia(setup(), { limit: 2, offset: 1 });
     expect(rows.map((r) => [r.id, r.camera_name])).toEqual([

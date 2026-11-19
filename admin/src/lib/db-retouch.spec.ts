@@ -319,6 +319,34 @@ describe("uploading an edit", () => {
     });
   });
 
+  it("adds nothing to a video, and no video to a photo (0025)", async () => {
+    const { raw, db } = setup();
+    raw.exec("UPDATE media SET kind = 'video' WHERE id = 2");
+    expect(await initEditUpload(db, 2, init())).toMatchObject({
+      kind: "conflict",
+      message: "動画にはレタッチした画像を追加できません",
+    });
+    expect(
+      await initEditUpload(
+        db,
+        1,
+        init({
+          file: "/r/a.mp4",
+          contentType: "video/mp4",
+          kind: "video",
+        }),
+      ),
+    ).toMatchObject({
+      kind: "conflict",
+      message: "PNG / JPEG ではありません",
+    });
+    expect(
+      raw
+        .prepare("SELECT 1 FROM media_file WHERE status = 'uploading'")
+        .all(),
+    ).toEqual([]);
+  });
+
   it("numbers a taken name and refuses bytes another file has", async () => {
     const { db } = setup();
     expect(

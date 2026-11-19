@@ -1,3 +1,4 @@
+import { formatDuration } from "@shared/video/format";
 import { $, component$, useSignal, useTask$, type QRL } from "@builder.io/qwik";
 import {
   Form,
@@ -988,7 +989,10 @@ const MediaFields = component$<{
             row={row}
             kind={platformOf(platforms, row.platform).kind}
             defaults={defaults}
-            onReset$={onReset$}
+            // Not for a video: its file is read only as it is uploaded.
+            // (Decided here: not a plain QRL as the page's prop, it would
+            // re-render these fields with the page.)
+            onReset$={row.kind === "video" ? undefined : onReset$}
             pictures={pictures}
           />
         </fieldset>
@@ -1638,19 +1642,37 @@ export default component$(() => {
         viewerOpen={viewerOpen}
         onApply$={applyPending}
         onUndo$={undoPending}
-        onRotate$={(by) => rotate.submit({ by })}
+        // A video is not turned: its copy plays as it is.
+        onRotate$={
+          row.kind === "video" ? undefined : $((by) => rotate.submit({ by }))
+        }
         rotating={rotate.isRunning || undoRotation.isRunning}
         toast={toast}
         onToastAction$={undoLast}
+        video={
+          row.kind === "video"
+            ? {
+                hasPoster: row.has_poster === true,
+                durationMs: row.duration_ms,
+                playUrl: `/play/${row.id}/`,
+              }
+            : null
+        }
       />
       {/* How the photo is shown: its file never changes. */}
-      <div role="group" aria-label="写真の向き" class="flex justify-end gap-2">
-        <RotateButtons
-          disabled={rotate.isRunning || undoRotation.isRunning}
-          onRotate$={(by) => rotate.submit({ by })}
-          class={toolbarButton}
-        />
-      </div>
+      {row.kind !== "video" && (
+        <div
+          role="group"
+          aria-label="写真の向き"
+          class="flex justify-end gap-2"
+        >
+          <RotateButtons
+            disabled={rotate.isRunning || undoRotation.isRunning}
+            onRotate$={(by) => rotate.submit({ by })}
+            class={toolbarButton}
+          />
+        </div>
+      )}
 
       <div class={[card, "p-5 text-sm"]}>
         <dl
@@ -1668,6 +1690,20 @@ export default component$(() => {
               <span class={muted}>なし</span>
             )}
           </dd>
+          {row.kind === "video" && (
+            <>
+              <dt class={["font-medium", muted]}>動画</dt>
+              <dd data-testid="video-info" class="tabular-nums">
+                {[
+                  row.duration_ms !== null && formatDuration(row.duration_ms),
+                  row.width && row.height && `${row.width} × ${row.height}`,
+                  row.video_codec,
+                ]
+                  .filter(Boolean)
+                  .join("・") || <span class={muted}>不明</span>}
+              </dd>
+            </>
+          )}
           <dt class={["font-medium", muted]}>公開 URL</dt>
           <dd class="min-w-0 break-all">
             {/* Private photos have no working public URL; show it as text. */}
@@ -1751,21 +1787,24 @@ export default component$(() => {
         </button>
       </div>
 
-      <PhotoFiles
-        key={row.id}
-        files={media.value.files}
-        incomplete={media.value.incompleteEdits}
-        photoFile={row.file}
-        rotation={row.rotation}
-        platform={row.platform}
-        imageBase={previewBase}
-        uploader={uploader}
-        dir={dir}
-        canUpload={media.value.canUpload && !row.trashed_at}
-        onShow$={onShowFile}
-        onTrash$={onTrashFile}
-        onDeleteIncomplete$={onDeleteIncompleteFile}
-      />
+      {/* A video has no retouched versions: nothing to choose. */}
+      {row.kind !== "video" && (
+        <PhotoFiles
+          key={row.id}
+          files={media.value.files}
+          incomplete={media.value.incompleteEdits}
+          photoFile={row.file}
+          rotation={row.rotation}
+          platform={row.platform}
+          imageBase={previewBase}
+          uploader={uploader}
+          dir={dir}
+          canUpload={media.value.canUpload && !row.trashed_at}
+          onShow$={onShowFile}
+          onTrash$={onTrashFile}
+          onDeleteIncomplete$={onDeleteIncompleteFile}
+        />
+      )}
 
       <Form
         // A fresh form (and dirty state) per photo when prev/next reuse
@@ -1957,8 +1996,11 @@ export default component$(() => {
       </section>
       {/* Keyed: prev/next ask for the other photo's numbers afresh. */}
       <PhotoAccess key={row.public_id} public_id={row.public_id} />
-      {/* Keyed: prev/next start closed, on the other photo's file. */}
-      <FileMetadata key={row.id} id={row.id} file={row.file} />
+      {/* Keyed: prev/next start closed, on the other photo's file. (It reads
+            images only.) */}
+      {row.kind !== "video" && (
+        <FileMetadata key={row.id} id={row.id} file={row.file} />
+      )}
       {/* While the viewer is open, it shows the toast over itself. */}
       {!viewerOpen.value && <Toast toast={toast} onAction$={undoLast} />}
       {/* A file dropped anywhere on the page is added as a retouched
@@ -1967,7 +2009,9 @@ export default component$(() => {
         page
         uploader={uploader}
         dir={dir}
-        enabled={media.value.canUpload && !row.trashed_at}
+        enabled={
+          media.value.canUpload && !row.trashed_at && row.kind !== "video"
+        }
         label="ここにドロップしてレタッチした画像を追加"
         onProblem$={(message) => {
           toast.value = { tone: "error", message };

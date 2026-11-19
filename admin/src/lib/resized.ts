@@ -44,6 +44,7 @@ import {
   claimedSource as sharedClaimedSource,
   finishCopies,
   isMade,
+  SOURCE_JOINS,
   sourcesOf,
   waitingArgs,
   waitingSql,
@@ -519,17 +520,7 @@ export const wantedCards = async (
         .prepare(
           `SELECT m.id, m.public_id, m.file, m.rotation, m.resized_at,
              src.id AS source_id
-           FROM media m
-           JOIN media_file shown ON shown.id = COALESCE(m.active_file_id,
-             (SELECT o.id FROM media_file o
-              WHERE o.media_id = m.id AND o.role = 'original'))
-             AND shown.media_id = m.id
-           JOIN media_file src ON src.id = COALESCE(
-             (SELECT dc.id FROM media_file dc
-              WHERE dc.source_file_id = shown.id AND dc.role = 'display'
-                AND dc.status = 'ready' AND dc.media_id = m.id
-              ORDER BY dc.id DESC LIMIT 1),
-             shown.id)
+           FROM media m ${SOURCE_JOINS}
            WHERE m.public_id IN (SELECT value FROM json_each(?1))
              AND m.status = 'ready' AND m.trashed_at IS NULL`,
         )

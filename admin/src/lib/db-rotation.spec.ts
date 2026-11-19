@@ -162,6 +162,16 @@ describe("rotatePhotos / restoreRotations", () => {
     });
   });
 
+  it("leaves a video among the photos as it is (0025)", async () => {
+    const { raw, db } = setup();
+    raw.exec("UPDATE media SET kind = 'video' WHERE id = 2");
+    const previous = await rotatePhotos(db, [1, 2], 90);
+    expect(previous.map((p) => p.id)).toEqual([1]);
+    expect(rows(raw).map((r) => r.rotation)).toEqual([90, 270, 0]);
+    expect(rows(raw)[1].resized_at).not.toBeNull();
+    expect(await rotatePhotos(db, [2], 90)).toEqual([]);
+  });
+
   it("does nothing for no photo", async () => {
     const { db } = setup();
     expect(await rotatePhotos(db, [], 90)).toEqual([]);

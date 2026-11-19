@@ -34,6 +34,8 @@ export type PreviousRotation = {
 /**
  * Turn the live photos `ids` by `by` degrees clockwise, each from its own
  * rotation. Returns what each had, read in the same batch as the update.
+ * A video (0025) is left as it is: it plays from a copy of its file, which
+ * no rotation here would turn.
  */
 export const rotatePhotos = async (
   db: D1Database,
@@ -51,7 +53,8 @@ export const rotatePhotos = async (
       .prepare(
         `SELECT p.id, f.id AS file_id, f.rotation
          FROM (SELECT id, active_file_id FROM media
-               WHERE id IN (SELECT value FROM json_each(?1)) AND ${LIVE_PHOTO}) p
+               WHERE id IN (SELECT value FROM json_each(?1)) AND ${LIVE_PHOTO}
+                 AND kind = 'image') p
          JOIN media_file f ON f.id = COALESCE(p.active_file_id,
            (SELECT o.id FROM media_file o
             WHERE o.media_id = p.id AND o.role = 'original'))
@@ -62,7 +65,8 @@ export const rotatePhotos = async (
       .prepare(
         `UPDATE media SET rotation = (rotation + ?2 + 360) % 360,
            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-         WHERE id IN (SELECT value FROM json_each(?1)) AND ${LIVE_PHOTO}`,
+         WHERE id IN (SELECT value FROM json_each(?1)) AND ${LIVE_PHOTO}
+           AND kind = 'image'`,
       )
       .bind(json, by),
     contentVersionStatement(db),

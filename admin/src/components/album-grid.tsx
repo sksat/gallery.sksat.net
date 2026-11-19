@@ -10,6 +10,7 @@ import { Link } from "@builder.io/qwik-city";
 import { notShownInAlbum, type AlbumVisibility } from "@shared/album/album";
 import { dropIndex, moveBefore, NOT_SHOWN_LABELS } from "~/lib/album";
 import type { AlbumPhoto } from "~/lib/db-album";
+import { thumbVideo } from "~/lib/types";
 import { Thumb } from "./thumb";
 import { muted } from "./ui";
 
@@ -315,6 +316,7 @@ export const AlbumGrid = component$<Props>(
                       file={p.file}
                       platform={p.platform}
                       rotation={p.rotation}
+                      video={thumbVideo(p)}
                       imageBase={imageBase}
                       variant="list"
                       class={
