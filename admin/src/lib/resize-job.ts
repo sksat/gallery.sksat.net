@@ -7,6 +7,7 @@
 
 import type { ClaimedPhoto } from "./resized";
 import type { CardCaption } from "@shared/resized/resized";
+import type { Rotation } from "@shared/resized/rotation";
 import type { WantedCard } from "./resized";
 import { ResizeError, type MadeCopy } from "./resize-make";
 
@@ -15,8 +16,15 @@ export type ResizeDeps = {
   claim(ids?: number[]): Promise<{ photos: ClaimedPhoto[]; more: boolean }>;
   /** The claimed photo's file; ResizeError when there is none. */
   fetchFile(p: ClaimedPhoto): Promise<Blob>;
-  /** Make the copies; ResizeError when this browser cannot. */
-  make(file: Blob, caption: CardCaption | null): Promise<MadeCopy[]>;
+  /**
+   * Make the copies, turned by `rotation` (0022); ResizeError when this
+   * browser cannot.
+   */
+  make(
+    file: Blob,
+    caption: CardCaption | null,
+    rotation: Rotation,
+  ): Promise<MadeCopy[]>;
   /** Store them; false when the claim was lost (nothing stored). */
   store(p: ClaimedPhoto, copies: MadeCopy[]): Promise<boolean>;
   /** The copies cannot be made here: try again in a day. */
@@ -54,7 +62,7 @@ export const runResize = async (
       // file (a display copy) has its file fetched.
       const file =
         local && p.source.role === "original" ? local : await deps.fetchFile(p);
-      const copies = await deps.make(file, p.caption);
+      const copies = await deps.make(file, p.caption, p.rotation);
       if (await deps.store(p, copies)) {
         run.made++;
         deps.onMade?.();

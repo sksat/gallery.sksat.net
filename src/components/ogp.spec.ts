@@ -79,6 +79,12 @@ describe("photoOgp", () => {
     });
   });
 
+  it("names a turned photo's rotation in its card URL", () => {
+    expect(photoOgp(worker, { ...vrchat, rotation: 90 }).image?.url).toBe(
+      "https://gallery.sksat.net/img/vrcxxxxxxa?size=og&r=90",
+    );
+  });
+
   it("treats the platform as a tag and omits a missing camera", () => {
     // In the photo's own offset (here UTC), like the gallery and the page.
     expect(photoOgp(worker, real).description).toBe(

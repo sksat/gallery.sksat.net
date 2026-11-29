@@ -45,6 +45,16 @@ describe("imageUrl", () => {
   it("adds the slash for a file without a leading one", () => {
     expect(imageUrl(BASE, "a.png", "w1200")).toBe(`${BASE}/w1200/a.png`);
   });
+
+  it("names a turned photo's rotation", () => {
+    expect(imageUrl(BASE, "/a.png", "h240", 90)).toBe(
+      `${BASE}/h240/a.png?r=90`,
+    );
+    expect(imageUrl(BASE, "/a.png", "h240", 0)).toBe(`${BASE}/h240/a.png`);
+    expect(srcSet(BASE, "/a.png", LIST_CANDIDATES, 270)).toBe(
+      `${BASE}/h240/a.png?r=270 1x, ${BASE}/h480/a.png?r=270 2x`,
+    );
+  });
 });
 
 describe("srcSet", () => {

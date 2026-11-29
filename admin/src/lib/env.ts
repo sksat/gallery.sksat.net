@@ -23,6 +23,8 @@ export type AdminImages = {
     file: string,
     preset: string,
     accept: string | null,
+    /** How the photo is turned for display (0022). */
+    rotation?: number,
   ): Promise<Response>;
   /** The bucket's object at `file` (workers/image/src/stat.ts). */
   stat(

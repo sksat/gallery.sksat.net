@@ -13,6 +13,8 @@ const photo = (id: number, role = "original"): ClaimedPhoto => ({
   publicId: `p${id}`,
   claim: "making:t",
   source: { id: id * 10, storage: "b2", key: `/a/${id}.png`, role },
+  // 9 is turned (0022).
+  rotation: id === 9 ? 90 : 0,
   caption: { primary: `caption ${id}` },
 });
 
@@ -139,9 +141,21 @@ describe("runResize", () => {
   it("makes the cards with the photo's caption", async () => {
     const { deps } = fakeDeps([7]);
     await runResize(deps, new Map());
-    expect(deps.make).toHaveBeenCalledWith(expect.any(Blob), {
-      primary: "caption 7",
-    });
+    expect(deps.make).toHaveBeenCalledWith(
+      expect.any(Blob),
+      { primary: "caption 7" },
+      0,
+    );
+  });
+
+  it("makes a turned photo's copies turned", async () => {
+    const { deps } = fakeDeps([9]);
+    await runResize(deps, new Map());
+    expect(deps.make).toHaveBeenCalledWith(
+      expect.any(Blob),
+      { primary: "caption 9" },
+      90,
+    );
   });
 });
 
@@ -151,6 +165,7 @@ describe("runCards", () => {
     publicId: `p${id}`,
     file: `/a/${id}.png`,
     sourceFileId: id * 10,
+    rotation: 0,
     caption: { primary: `c${id}` },
   });
 

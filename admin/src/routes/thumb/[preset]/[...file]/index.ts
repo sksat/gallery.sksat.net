@@ -5,6 +5,7 @@ import {
   RESIZED_SAME_AS,
   resizedKey,
 } from "@shared/resized/resized";
+import type { Rotation } from "@shared/resized/rotation";
 import { getAdminImages, getDB, getMediaCache, getImageBase } from "~/lib/env";
 import { THUMB_EXACT } from "~/lib/images";
 import { imageSource, type ImageSource } from "~/lib/media-file";
@@ -41,11 +42,19 @@ export const onGet: RequestHandler = async ({
     // ?exact: a camera picture, resized as it is.
     const file = `/${params.file}`;
     const source: ImageSource = url.searchParams.has(THUMB_EXACT)
-      ? { storage: "b2", key: file, publicId: null }
+      ? { storage: "b2", key: file, publicId: null, rotation: 0 }
       : await imageSource(getDB(platform), file);
+    // Turned for display (0022) by the rotation read here; the page's `?r`
+    // only keeps the browser's copy from before a turn from being shown.
     stored =
       copies && source.publicId
-        ? await storedThumb(copies, source.publicId, source.key, params.preset)
+        ? await storedThumb(
+            copies,
+            source.publicId,
+            source.key,
+            params.preset,
+            source.rotation,
+          )
         : null;
     if (stored) {
       upstream = stored;
@@ -64,6 +73,8 @@ export const onGet: RequestHandler = async ({
         source.key,
         params.preset,
         request.headers.get("accept"),
+        // (An image Worker from before 0022 takes no rotation: unturned.)
+        source.rotation,
       );
     }
   } catch (err) {
@@ -95,14 +106,15 @@ const storedThumb = async (
   publicId: string,
   source: string,
   preset: string,
+  rotation: Rotation,
 ): Promise<Response | null> => {
   if (!isResizedPreset(preset) && !isCardPresetName(preset)) return null;
-  let object = await copies.get(resizedKey(publicId, source, preset));
+  let object = await copies.get(resizedKey(publicId, source, preset, rotation));
   const same = object?.customMetadata?.[RESIZED_SAME_AS];
   if (object && same !== undefined) {
     await object.body.cancel();
     object = isResizedPreset(same)
-      ? await copies.get(resizedKey(publicId, source, same))
+      ? await copies.get(resizedKey(publicId, source, same, rotation))
       : null;
   }
   if (!object || object.size === 0) {

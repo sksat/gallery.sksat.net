@@ -32,24 +32,30 @@ describe("imageSource", () => {
       storage: "b2",
       key: "/a.png",
       publicId,
+      rotation: 0,
     });
     raw.exec("UPDATE media SET active_file_id = 10 WHERE id = 1");
     expect(await imageSource(db, "/a.png")).toEqual({
       storage: "b2",
       key: "/a_lightroom.d.jpg",
       publicId,
+      rotation: 0,
     });
     raw.exec("DELETE FROM media_file WHERE id = 11");
+    // Turned for display (0022): whichever file it shows.
+    raw.exec("UPDATE media SET rotation = 90 WHERE id = 1");
     expect(await imageSource(db, "/a.png")).toEqual({
       storage: "b2",
       key: "/a_lightroom.jpg",
       publicId,
+      rotation: 90,
     });
     // Not a photo's original (a camera picture): itself.
     expect(await imageSource(db, "/camera/c/front.png")).toEqual({
       storage: "b2",
       key: "/camera/c/front.png",
       publicId: null,
+      rotation: 0,
     });
   });
 
