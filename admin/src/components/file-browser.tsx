@@ -69,8 +69,10 @@ import {
   type SelKey,
 } from "~/lib/selection";
 import { formatDecimalBytes } from "~/lib/storage";
-import { VISIBILITIES, type MediaPlatform, type Visibility } from "~/lib/types";
+import type { MediaPlatform, Visibility } from "~/lib/types";
+import { tagsWithFields } from "~/lib/bulk-tag-field";
 import { ContextMenu, type MenuItem } from "./context-menu";
+import { photoActions, photoCommandOf, photoMenuItems } from "./photo-actions";
 import { InlineName } from "./inline-name";
 import { CameraGlyph, CameraOverlay } from "./camera-label";
 import { PlatformBadge } from "./platform-badge";
@@ -82,7 +84,7 @@ import {
 import { StatePanel } from "./state-panel";
 import { Thumb } from "./thumb";
 import { VisibilityBadge } from "./visibility-badge";
-import { VISIBILITY_LABELS_JA, VisibilityIcon } from "./visibility-style";
+import { VisibilityIcon } from "./visibility-style";
 import { buttonSecondary, card, field, muted, toolbarButton } from "./ui";
 
 // File-manager view of /media: the folder tree built from the file paths on
@@ -1332,32 +1334,20 @@ export const FileBrowser = component$<Props>(
     });
 
     /**
-     * The photos' entries (a folder's: every photo below it); disabled
-     * when there is none.
+     * The photo actions (photo-actions.ts) for the photos picked and, with
+     * `folders`, every photo below those (whose tags are not known until
+     * they are counted).
      */
-    const photoItems = (none: boolean): MenuItem[] => [
-      ...[...VISIBILITIES].reverse().map((v): MenuItem => ({
-        kind: "item",
-        id: `visibility:${v}`,
-        label: VISIBILITY_LABELS_JA[v],
-        visibility: v,
-        disabled: none,
-      })),
-      { kind: "item", id: "camera", label: "カメラ…", disabled: none },
-      {
-        kind: "item",
-        id: "platform",
-        label: "プラットフォーム…",
-        disabled: none,
-      },
-      {
-        kind: "item",
-        id: "info",
-        label: "タグと撮影データ…",
-        disabled: none,
-      },
-      { kind: "item", id: "metadata", label: "公開する情報…", disabled: none },
-    ];
+    const actionsFor = (photos: FileTile[], folders: boolean) =>
+      photoActions({
+        fieldTags: folders
+          ? null
+          : tagsWithFields(
+              photos.map((p) => p.tags),
+              tagFields ?? [],
+            ),
+        anyFields: (tagFields ?? []).length > 0,
+      });
     /** Whether a folder has photos (in it or below). */
     const hasPhotos = (path: string) => {
       const node = findFolder(tree, path);
@@ -1365,13 +1355,15 @@ export const FileBrowser = component$<Props>(
     };
     const menuItems = (key: SelKey): MenuItem[] => {
       const single = selCount <= 1;
+      const folders = [
+        ...pickedFolders,
+        ...(key.startsWith("f:") ? [key.slice(2)] : []),
+      ];
+      // (A right click on an item not selected selects it first.)
       const photos =
         pickedPhotos.length > 0 ||
         key.startsWith("p:") ||
-        [
-          ...pickedFolders,
-          ...(key.startsWith("f:") ? [key.slice(2)] : []),
-        ].some(hasPhotos);
+        folders.some(hasPhotos);
       return [
         {
           kind: "item",
@@ -1389,7 +1381,9 @@ export const FileBrowser = component$<Props>(
         },
         { kind: "item", id: "move", label: "移動…" },
         { kind: "separator", id: "s1" },
-        ...photoItems(!photos),
+        ...photoMenuItems(actionsFor(pickedPhotos, folders.length > 0), {
+          none: !photos,
+        }),
         { kind: "separator", id: "s2" },
         {
           kind: "item",
@@ -1404,19 +1398,15 @@ export const FileBrowser = component$<Props>(
       if (id === "open") await open(key);
       else if (id === "rename") await startRename(key);
       else if (id === "trash") await run({ kind: "trash" });
-      else if (
-        id === "move" ||
-        id === "metadata" ||
-        id === "camera" ||
-        id === "platform" ||
-        id === "info"
-      ) {
-        command.value = { kind: id };
-      } else if (id.startsWith("visibility:")) {
-        command.value = {
-          kind: "visibility",
-          visibility: id.slice("visibility:".length) as Visibility,
-        };
+      else if (id === "move") command.value = { kind: "move" };
+      else {
+        // Any photo action: carried out by the bar, once it knows the
+        // photos (a folder's are counted first).
+        const c = photoCommandOf(
+          photoActions({ fieldTags: null, anyFields: true }),
+          id,
+        );
+        if (c) command.value = c;
       }
     });
     /** A folder of the tree's menu (right click, the menu key). */
@@ -2119,7 +2109,9 @@ export const FileBrowser = component$<Props>(
             x={folderMenu.value.x}
             y={folderMenu.value.y}
             label={`フォルダ「${nameOf(folderMenu.value.path)}」の操作`}
-            items={photoItems(!hasPhotos(folderMenu.value.path))}
+            items={photoMenuItems(actionsFor([], true), {
+              none: !hasPhotos(folderMenu.value.path),
+            })}
             onClose$={() => (folderMenu.value = null)}
             onPick$={(id) =>
               // (Read before the menu closes and clears it.)
