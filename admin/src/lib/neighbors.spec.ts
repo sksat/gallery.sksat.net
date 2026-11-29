@@ -97,6 +97,17 @@ describe("queryNeighbors files", () => {
     expect(await neighbours(db([]), list(), 3)).toMatchObject({
       prev_file: "/a/1.png",
       next_file: "/a/2.png",
+      prev_rotation: 0,
+      next_rotation: 0,
+    });
+  });
+
+  it("and how they are turned (0022), for their image URLs", async () => {
+    const d = db([]);
+    d.exec("UPDATE media SET rotation = 90 WHERE file = '/a/2.png'");
+    expect(await neighbours(d, list(), 3)).toMatchObject({
+      next_file: "/a/2.png",
+      next_rotation: 90,
     });
   });
 });
@@ -158,6 +169,8 @@ describe("queryNeighbors", () => {
       next_id: null,
       prev_file: null,
       next_file: null,
+      prev_rotation: 0,
+      next_rotation: 0,
       pos: 1,
       total: 1,
     });
@@ -273,9 +286,13 @@ describe("queryNeighbors against the window query", () => {
     "%s",
     async (_, q) => {
       for (let id = 1; id <= 60; id++) {
-        expect(await neighbours(d, q, id), `photo ${id}`).toEqual(
-          windowReference(d, q, id),
-        );
+        // (Their rotations are checked on their own above.)
+        const {
+          prev_rotation: _p,
+          next_rotation: _n,
+          ...got
+        } = await neighbours(d, q, id);
+        expect(got, `photo ${id}`).toEqual(windowReference(d, q, id));
       }
     },
   );
@@ -324,7 +341,9 @@ describe("neighborLinks", () => {
       prev: "/media/7/?back=%2Fmedia%2F%3Fq%3Dx",
       next: "/media/9/?back=%2Fmedia%2F%3Fq%3Dx%26page%3D2",
       prevFile: null,
+      prevRotation: 0,
       nextFile: null,
+      nextRotation: 0,
       pos: 100,
       total: 150,
     });
@@ -348,7 +367,9 @@ describe("neighborLinks", () => {
       prev: null,
       next: "/media/2/?back=%2Fmedia%2F%3Fview%3Dfiles%26dir%3D%2Fa",
       prevFile: null,
+      prevRotation: 0,
       nextFile: "/a/2.png",
+      nextRotation: 0,
       pos: 1,
       total: 2,
     });

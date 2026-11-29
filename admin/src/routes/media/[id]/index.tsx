@@ -1380,7 +1380,13 @@ export default component$(() => {
         neighbors={neighbors}
         listHref={backHref}
         dirty={dirty.value}
-        saving={action.isRunning || move.isRunning || trash.isRunning}
+        saving={
+          action.isRunning ||
+          move.isRunning ||
+          trash.isRunning ||
+          rotate.isRunning ||
+          undoRotation.isRunning
+        }
         pendingCount={pendingCount}
         viewerOpen={viewerOpen}
         onApply$={applyPending}
@@ -1541,6 +1547,7 @@ export default component$(() => {
             // The photo it goes to, on hover (photo-hover.tsx).
             <PhotoHover
               file={neighbors.prevFile}
+              rotation={neighbors.prevRotation}
               platform={null}
               imageBase={previewBase}
               testId="prev-preview"
@@ -1583,6 +1590,7 @@ export default component$(() => {
           {neighbors?.next ? (
             <PhotoHover
               file={neighbors.nextFile}
+              rotation={neighbors.nextRotation}
               platform={null}
               imageBase={previewBase}
               testId="next-preview"

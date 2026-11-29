@@ -99,7 +99,7 @@ const listFilter = (list: ListQuery): Sql => {
 };
 
 const select = (filter: Sql, cond: Sql, order: string): Sql => ({
-  sql: `SELECT id, file FROM media WHERE ${filter.sql} AND ${cond.sql} ORDER BY ${order} LIMIT 1`,
+  sql: `SELECT id, file, rotation FROM media WHERE ${filter.sql} AND ${cond.sql} ORDER BY ${order} LIMIT 1`,
   args: [...filter.args, ...cond.args],
 });
 
@@ -193,6 +193,9 @@ export type NeighborRow = {
   /** Their files (to preload their images); absent in older callers. */
   prev_file?: string | null;
   next_file?: string | null;
+  /** How they are turned (0022), for their image URLs; absent: 0. */
+  prev_rotation?: number;
+  next_rotation?: number;
   pos: number;
   total: number;
 };
@@ -204,6 +207,12 @@ export type Neighbors = {
   /** The neighbours' files, to preload their images. */
   prevFile: string | null;
   nextFile: string | null;
+  /**
+   * How they are turned (0022): in their image URLs, so a copy from
+   * before a turn is not shown.
+   */
+  prevRotation: number;
+  nextRotation: number;
   /** 1-based position in the list, and its length. */
   pos: number;
   total: number;
@@ -239,12 +248,14 @@ export const neighborLinks = (
         : mediaEditHref(row.next_id, back(row.pos + 1)),
     prevFile: row.prev_file ?? null,
     nextFile: row.next_file ?? null,
+    prevRotation: row.prev_rotation ?? 0,
+    nextRotation: row.next_rotation ?? 0,
     pos: row.pos,
     total: row.total,
   };
 };
 
-type IdFile = { id: number; file: string };
+type IdFile = { id: number; file: string; rotation: number };
 
 /** Previous / next of `anchor` in `list`, in one D1 round trip. */
 export const queryNeighbors = async (
@@ -268,6 +279,8 @@ export const queryNeighbors = async (
     next_id: nextRow?.id ?? null,
     prev_file: prevRow?.file ?? null,
     next_file: nextRow?.file ?? null,
+    prev_rotation: prevRow?.rotation ?? 0,
+    next_rotation: nextRow?.rotation ?? 0,
     pos: before + 1,
     total: before + after + 1,
   };

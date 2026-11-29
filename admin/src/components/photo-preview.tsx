@@ -380,10 +380,14 @@ export const PhotoPreview = component$<Props>((props) => {
   useVisibleTask$(({ track }) => {
     const isOpen = track(() => open.value);
     const base = track(() => props.imageBase);
-    const files = track(() => [
-      props.neighbors?.nextFile,
-      props.neighbors?.prevFile,
-    ]);
+    // Each with its rotation (0022): the URLs the viewer will ask for.
+    const files = track(
+      () =>
+        [
+          [props.neighbors?.nextFile, props.neighbors?.nextRotation ?? 0],
+          [props.neighbors?.prevFile, props.neighbors?.prevRotation ?? 0],
+        ] as const,
+    );
     if (!isOpen || !base) return;
     const preset = pickOverlayPreset(
       window.innerWidth * OVERLAY_BOX_WIDTH_RATIO,
@@ -391,17 +395,17 @@ export const PhotoPreview = component$<Props>((props) => {
     );
     // Not cancelled when the photo changes: stepping on usually lands on
     // the one being preloaded.
-    for (const file of files) {
+    for (const [file, turn] of files) {
       if (!file) continue;
       // The thumbnail as an <img> loads it (same request, so cached)...
       const thumb = new Image();
-      thumb.srcset = srcSet(base, file, LIST_CANDIDATES);
-      thumb.src = imageUrl(base, file, "h240");
+      thumb.srcset = srcSet(base, file, LIST_CANDIDATES, turn);
+      thumb.src = imageUrl(base, file, "h240", turn);
       // ...and the larger one as FullscreenImage fetches it (/thumb
       // varies on Accept, so the same kind of request hits the cache).
       // Not when it is the photo's file itself (resizing failed): that
       // may be tens of MB per neighbour, so it loads when stepped onto.
-      fetch(imageUrl(base, file, preset))
+      fetch(imageUrl(base, file, preset, turn))
         .then(async (r) => {
           if (r.headers.has(FALLBACK_HEADER)) await r.body?.cancel();
           else await r.blob();
