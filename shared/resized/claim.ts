@@ -145,7 +145,7 @@ const SOURCE_JOINS = `
 
 /** The photos `?1` (JSON ids) with their file to resize and state. */
 export const PHOTO_SOURCE_SQL = `SELECT m.id, m.public_id, m.visibility,
-    m.width, m.height, m.resized_at,
+    m.width, m.height, m.rotation, m.resized_at,
     src.id AS source_id, src.storage AS source_storage,
     src.object_key AS source_key, src.role AS source_role
   FROM media m ${SOURCE_JOINS}
@@ -155,9 +155,14 @@ export type SourceRow = {
   id: number;
   public_id: string;
   visibility: string;
-  /** The photo's size as displayed (0016); null when unknown. */
+  /**
+   * The photo's size as its file shows (0016, before `rotation`); null
+   * when unknown.
+   */
   width: number | null;
   height: number | null;
+  /** How it is turned for display (0022): 0, 90, 180 or 270. */
+  rotation: number;
   resized_at: string | null;
   source_id: number;
   source_storage: string;

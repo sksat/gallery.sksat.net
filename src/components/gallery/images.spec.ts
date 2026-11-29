@@ -57,6 +57,15 @@ describe("imageUrl", () => {
     );
   });
 
+  it("names a turned photo's rotation, so an image from before the turn is not reused", () => {
+    expect(
+      imageUrl(s3, { id: "abcdefghjk", file, rotation: 90 }, base, "h240"),
+    ).toBe("https://gallery.sksat.net/img/abcdefghjk?size=h240&r=90");
+    expect(
+      imageUrl(s3, { id: "abcdefghjk", file, rotation: 0 }, base, "h240"),
+    ).toBe("https://gallery.sksat.net/img/abcdefghjk?size=h240");
+  });
+
   it("addresses a photo by its public id", () => {
     const photo = { id: "abcdefghjk", file };
     expect(imageUrl(s3, photo, base, "h240")).toBe(

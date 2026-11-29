@@ -87,6 +87,7 @@ describe("listPublicMedia", () => {
       embed_exif: true,
       width: null,
       height: null,
+      rotation: 0,
       // "secret" is not a public tag.
       tags: ["VRChat"],
       tag_fields: [],
@@ -106,6 +107,26 @@ describe("pixel size", () => {
     expect(await getMedia(db, "aaaaaaaaa4")).toMatchObject({
       width: 3000,
       height: 4000,
+    });
+  });
+
+  it("is turned with the photo (0022): swapped at a quarter turn", async () => {
+    const { raw, db } = setup();
+    raw.exec("UPDATE media SET width = 3000, height = 4000");
+    raw.exec("UPDATE media SET rotation = 90 WHERE public_id = 'aaaaaaaaa3'");
+    expect(await getMedia(db, "aaaaaaaaa3")).toMatchObject({
+      width: 4000,
+      height: 3000,
+      rotation: 90,
+    });
+    raw.exec("UPDATE media SET rotation = 180 WHERE public_id = 'aaaaaaaaa3'");
+    expect(await getMedia(db, "aaaaaaaaa3")).toMatchObject({
+      width: 3000,
+      height: 4000,
+      rotation: 180,
+    });
+    expect(await getPhotoForImage(db, "aaaaaaaaa3")).toMatchObject({
+      rotation: 180,
     });
   });
 
@@ -737,7 +758,14 @@ describe("cameras", () => {
       kind: "camera-image",
       file: "/p1.png",
       source: { storage: "b2", key: "/p1.png" },
+      rotation: 0,
     });
+    // Turned with its photo (0022).
+    run(raw, "UPDATE media SET rotation = 270 WHERE id = 1");
+    expect(
+      await getPathAccess(db, "/camera/virtuallens2/10.photo.jpg"),
+    ).toMatchObject({ kind: "camera-image", rotation: 270 });
+    run(raw, "UPDATE media SET rotation = 0 WHERE id = 1");
     // The unlisted and the private photo's pictures, another camera's
     // slug, an unknown id.
     expect(
@@ -799,6 +827,7 @@ describe("cameras", () => {
       kind: "camera-image",
       file: "/p2_edit.jpg",
       source: { storage: "b2", key: "/p2_edit.jpg" },
+      rotation: 0,
     });
   });
 

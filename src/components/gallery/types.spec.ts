@@ -256,6 +256,16 @@ describe("parseMediaItem", () => {
     }
   });
 
+  it("reads the rotation when the photo is turned, nothing otherwise", () => {
+    expect(parseMediaItem({ ...item, rotation: 270 })).toEqual({
+      ...item,
+      rotation: 270,
+    });
+    for (const rotation of [0, 45, "90", null]) {
+      expect(parseMediaItem({ ...item, rotation })).toEqual(item);
+    }
+  });
+
   it("drops malformed optional fields", () => {
     expect(
       parseMediaItem({

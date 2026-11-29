@@ -4,6 +4,7 @@
  * for what is not stored yet, and by the copies' maker (fill.ts), with the
  * same options, so a stored copy is the image the handler would have made.
  */
+import type { Rotation } from "../../../shared/resized/rotation";
 import type { Caption } from "./caption";
 import { originFor, type OriginEnv } from "./origin";
 import {
@@ -37,13 +38,20 @@ export const render = async (
   accept: string | null,
   origin: string,
   caption: Caption = {},
-  /** false: no badge-only retry (one transformation, always). */
-  { retry = true }: { retry?: boolean } = {},
+  {
+    retry = true,
+    rotation = 0,
+  }: {
+    /** false: no badge-only retry (one transformation, always). */
+    retry?: boolean;
+    /** How the photo is turned for display (admin 0022). */
+    rotation?: Rotation;
+  } = {},
 ): Promise<{ upstream: Response; degraded: boolean }> => {
   const original = await originFor(env, file);
   let upstream = await transform(
     original,
-    transformOptions(preset, accept, origin, caption),
+    transformOptions(preset, accept, origin, caption, rotation),
   );
   let degraded = false;
   if (
@@ -56,7 +64,7 @@ export const render = async (
     await upstream.body?.cancel().catch(() => {});
     upstream = await transform(
       original,
-      transformOptions(preset, accept, origin),
+      transformOptions(preset, accept, origin, {}, rotation),
     );
     degraded = true;
   }

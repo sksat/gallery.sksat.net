@@ -1096,3 +1096,105 @@ describe("AdminImage.object", () => {
     expect(await res.text()).not.toMatch(/Error/);
   });
 });
+
+describe("a photo turned for display (rotation, admin 0022)", () => {
+  let rotates: (number | undefined)[];
+  beforeEach(() => {
+    rotates = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: { cf?: { image?: { rotate?: number } } }) => {
+        transforms.push(url);
+        rotates.push(init?.cf?.image?.rotate);
+        return new Response("resized", {
+          headers: { "Content-Type": "image/avif", "Cf-Resized": "internal=ok/m" },
+        });
+      }),
+    );
+  });
+  const webp = new Uint8Array(
+    readFileSync(join(import.meta.dirname, "fixtures/lossy.webp")),
+  );
+  const KEY = (preset: string) => `img/${ID}${FILE}/${preset}`;
+  const turned = (rotation: number, bucket?: unknown) => ({
+    ...env,
+    MEDIA_CACHE: bucket,
+    API: {
+      photo: async (id: string) =>
+        id === ID ? { ...photo, rotation } : null,
+      pathAccess: async (path: string) =>
+        path === FILE
+          ? { kind: "photo" as const, photo: { ...photo, rotation } }
+          : path === "/camera/vl2/7.photo.jpg"
+            ? {
+                kind: "camera-image" as const,
+                file: FILE,
+                source: { storage: "b2" as const, key: FILE },
+                rotation,
+              }
+            : null,
+    },
+  });
+  const getWith = (e: unknown, path: string) =>
+    worker.fetch(
+      new Request(`https://gallery.sksat.net${path}`, {
+        headers: { Accept: AVIF },
+      }),
+      e as never,
+      ctx,
+    );
+
+  it("is turned by Image Transformations, by id, by path and as a camera picture", async () => {
+    const e = turned(90);
+    expect((await getWith(e, `/img/${ID}?size=h240`)).status).toBe(200);
+    expect((await getWith(e, `/img${FILE}?size=w1200&r=90`)).status).toBe(200);
+    expect(
+      (await getWith(e, "/img/camera/vl2/7.photo.jpg?size=h480")).status,
+    ).toBe(200);
+    expect(rotates).toEqual([90, 90, 90]);
+  });
+
+  it("asks for no turn while it is not turned", async () => {
+    await getWith(turned(0), `/img/${ID}?size=h240`);
+    expect(rotates).toEqual([undefined]);
+  });
+
+  it("serves its turned copy, never the copy made the other way up", async () => {
+    const bucket = fakeBucket({
+      [KEY("w1200")]: { body: webp, type: "image/webp" },
+    });
+    const res = await getWith(turned(270, bucket), `/img/${ID}?size=w1200`);
+    expect(res.headers.get("X-Image-Source")).toBeNull();
+    expect(bucket.gets).toEqual([KEY("w1200.r270")]);
+    expect(rotates).toEqual([270]);
+
+    await Promise.all(pending);
+    store.clear();
+    const made = fakeBucket({
+      [KEY("w1200.r270")]: { body: webp, type: "image/webp" },
+    });
+    const stored = await getWith(turned(270, made), `/img/${ID}?size=w1200`);
+    expect(stored.headers.get("X-Image-Source")).toBe("stored");
+    expect(rotates).toEqual([270]);
+  });
+
+  it("keys the edge cache on it: a turn is never answered by the old entry", async () => {
+    await getWith(turned(0), `/img/${ID}?size=h240`);
+    await Promise.all(pending);
+    const res = await getWith(turned(90), `/img/${ID}?size=h240`);
+    expect(res.headers.get(CACHE_STATUS_HEADER)).toBe("MISS");
+    expect(rotates).toEqual([undefined, 90]);
+  });
+
+  it("is turned for the admin when it asks (AdminImage.image)", async () => {
+    const admin = new AdminImage(ctx as never, env as never);
+    expect((await admin.image("jwt", FILE, "h240", AVIF, 180)).status).toBe(
+      200,
+    );
+    expect((await admin.image("jwt", FILE, "h240", AVIF)).status).toBe(200);
+    expect((await admin.image("jwt", FILE, "h240", AVIF, 45)).status).toBe(
+      404,
+    );
+    expect(rotates).toEqual([180, undefined]);
+  });
+});

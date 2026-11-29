@@ -38,6 +38,7 @@ import {
   resizedKey,
   type ResizedPreset,
 } from "../../../shared/resized/resized";
+import { rotationOf } from "../../../shared/resized/rotation";
 import { captionFor, type CaptionSource } from "./caption";
 import type { OriginEnv } from "./origin";
 import { render } from "./render";
@@ -73,8 +74,14 @@ export type CopiesJob = {
   publicId: string;
   claim: string;
   source: { storage: "b2" | "r2"; key: string };
+  /** The size as displayed, turned by `rotation` already. */
   width: number | null;
   height: number | null;
+  /**
+   * How the copies are turned (admin 0022); absent from an API Worker
+   * from before it (0).
+   */
+  rotation?: number;
   photo: (CaptionSource & { id: string; source?: { key: string } }) | null;
 };
 
@@ -92,6 +99,7 @@ export interface CopiesApi {
         id: string;
         file: string;
         source?: { storage: string; key: string };
+        rotation?: number;
       })
     | null
   >;
@@ -195,8 +203,9 @@ export const makeCopies = async (
   };
   // A key this Worker cannot fetch (R2, an old name outside the rules).
   if (!key || !PUBLIC_ID_RE.test(job.publicId)) return finish("file");
+  const rotation = rotationOf(job.rotation);
   const keyOf = (preset: PresetName) =>
-    resizedKey(job.publicId, key, preset as ResizedPreset);
+    resizedKey(job.publicId, key, preset as ResizedPreset, rotation);
   /** One transformation (never the handler's badge-only retry). */
   const one = async (
     preset: PresetName,
@@ -211,9 +220,7 @@ export const makeCopies = async (
       accept,
       origin,
       caption,
-      {
-        retry: false,
-      },
+      { retry: false, rotation },
     );
     transforms += 1;
     tally.n += 1;
@@ -255,8 +262,10 @@ export const makeCopies = async (
     }
   }
   const result = await finish("made");
-  // The copies of a file the photo no longer shows.
-  if (result.outcome === "made") await removeCopies(bucket, job.publicId, key);
+  // The copies of a file the photo no longer shows, or turned another way.
+  if (result.outcome === "made") {
+    await removeCopies(bucket, job.publicId, key, rotation);
+  }
   return result;
 };
 
@@ -307,8 +316,10 @@ export const remakeCards = async (
       continue;
     }
     const caption = captionFor(photo);
+    const rotation = rotationOf(photo.rotation);
     const { upstream } = await render(env, key, "og", null, origin, caption, {
       retry: false,
+      rotation,
     });
     transforms += 1;
     const failed = failureOf(upstream);
@@ -322,7 +333,7 @@ export const remakeCards = async (
       });
       continue;
     }
-    await putBody(bucket, resizedKey(publicId, key, "og"), upstream, {
+    await putBody(bucket, resizedKey(publicId, key, "og", rotation), upstream, {
       [RESIZED_CAPTION]: cardCaptionValue(caption),
     });
     await bucket.delete(o.key);

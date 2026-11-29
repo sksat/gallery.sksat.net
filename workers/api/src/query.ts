@@ -30,6 +30,11 @@ import {
   tagShown,
   type TagFieldDef,
 } from "../../../shared/tag-field/tag-field";
+import {
+  rotatedSize,
+  rotationOf,
+  type Rotation,
+} from "../../../shared/resized/rotation";
 import type {
   CameraImageJSON,
   CameraJSON,
@@ -63,6 +68,8 @@ export type MediaJoinRow = {
   /** 0016: the pixel size as displayed (NULL when unknown). */
   width?: number | null;
   height?: number | null;
+  /** 0022: how it is turned for display (0, 90, 180, 270). */
+  rotation?: number | null;
   /** The photo's values of its tags' fields (JSON, 0010), or NULL. */
   tag_values?: string | null;
   /** Its own levels for them (JSON), or NULL. */
@@ -131,7 +138,7 @@ const MEDIA_SELECT = `
   SELECT m.public_id, m.file, m.path, m.platform, m.timestamp, m.tags,
          m.camera_id,
          m.metadata_visibility, m.latitude, m.longitude,
-         m.exif, m.world_id, m.world_name, m.embed_exif,
+         m.exif, m.world_id, m.world_name, m.embed_exif, m.rotation,
          m.tag_values, m.tag_value_visibility, m.tag_visibility,
          -- The original's size (0016); an edit shown instead (0013) may
          -- be cropped: unknown then, the gallery takes the image's own.
@@ -395,6 +402,16 @@ const sizeOf = (
     ? { width: width as number, height: height as number }
     : { width: null, height: null };
 
+/** The size as the photo is shown: sizeOf, turned by its rotation (0022). */
+export const shownSize = (row: {
+  width?: number | null;
+  height?: number | null;
+  rotation?: number | null;
+}): { width: number | null; height: number | null } => {
+  const { width, height } = sizeOf(row.width, row.height);
+  return rotatedSize(width, height, rotationOf(row.rotation));
+};
+
 /**
  * A photo as the public API shows it: each piece of metadata at the level
  * its visibility allows. `withKey` is for the image Worker's own lookups
@@ -468,8 +485,10 @@ export const projectPhoto = (
         : row.embed_exif === 0
           ? false
           : ctx.embedDefault,
-    // Not metadata to hide: anyone who sees the photo sees its size.
-    ...sizeOf(row.width, row.height),
+    // Not metadata to hide: anyone who sees the photo sees its size, and
+    // which way it is up (0022; the size as it is shown, turned).
+    ...shownSize(row),
+    rotation: rotationOf(row.rotation),
     tags,
     // Fields of the tags it shows (so never of a tag it hides), each at
     // its level on this photo.
@@ -579,11 +598,17 @@ export const getPhotoForImage = async (
 /**
  * A camera picture: `file` is the bucket key to resize, and `source`
  * where it is (a photo's picture may be shown from another storage). No
- * EXIF is embedded in either kind.
+ * EXIF is embedded in either kind. A picture that is a photo is turned
+ * as the photo is (`rotation`, 0022); a picture of its own never is.
  */
 export type PathAccess =
   | { kind: "photo"; photo: ImagePhoto }
-  | { kind: "camera-image"; file: string; source: FileSource };
+  | {
+      kind: "camera-image";
+      file: string;
+      source: FileSource;
+      rotation?: Rotation;
+    };
 
 /** The image Worker's photo by display path (see getPathAccess). */
 export const IMAGE_BY_PATH_SQL = `${MEDIA_SELECT_WITH_SOURCE} WHERE m.path = ?1 AND ${LISTED}
@@ -618,7 +643,7 @@ const PHOTO_PICTURE_RE =
  * page is public, so an unlisted photo, which opens only by its own URL,
  * or a private one chosen as a picture is never served.
  */
-export const PHOTO_PICTURE_SQL = `SELECT m.file${SOURCE_COLUMNS}
+export const PHOTO_PICTURE_SQL = `SELECT m.file, m.rotation${SOURCE_COLUMNS}
   FROM camera_image i JOIN camera c ON c.id = i.camera_id
   JOIN media m ON m.id = i.media_id${SOURCE_JOINS}
   WHERE i.id = ?2 AND c.slug = ?1 AND ${LISTED}`;
@@ -661,10 +686,15 @@ export const getPathAccess = async (
     };
   }
   const shown = (pictures?.results ?? [])[0] as
-    (SourceRow & { file: string }) | undefined;
+    (SourceRow & { file: string; rotation: number | null }) | undefined;
   if (!shown) return null;
   const source = sourceOf(shown as MediaJoinRow & SourceRow);
-  return { kind: "camera-image", file: source.key, source };
+  return {
+    kind: "camera-image",
+    file: source.key,
+    source,
+    rotation: rotationOf(shown.rotation),
+  };
 };
 
 /**
