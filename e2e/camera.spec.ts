@@ -415,6 +415,8 @@ test("camera filter: chosen and cleared with the keyboard", async ({
   ).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/$/);
+  // The × is gone; the focus is on the chip.
+  await expect(button).toBeFocused();
 
   // Tab away closes an open list.
   await button.focus();

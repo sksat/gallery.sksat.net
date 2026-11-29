@@ -178,7 +178,11 @@ export const CameraFilter = component$<CameraFilterProps>((props) => {
             aria-label="カメラの絞り込みを解除"
             title="カメラの絞り込みを解除"
             class="flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-black/15 sm:size-9"
-            onClick$={() => props.onChange$(null)}
+            // It goes away: the focus moves to the chip, not to the page.
+            onClick$={async () => {
+              trigger.value?.focus();
+              await props.onChange$(null);
+            }}
           >
             <Icon d="M18 6 6 18M6 6l12 12" />
           </button>
@@ -267,6 +271,8 @@ export const CameraFilter = component$<CameraFilterProps>((props) => {
                     alt=""
                     width={40}
                     height={40}
+                    // Only the options scrolled to, with many cameras.
+                    loading="lazy"
                     decoding="async"
                     class="h-full w-full object-cover"
                   />
