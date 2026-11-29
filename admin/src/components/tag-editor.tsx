@@ -1,19 +1,13 @@
-import {
-  $,
-  component$,
-  sync$,
-  useSignal,
-  useStore,
-  type QRL,
-} from "@builder.io/qwik";
+import { $, component$, useSignal, useStore, type QRL } from "@builder.io/qwik";
 import { CameraGlyph } from "./camera-label";
 import { VisibilityIcon } from "./visibility-style";
-import { buttonSecondary, field } from "./ui";
+import { buttonSecondary } from "./ui";
+import { TagCombobox } from "./tag-combobox";
 import { validateTagName } from "~/lib/tag-rename";
 
 // The edit page's tags (migration 0021), one editor: each tag a chip,
 // removable with ×, and a box to add one at a time (Enter, 追加, or a
-// suggestion from the site's tags picked; the same checks as everywhere,
+// similar site tag taken from its list, TagCombobox; the same checks as everywhere,
 // validateTagName).
 // A chip says whether the public site shows the tag on this photo: an
 // eye button on a public tag switches it (eye: shown; eye with a slash,
@@ -83,11 +77,11 @@ export const TagEditor = component$<{
     return onChange$?.();
   });
 
-  const add = $(() => {
-    // The box itself: what was typed just now may not have reached
-    // `draft` yet.
+  const add = $((picked?: string) => {
+    // A suggestion taken, or the box itself: what was typed just now may
+    // not have reached `draft` yet.
     const el = box.value;
-    const v = validateTagName(el ? el.value : draft.value);
+    const v = validateTagName(picked ?? (el ? el.value : draft.value));
     if (!v.ok) return;
     draft.value = "";
     if (el) el.value = "";
@@ -217,50 +211,20 @@ export const TagEditor = component$<{
         <label for="edit-tag-add" class="sr-only">
           タグを追加
         </label>
-        <input
+        <TagCombobox
           id="edit-tag-add"
-          ref={box}
-          {...{ list: "edit-tag-options" }}
+          inputRef={box}
+          tags={siteTags}
+          skip={state.tags.filter((t) => !t.inherited).map((t) => t.tag)}
+          draft={draft}
           placeholder="タグを追加"
-          value={draft.value}
-          maxLength={200}
-          autoComplete="off"
-          autoCapitalize="off"
-          spellcheck={false}
-          enterKeyHint="done"
-          aria-invalid={typed && !typed.ok ? "true" : undefined}
-          aria-describedby={typed && !typed.ok ? "edit-tag-error" : undefined}
-          // (Not bind:value, which this handler would replace.) A
-          // suggestion picked from the list is added at once.
-          onInput$={(e, el) => {
-            draft.value = el.value;
-            if ((e as InputEvent).inputType === "insertReplacementText") {
-              void add();
-            }
-          }}
-          onKeyDown$={[
-            sync$((e: KeyboardEvent) => {
-              // Enter adds the tag instead of saving the form.
-              if (e.key === "Enter" && !e.isComposing) e.preventDefault();
-            }),
-            $((e: KeyboardEvent) => {
-              if (e.key === "Enter" && !e.isComposing) void add();
-            }),
-          ]}
-          class={[field, "min-w-0"]}
+          invalid={!!typed && !typed.ok}
+          describedBy={typed && !typed.ok ? "edit-tag-error" : undefined}
+          onCommit$={add}
         />
-        <datalist id="edit-tag-options">
-          {siteTags.map((t) => (
-            <option
-              key={t.name}
-              value={t.name}
-              label={t.public ? undefined : "非公開タグ"}
-            />
-          ))}
-        </datalist>
         <button
           type="button"
-          onClick$={add}
+          onClick$={() => add()}
           disabled={!typed?.ok}
           class={[buttonSecondary, "shrink-0 whitespace-nowrap"]}
         >

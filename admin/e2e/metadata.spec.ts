@@ -196,10 +196,13 @@ test("tags: added from the box, taken off with ×", async ({ page }) => {
   await page.goto("/media/2/");
   const box = page.getByTestId("tag-editor").getByPlaceholder("タグを追加");
   try {
-    // A site's tag is offered.
+    // A site's tag is offered (more: tag-suggestion.spec.ts).
+    await box.fill("dra");
     await expect(
-      page.locator('#edit-tag-options option[value="draft"]'),
-    ).toHaveCount(1);
+      page
+        .getByRole("listbox", { name: "タグの候補" })
+        .getByRole("option", { name: /^draft/ }),
+    ).toBeVisible();
     await box.fill("draft");
     await box.press("Enter");
     await expect(chip(page, "draft")).toBeVisible();
