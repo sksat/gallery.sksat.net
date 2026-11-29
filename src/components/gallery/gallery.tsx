@@ -27,6 +27,8 @@ import {
   type GalleryUrlState,
 } from "./logic";
 import { DateHeader } from "./date-header";
+import { CameraFilter } from "./camera-filter";
+import { CHIP, CHIP_OFF, FilterChip } from "./filter-chip";
 import { SiteNav } from "../layout/site-nav";
 import {
   cameraHref,
@@ -231,6 +233,10 @@ export default component$<GalleryProps>((props) => {
       state.selectedImageId === null
         ? { prev: null, next: null }
         : neighborIds(state.selectedImageId, filteredIds, allIds);
+    // What the other filters leave, of every camera.
+    const anyCamera = visibleMedia(media, state.filter, null, state.date).map(
+      (m) => m.value,
+    );
     return {
       selected,
       cameraInfo,
@@ -239,11 +245,13 @@ export default component$<GalleryProps>((props) => {
       filteredMedia,
       /** The camera filter's choices: counted with the other filters. */
       cameraChoices: cameraCounts(
-        visibleMedia(media, state.filter, null, state.date).map((m) => m.value),
+        anyCamera,
         cameraInfo && camera !== null
           ? { slug: camera, name: cameraInfo.name }
           : null,
       ),
+      /** The camera filter's 「すべてのカメラ」 count. */
+      cameraTotal: anyCamera.length,
       /** Every listed photo's id in display order (arrow-key fallback). */
       allIds,
       /** The filtered photos' ids in display order. */
@@ -448,13 +456,18 @@ export default component$<GalleryProps>((props) => {
                     >
                       {filteredMedia.length} 枚
                     </span>
-                    <span class="flex items-center gap-1">
+                    <span class="relative flex items-center gap-1">
                       <select
                         data-testid="sort-select"
                         aria-label="並び順"
                         // Fixed width so the control doesn't resize with the
-                        // selected label.
-                        class="w-32 rounded border border-white/30 bg-transparent px-2 py-1 [&>option]:bg-[var(--color-bg)]"
+                        // selected label. The filters' pill, with their
+                        // chevron (below).
+                        class={[
+                          CHIP,
+                          CHIP_OFF,
+                          "w-32 cursor-pointer appearance-none bg-transparent pr-8 pl-3.5 [&>option]:bg-[var(--color-bg)]",
+                        ]}
                         onChange$={(_, el) => {
                           const kind = el.value as SortKind;
                           setSort({
@@ -473,6 +486,20 @@ export default component$<GalleryProps>((props) => {
                           </option>
                         ))}
                       </select>
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="14"
+                        height="14"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                        class="pointer-events-none absolute top-1/2 left-[6.5rem] -translate-y-1/2"
+                      >
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
                       {state.sort.kind === "random" && (
                         <button
                           type="button"
@@ -512,30 +539,12 @@ export default component$<GalleryProps>((props) => {
                   {/* The filters: the camera, then the tags. */}
                   <div class="flex flex-wrap items-center gap-2">
                     {view.value.cameraChoices.length > 0 && (
-                      <select
-                        data-testid="camera-select"
-                        aria-label="カメラ"
-                        class={[
-                          "max-w-full rounded-full border px-3 py-1.5 text-sm transition-colors sm:max-w-64 [&>option]:bg-[var(--color-bg)] [&>option]:text-[var(--color-text)]",
-                          camera === null
-                            ? "border-white/30 bg-transparent hover:border-white/70"
-                            : "border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-bg)]",
-                        ]}
-                        onChange$={(_, el) => setCamera(el.value || null)}
-                      >
-                        <option value="" selected={camera === null}>
-                          すべてのカメラ
-                        </option>
-                        {view.value.cameraChoices.map((c) => (
-                          <option
-                            key={c.slug}
-                            value={c.slug}
-                            selected={camera === c.slug}
-                          >
-                            {`${c.name} (${c.count})`}
-                          </option>
-                        ))}
-                      </select>
+                      <CameraFilter
+                        choices={view.value.cameraChoices}
+                        selected={camera}
+                        total={view.value.cameraTotal}
+                        onChange$={setCamera}
+                      />
                     )}
                     <div
                       role="group"
@@ -543,34 +552,21 @@ export default component$<GalleryProps>((props) => {
                       class="contents"
                     >
                       {tagCounts(scope.map((m) => m.value)).map(
-                        ({ tag, count }) => {
-                          const pressed = selectedTags.includes(tag);
-                          return (
-                            <button
-                              key={tag}
-                              type="button"
-                              data-testid="tag-chip"
-                              aria-pressed={pressed}
-                              onClick$={() =>
-                                setFilter({
-                                  tags: toggleTag(state.filter.tags, tag),
-                                  mode: state.filter.mode,
-                                })
-                              }
-                              class={[
-                                "rounded-full border px-3 py-1.5 text-sm transition-colors",
-                                pressed
-                                  ? "border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-bg)]"
-                                  : "border-white/30 hover:border-white/70",
-                              ]}
-                            >
-                              {tag}
-                              <span class="ml-1.5 tabular-nums opacity-70">
-                                {count}
-                              </span>
-                            </button>
-                          );
-                        },
+                        ({ tag, count }) => (
+                          <FilterChip
+                            key={tag}
+                            testId="tag-chip"
+                            label={tag}
+                            count={count}
+                            pressed={selectedTags.includes(tag)}
+                            onToggle$={() =>
+                              setFilter({
+                                tags: toggleTag(state.filter.tags, tag),
+                                mode: state.filter.mode,
+                              })
+                            }
+                          />
+                        ),
                       )}
                       {selectedTags.length >= 2 && (
                         <fieldset class="ml-2 flex items-center gap-3 text-sm">

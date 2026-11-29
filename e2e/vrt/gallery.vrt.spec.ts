@@ -31,6 +31,41 @@ test("home: two tags selected (OR)", async ({ page }) => {
   await expect(page).toHaveScreenshot("home-tags-or.png", { fullPage: true });
 });
 
+// The gallery filtered by a camera and a tag, then the camera list open
+// (its pictures loaded) over the grid: the top of the page.
+for (const [label, viewport, suffix] of [
+  ["desktop", { width: 1280, height: 800 }, ""],
+  ["phone", { width: 390, height: 844 }, "-phone"],
+] as const) {
+  test.describe(`camera filter (${label})`, () => {
+    test.use({ viewport });
+
+    test("a camera and a tag chosen", async ({ page }) => {
+      await page.goto("/?camera=virtuallens2&tag=VRChat");
+      await expect(page.getByTestId("gallery-image")).toHaveCount(2, {
+        timeout: 10000,
+      });
+      await imagesLoaded(page);
+      await expect(page).toHaveScreenshot(`home-camera-tag${suffix}.png`);
+    });
+
+    test("the camera list open", async ({ page }) => {
+      await page.goto("/?camera=virtuallens2");
+      await expect(page.getByTestId("gallery-image")).toHaveCount(2, {
+        timeout: 10000,
+      });
+      await page.getByTestId("camera-filter-button").click();
+      const list = page.getByRole("listbox", { name: "カメラ" });
+      await expect(list.locator("img")).toHaveCount(2);
+      await imagesSettled(
+        page,
+        "header img, [data-testid=gallery-image], [role=listbox] img",
+      );
+      await expect(page).toHaveScreenshot(`home-camera-list${suffix}.png`);
+    });
+  });
+}
+
 // The overlay of vrcxxxxxxa (every piece of metadata public), with the
 // full-size image loaded and the info panel settled.
 const openPhoto = async (page: Page, id = "vrcxxxxxxa") => {
