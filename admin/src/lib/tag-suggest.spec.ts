@@ -110,6 +110,22 @@ describe("suggestTags", () => {
     expect(names(suggestTags("昼景", site))).toEqual([]);
   });
 
+  it("puts the one spelled exactly as typed first", () => {
+    const r = suggestTags("VR Chat", [
+      { name: "VRChat", count: 9 },
+      { name: "VR Chat", count: 1 },
+    ]);
+    expect(names(r)).toEqual(["VR Chat", "VRChat"]);
+  });
+
+  it("puts one found nearer the start first, before the more used", () => {
+    const r = suggestTags("chat", [
+      { name: "my vrchat", count: 9 },
+      { name: "vrchat", count: 1 },
+    ]);
+    expect(names(r)).toEqual(["vrchat", "my vrchat"]);
+  });
+
   it("puts fewer typos first", () => {
     const r = names(suggestTags("abcdefg", tags("abcxyfg", "abcdefh")));
     expect(r).toEqual(["abcdefh", "abcxyfg"]);

@@ -77,6 +77,14 @@ test.describe("edit page", () => {
     await expect(tagsField(page)).toHaveValue("draft, VR Chat, VRChat");
   });
 
+  test("Tab right after typing takes the one marked", async ({ page }) => {
+    await page.goto("/media/1/");
+    await box(page).fill("vrchat");
+    await box(page).press("Tab");
+    await expect(tagChip(page, "VRChat")).toBeVisible();
+    await expect(tagsField(page)).toHaveValue("VRChat");
+  });
+
   test("a click takes one and keeps the focus in the box", async ({ page }) => {
     await page.goto("/media/1/");
     await box(page).fill("ra");
@@ -147,6 +155,41 @@ test.describe("batch dialog", () => {
       sheet.getByRole("checkbox", { name: /^draft(?!を公開)/ }),
     ).toHaveAttribute("aria-checked", "true");
     await expect(input).toHaveValue("");
+
+    // Esc right after typing, too, closes only the list.
+    await input.fill("vr");
+    await input.press("Escape");
+    await expect(list(sheet)).toBeHidden();
+    await expect(sheet).toBeVisible();
     await sheet.getByRole("button", { name: "やめる" }).click();
+  });
+});
+
+test.describe("camera page", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("Enter puts on the site's spelling, once", async ({ page }) => {
+    await page.goto("/camera/2/");
+    const input = page.getByRole("combobox", { name: "タグを付ける" });
+    const row = page.getByTestId("camera-tag").filter({ hasText: "draft" });
+    try {
+      await input.fill("ＤＲＡＦＴ");
+      await expect(
+        list(page).getByRole("option", { name: /^draft/ }),
+      ).toHaveAttribute("aria-selected", "true");
+      await input.press("Enter");
+      await expect(page.getByText("『draft』を付けました。")).toBeVisible();
+      await expect(row).toHaveCount(1);
+      await expect(input).toHaveValue("");
+      // On the camera now: not offered again.
+      await input.fill("draft");
+      await expect(list(page)).toBeHidden();
+    } finally {
+      await page.goto("/camera/2/");
+      if ((await row.count()) > 0) {
+        await row.getByRole("button", { name: "draftを外す" }).click();
+        await expect(row).toHaveCount(0);
+      }
+    }
   });
 });

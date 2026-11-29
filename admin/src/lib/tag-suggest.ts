@@ -5,8 +5,9 @@
 // Names are compared folded (foldTag): case, full/half width (NFKC),
 // hiragana/katakana and spaces/punctuation (・ - _ …) do not count. Ranked:
 // the same name, then a prefix, then anywhere inside, then a small typo
-// (more allowed the longer what is typed); within a rank the more used
-// first, then the shorter.
+// (more allowed the longer what is typed). Within a rank the closer first
+// (spelled exactly as typed; found nearer the start; fewer typos), then
+// the more used, then the shorter.
 
 export type Match = "same" | "prefix" | "contains" | "typo";
 
@@ -93,8 +94,10 @@ export const suggestTags = <T extends { name: string; count?: number }>(
     const folded = foldTag(tag.name);
     let match: Match | null = null;
     let order = 0;
-    if (folded === q) match = "same";
-    else if (folded.startsWith(q)) match = "prefix";
+    if (folded === q) {
+      match = "same";
+      order = tag.name === typed.trim() ? 0 : 1;
+    } else if (folded.startsWith(q)) match = "prefix";
     else if (folded.includes(q)) {
       match = "contains";
       order = folded.indexOf(q);

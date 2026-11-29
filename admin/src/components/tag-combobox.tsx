@@ -102,11 +102,15 @@ export const TagCombobox = component$<{
         autoCorrect="off"
         spellcheck={false}
         enterKeyHint="done"
-        onFocus$={() => (focused.value = true)}
-        onBlur$={() => {
-          focused.value = false;
+        // What was typed when the list was last drawn (see the Esc below).
+        data-drawn={draft.value}
+        // The one marked stays marked while the focus leaves (Tab takes
+        // it, perhaps after the focus has moved on).
+        onFocus$={() => {
+          focused.value = true;
           moved.value = null;
         }}
+        onBlur$={() => (focused.value = false)}
         // (Not bind:value, which this handler would replace.)
         onInput$={(_, el) => {
           draft.value = el.value;
@@ -119,15 +123,19 @@ export const TagCombobox = component$<{
             const expanded = el.getAttribute("aria-expanded") === "true";
             // Enter takes a tag instead of sending the form; with the
             // list open, ↑↓ move in it and Esc closes only it (not a
-            // dialog around it).
+            // dialog around it), also while what was just typed may be
+            // opening it.
+            const listEsc =
+              e.key === "Escape" &&
+              (expanded || el.value !== el.getAttribute("data-drawn"));
             if (
               e.key === "Enter" ||
               (expanded && (e.key === "ArrowDown" || e.key === "ArrowUp")) ||
-              (expanded && e.key === "Escape")
+              listEsc
             ) {
               e.preventDefault();
             }
-            if (expanded && e.key === "Escape") e.stopPropagation();
+            if (listEsc) e.stopPropagation();
           }),
           $((e: KeyboardEvent, el: HTMLInputElement) => {
             if (e.isComposing || e.keyCode === 229) return;
