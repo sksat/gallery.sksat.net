@@ -6,14 +6,16 @@ import {
 } from "@builder.io/qwik";
 import {
   LIST_CANDIDATES,
-  dimensionsFromFile,
   imageUrl,
+  shownDimensions,
   srcSet,
 } from "~/lib/images";
 import { pickPreviewPreset, readWithProgress } from "~/lib/progress";
 
 type Props = {
   file: string;
+  /** How the photo is turned for display (0022; in the URLs). */
+  rotation?: number;
   imageBase: string;
   /**
    * Box size/rounding and background; the aspect ratio is fixed by the
@@ -40,6 +42,7 @@ type Props = {
  */
 export const ProgressivePreview = component$<Props>((props) => {
   const { file, imageBase, class: boxClass } = props;
+  const rotation = props.rotation ?? 0;
   const box = useSignal<HTMLElement>();
   const fullSrc = useSignal<string>();
   // Fraction downloaded in [0, 1], null while the size is unknown, and
@@ -55,6 +58,8 @@ export const ProgressivePreview = component$<Props>((props) => {
     // another photo.
     const current = track(() => props.file);
     const base = track(() => props.imageBase);
+    // A turn (0022) loads the turned image.
+    const turn = track(() => props.rotation ?? 0);
     fullSrc.value = undefined;
     progress.value = 0;
 
@@ -62,7 +67,7 @@ export const ProgressivePreview = component$<Props>((props) => {
       box.value?.clientWidth || window.innerWidth,
       window.devicePixelRatio || 1,
     );
-    const url = imageUrl(base, current, preset);
+    const url = imageUrl(base, current, preset, turn);
     const controller = new AbortController();
     let objectUrl: string | undefined;
     let fallback: HTMLImageElement | undefined;
@@ -123,9 +128,9 @@ export const ProgressivePreview = component$<Props>((props) => {
   return (
     <div ref={box} class={boxClass}>
       <img
-        src={imageUrl(imageBase, file, "h240")}
-        srcset={srcSet(imageBase, file, LIST_CANDIDATES)}
-        {...dimensionsFromFile(file)}
+        src={imageUrl(imageBase, file, "h240", rotation)}
+        srcset={srcSet(imageBase, file, LIST_CANDIDATES, rotation)}
+        {...shownDimensions(file, rotation)}
         alt={fullSrc.value ? "" : `Preview of ${file}`}
         decoding="async"
         // No broken-image icon: the placeholder below shows instead.
@@ -150,7 +155,7 @@ export const ProgressivePreview = component$<Props>((props) => {
         <img
           data-testid="preview-image"
           src={fullSrc.value}
-          {...dimensionsFromFile(file)}
+          {...shownDimensions(file, rotation)}
           alt={`Preview of ${file}`}
           class="absolute inset-0 h-full w-full object-contain"
         />

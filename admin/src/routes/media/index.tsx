@@ -83,6 +83,13 @@ import {
   type PreviousPlatform,
 } from "~/lib/db-photo-bulk";
 import {
+  restoreRotations,
+  rotatePhotos,
+  type PreviousRotation,
+} from "~/lib/db-rotation";
+import { makeTurnedCopies } from "~/lib/turned-copies";
+import { copiesWaiting } from "~/lib/resize-client";
+import {
   validateInfoEdit,
   validateInfoRestore,
   type InfoUndoRow,
@@ -717,6 +724,56 @@ export const useRestoreInfo = routeAction$(
   zod$({ previous: z.array(z.unknown()).max(MAX_BULK_IDS) }),
 );
 
+/**
+ * Files view selection → 左に回転 / 右に回転, one chunk: each photo turned
+ * from its own rotation (db-rotation.ts). Returns what the photos had,
+ * for 元に戻す; their copies are made again, the first ones at once.
+ */
+export const useBulkRotate = routeAction$(
+  async (data, { platform, request }) => {
+    const db = getDB(platform);
+    const previous = await rotatePhotos(db, data.ids, data.by);
+    await makeTurnedCopies(
+      platform,
+      request,
+      previous.map((p) => p.id),
+    );
+    return { ok: true as const, previous };
+  },
+  zod$({
+    ids: z.array(z.number().int().positive()).min(1).max(MAX_BULK_IDS),
+    by: z.union([z.literal(-90), z.literal(90)]),
+  }),
+);
+
+/** Undo of useBulkRotate: each photo back to its rotation. */
+export const useRestoreRotation = routeAction$(
+  async (data, { platform, request }) => {
+    await restoreRotations(getDB(platform), data.previous);
+    await makeTurnedCopies(
+      platform,
+      request,
+      data.previous.map((p) => p.id),
+    );
+    return { ok: true as const };
+  },
+  zod$({
+    previous: z
+      .array(
+        z.object({
+          id: z.number().int().positive(),
+          rotation: z.union([
+            z.literal(0),
+            z.literal(90),
+            z.literal(180),
+            z.literal(270),
+          ]),
+        }),
+      )
+      .max(MAX_BULK_IDS),
+  }),
+);
+
 /** Undo of useBulkPlatform: each photo back to its platform. */
 export const useRestorePlatform = routeAction$(
   async (data, { platform }) => {
@@ -990,6 +1047,10 @@ export default component$(() => {
   const restorePlatform = useRestorePlatform();
   /** The last bulk platform change (what the photos had), for undo. */
   const lastPlatform = useSignal<PreviousPlatform[] | null>(null);
+  const bulkRotate = useBulkRotate();
+  const restoreRotation = useRestoreRotation();
+  /** The last 左に回転 / 右に回転 (what the photos had), for undo. */
+  const lastRotation = useSignal<PreviousRotation[] | null>(null);
   const bulkInfo = useBulkInfo();
   const restoreInfoAction = useRestoreInfo();
   /** The last タグと撮影データ change (what the photos had), for undo. */
@@ -1041,6 +1102,7 @@ export default component$(() => {
         lastChange.value = null;
         lastCamera.value = null;
         lastPlatform.value = null;
+        lastRotation.value = null;
         lastInfo.value = null;
         lastTagValues.value = previous.length > 0 ? previous : null;
         const what = `${previous.length} 枚のタグの項目を変えました。`;
@@ -1058,6 +1120,7 @@ export default component$(() => {
         a.kind === "visibility" ||
         a.kind === "camera" ||
         a.kind === "platform" ||
+        a.kind === "rotate" ||
         a.kind === "info"
       ) {
         // Any number of photos, MAX_BULK_IDS per request, one after
@@ -1069,6 +1132,7 @@ export default component$(() => {
         const changes: VisibilityChange[] = [];
         const cameras: PreviousCamera[] = [];
         const platforms: PreviousPlatform[] = [];
+        const rotations: PreviousRotation[] = [];
         const infos: InfoUndoRow[] = [];
         const newTags = new Set<string>();
         let changed = 0;
@@ -1083,12 +1147,14 @@ export default component$(() => {
                   ? await bulkCamera.submit({ ids, camera_id: a.cameraId })
                   : a.kind === "platform"
                     ? await bulkPlatform.submit({ ids, platform: a.platform })
-                    : a.kind === "info"
-                      ? await bulkInfo.submit({ ids, edit: a.edit })
-                      : await selectionVisibility.submit({
-                          ids,
-                          visibility: a.visibility,
-                        });
+                    : a.kind === "rotate"
+                      ? await bulkRotate.submit({ ids, by: a.by })
+                      : a.kind === "info"
+                        ? await bulkInfo.submit({ ids, edit: a.edit })
+                        : await selectionVisibility.submit({
+                            ids,
+                            visibility: a.visibility,
+                          });
             if (r.value.failed) {
               error =
                 ("message" in r.value ? String(r.value.message) : "") ||
@@ -1102,6 +1168,8 @@ export default component$(() => {
               cameras.push(...(r.value.previous as PreviousCamera[]));
             } else if (a.kind === "platform") {
               platforms.push(...(r.value.previous as PreviousPlatform[]));
+            } else if (a.kind === "rotate") {
+              rotations.push(...(r.value.previous as PreviousRotation[]));
             } else if (a.kind === "info" && "newTags" in r.value) {
               infos.push(...(r.value.previous as InfoUndoRow[]));
               for (const t of r.value.newTags as string[]) newTags.add(t);
@@ -1129,12 +1197,18 @@ export default component$(() => {
           a.kind === "camera" && cameras.length > 0 ? cameras : null;
         lastPlatform.value =
           a.kind === "platform" && platforms.length > 0 ? platforms : null;
+        lastRotation.value =
+          a.kind === "rotate" && rotations.length > 0 ? rotations : null;
+        // Their copies are made again, turned (by this tab, when the site
+        // makes them in the browser).
+        if (rotations.length > 0) copiesWaiting();
         lastInfo.value = a.kind === "info" && infos.length > 0 ? infos : null;
         const canUndo =
           lastMetadata.value !== null ||
           lastChange.value !== null ||
           lastCamera.value !== null ||
           lastPlatform.value !== null ||
+          lastRotation.value !== null ||
           lastInfo.value !== null;
         const tagNote =
           newTags.size > 0
@@ -1145,13 +1219,15 @@ export default component$(() => {
             ? `${previous.length} 枚の公開する情報を変えました。`
             : a.kind === "info"
               ? `${infos.length} 枚のタグと撮影データを変えました。${tagNote}`
-              : a.kind === "platform"
-                ? `${platforms.length} 枚を ${platformOf(platformList.value, a.platform).name} にしました。`
-                : a.kind === "camera"
-                  ? a.cameraName
-                    ? `${cameras.length} 枚のカメラを「${a.cameraName}」にしました。`
-                    : `${cameras.length} 枚のカメラを外しました。`
-                  : `${total} selected, ${changed} changed to ${VISIBILITY_LABELS[a.visibility]}.`;
+              : a.kind === "rotate"
+                ? `${rotations.length} 枚を${a.by < 0 ? "左" : "右"}に回転しました。`
+                : a.kind === "platform"
+                  ? `${platforms.length} 枚を ${platformOf(platformList.value, a.platform).name} にしました。`
+                  : a.kind === "camera"
+                    ? a.cameraName
+                      ? `${cameras.length} 枚のカメラを「${a.cameraName}」にしました。`
+                      : `${cameras.length} 枚のカメラを外しました。`
+                    : `${total} selected, ${changed} changed to ${VISIBILITY_LABELS[a.visibility]}.`;
         toast.value = error
           ? {
               tone: "error",
@@ -1168,6 +1244,7 @@ export default component$(() => {
       lastMetadata.value = null;
       lastCamera.value = null;
       lastPlatform.value = null;
+      lastRotation.value = null;
       lastInfo.value = null;
       if (a.kind === "rename") {
         const r = await renameItem.submit({
@@ -1301,6 +1378,7 @@ export default component$(() => {
     lastMetadata.value = null;
     lastCamera.value = null;
     lastPlatform.value = null;
+    lastRotation.value = null;
     lastInfo.value = null;
     lastTagValues.value = null;
     lastFolderUndo.value = { back: dir, remove: r.value.path };
@@ -1397,6 +1475,7 @@ export default component$(() => {
     lastMetadata.value = null;
     lastCamera.value = null;
     lastPlatform.value = null;
+    lastRotation.value = null;
     lastInfo.value = null;
     lastTagValues.value = null;
     toast.value = {
@@ -1422,6 +1501,7 @@ export default component$(() => {
     lastMetadata.value = null;
     lastCamera.value = null;
     lastPlatform.value = null;
+    lastRotation.value = null;
     lastInfo.value = null;
     lastTagValues.value = null;
     lastFolderUndo.value = { back: v.from, restore: v.trashed };
@@ -1532,9 +1612,31 @@ export default component$(() => {
       toast.value = { tone: "success", message: "元に戻しました。" };
       return;
     }
+    const rotationUndo = lastRotation.value;
+    if (rotationUndo) {
+      lastRotation.value = null;
+      const chunks = inChunks(rotationUndo, MAX_BULK_IDS);
+      for (const [i, previous] of chunks.entries()) {
+        const r = await restoreRotation.submit({ previous }).catch(() => null);
+        if (!r || r.value.failed) {
+          lastRotation.value = chunks.slice(i).flat();
+          if (i > 0) copiesWaiting();
+          toast.value = {
+            tone: "error",
+            message: `元に戻せませんでした (${i * MAX_BULK_IDS} / ${rotationUndo.length} 枚は戻しました)`,
+            actionLabel: "元に戻す",
+          };
+          return;
+        }
+      }
+      copiesWaiting();
+      toast.value = { tone: "success", message: "元に戻しました。" };
+      return;
+    }
     const platformUndo = lastPlatform.value;
     if (platformUndo) {
       lastPlatform.value = null;
+      lastRotation.value = null;
       const chunks = inChunks(platformUndo, MAX_BULK_IDS);
       for (const [i, previous] of chunks.entries()) {
         const r = await restorePlatform.submit({ previous }).catch(() => null);
@@ -1635,6 +1737,7 @@ export default component$(() => {
     <>
       <Thumb
         file={row.file}
+        rotation={row.rotation}
         platform={row.platform}
         imageBase={imageBase}
         variant="list"
@@ -2166,6 +2269,7 @@ export default component$(() => {
                     <td class="px-4 py-2">
                       <Thumb
                         file={row.file}
+                        rotation={row.rotation}
                         platform={row.platform}
                         imageBase={imageBase}
                         variant="list"

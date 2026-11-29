@@ -6,6 +6,7 @@ import {
   browserResizeDeps,
   pendingUploads,
   RESIZE_QUEUED_EVENT,
+  RESIZED_DONE_KEY,
 } from "~/lib/resize-client";
 import { runCards, runResize } from "~/lib/resize-job";
 import { Spinner } from "./submit-button";
@@ -18,24 +19,33 @@ import { muted } from "./ui";
 // only while the tab is visible and the browser idle. It stops at the
 // first error (a later page view tries again, at most once a minute) or
 // when nothing is left, which the tab remembers in sessionStorage per
-// RESIZED_DATE (a new tab asks again; uploads are made either way). Apart
+// RESIZED_DATE (a new tab asks again, and so does this one once photos are
+// turned, copiesWaiting; uploads are made either way). Apart
 // from that, at most every 5 minutes a page view looks for the `og` cards
 // the image Worker asked for and draws them. While it works the header
 // shows a spinner and 縮小版を作成中 with the count.
 
 // One maker per tab across client-side navigations (an object: Qwik moves
 // the task into a module of its own).
-const maker = { active: false, failedAt: 0, cardsAt: 0 };
+const maker = { active: false, again: false, failedAt: 0, cardsAt: 0 };
 const RETRY_AFTER_ERROR_MS = 60_000;
 /** How often a tab looks for cards the image Worker asked for (one R2 list). */
 const CARDS_EVERY_MS = 5 * 60_000;
-const DONE_KEY = "admin-resized-done";
+const DONE_KEY = RESIZED_DONE_KEY;
 
 const isDone = () => {
   try {
     return sessionStorage.getItem(DONE_KEY) === RESIZED_DATE;
   } catch {
     return false;
+  }
+};
+
+const clearDone = () => {
+  try {
+    sessionStorage.removeItem(DONE_KEY);
+  } catch {
+    // Storage blocked: nothing was remembered.
   }
 };
 
@@ -118,12 +128,23 @@ export const ResizeMaker = component$(() => {
           making.value = false;
           made.value = 0;
           maker.active = false;
-          // Uploads that came in after the last claim.
-          if (ok && pendingUploads.size > 0) void run();
+          if (ok && maker.again) {
+            // Photos waiting again while this ran (turned, copiesWaiting):
+            // what it remembered when it finished is out of date.
+            maker.again = false;
+            clearDone();
+            void run();
+          } else if (ok && pendingUploads.size > 0) {
+            // Uploads that came in after the last claim.
+            void run();
+          }
         }
       };
       void run();
-      const onQueued = () => void run();
+      const onQueued = () => {
+        if (maker.active) maker.again = true;
+        else void run();
+      };
       window.addEventListener(RESIZE_QUEUED_EVENT, onQueued);
       cleanup(() => window.removeEventListener(RESIZE_QUEUED_EVENT, onQueued));
     },

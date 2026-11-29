@@ -36,6 +36,7 @@ import {
   photoMenuItems,
   type PhotoCommand,
 } from "./photo-actions";
+import { RotateButtons } from "./rotate-buttons";
 import { Thumb } from "./thumb";
 import { buttonPrimary, buttonSecondary, field, label, muted } from "./ui";
 import {
@@ -67,6 +68,8 @@ export type SelectionAction =
   | { kind: "rename"; name: string; created?: boolean }
   | { kind: "camera"; cameraId: number | null; cameraName: string | null }
   | { kind: "platform"; platform: MediaPlatform }
+  /** 左に回転 (-90) / 右に回転 (90): each photo from its own rotation. */
+  | { kind: "rotate"; by: -90 | 90 }
   | { kind: "info"; edit: InfoEdit }
   | { kind: "trash" }
   | { kind: "clear" };
@@ -251,6 +254,8 @@ export const SelectionBar = component$<Props>(
         if (tags.length > 0) tagFieldsOpen.value = true;
       } else if (c.kind === "camera" || c.kind === "platform") {
         picker.value = c.kind;
+      } else if (c.kind === "rotate") {
+        await onAction$({ kind: "rotate", by: c.by });
       } else await pickVisibility(c.visibility);
     });
     // From the context menu. After render: the bar may have just appeared
@@ -446,7 +451,7 @@ export const SelectionBar = component$<Props>(
         <div
           class={[
             "col-span-full grid gap-1 sm:contents",
-            folderOnly ? "grid-cols-1" : "grid-cols-3",
+            folderOnly ? "grid-cols-3" : "grid-cols-5",
           ]}
         >
           {!folderOnly && (
@@ -460,6 +465,14 @@ export const SelectionBar = component$<Props>(
               移動…
             </button>
           )}
+          <RotateButtons
+            disabled={busy.value || noPhotos}
+            onRotate$={(by) => perform({ kind: "rotate", by })}
+            class={quietTool}
+            // Phones: under the arrow, as the other tools; from sm the
+            // arrows alone keep the bar on one row.
+            labelClass="sm:sr-only"
+          />
           <button
             type="button"
             disabled={busy.value || noPhotos}

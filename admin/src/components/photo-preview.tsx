@@ -49,6 +49,8 @@ export type ApplyResult =
 type Props = {
   id: number;
   file: string;
+  /** How the photo is turned for display (0022). */
+  rotation?: number;
   platform: MediaPlatform;
   timestamp: string | null;
   visibility: Visibility;
@@ -432,6 +434,7 @@ export const PhotoPreview = component$<Props>((props) => {
       >
         <Thumb
           file={props.file}
+          rotation={props.rotation}
           platform={props.platform}
           imageBase={props.imageBase}
           variant="preview"
@@ -533,6 +536,7 @@ export const PhotoPreview = component$<Props>((props) => {
           </div>
           <FullscreenImage
             file={props.file}
+            rotation={props.rotation}
             imageBase={props.imageBase}
             open={open.value}
             boxClass="max-h-[calc(100dvh-14rem)]"

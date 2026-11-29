@@ -1,3 +1,4 @@
+import type { Rotation } from "@shared/resized/rotation";
 import type { TagFieldLevel, TagFieldValue } from "@shared/tag-field/tag-field";
 import type { MetadataOverrides } from "./metadata";
 import type { MetadataSource } from "./metadata-source";
@@ -143,6 +144,11 @@ export type MediaRow = {
    * private tag is never shown. Read it with tagShown / ownTagChoice.
    */
   tag_visibility: Record<string, TagFieldLevel>;
+  /**
+   * How it is turned for display, clockwise (0022): on top of its EXIF
+   * orientation; the file never changes.
+   */
+  rotation: Rotation;
   updated_at: string;
 };
 

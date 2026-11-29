@@ -5,7 +5,7 @@ import { VISIBILITY_LABELS_JA } from "./visibility-style";
 // What can be done to photos in the Files view, defined once for every
 // place that offers it: a selection's context menu (file-browser.tsx), a
 // tree folder's menu, and the selection bar (selection-bar.tsx: its
-// visibility buttons and its 情報… menu). A selected folder stands for
+// visibility buttons, its turn buttons and its 情報… menu). A selected folder stands for
 // every photo below it. Pure; photo-actions.spec.ts.
 
 /** A photo action asked of the selection bar, which carries it out. */
@@ -15,13 +15,16 @@ export type PhotoCommand =
   | { kind: "platform" }
   | { kind: "info" }
   | { kind: "tag-fields" }
-  | { kind: "metadata" };
+  | { kind: "metadata" }
+  /** Turn how each photo is shown (0022), from its own rotation. */
+  | { kind: "rotate"; by: -90 | 90 };
 
 /**
- * Where an action is in the bar: a visibility button, or an entry of the
- * 情報… menu. The context menus list them all, in this order.
+ * Where an action is in the bar: a visibility button, a turn button, or
+ * an entry of the 情報… menu. The context menus list them all, in this
+ * order, a separator between groups.
  */
-export type PhotoActionGroup = "visibility" | "info";
+export type PhotoActionGroup = "visibility" | "rotate" | "info";
 
 export type PhotoAction = {
   /** The menu item's id (photoCommandOf reads it back). */
@@ -30,6 +33,22 @@ export type PhotoAction = {
   group: PhotoActionGroup;
   command: PhotoCommand;
 };
+
+/** 左に回転 / 右に回転: also the edit page's (rotate-buttons.tsx). */
+export const ROTATE_ACTIONS = [
+  {
+    id: "rotate:left",
+    label: "左に回転",
+    group: "rotate",
+    command: { kind: "rotate", by: -90 },
+  },
+  {
+    id: "rotate:right",
+    label: "右に回転",
+    group: "rotate",
+    command: { kind: "rotate", by: 90 },
+  },
+] as const satisfies readonly PhotoAction[];
 
 /**
  * The photo actions for photos whose tags with fields (bulk-tag-field.ts
@@ -65,6 +84,7 @@ export const photoActions = ({
       group: "visibility",
       command: { kind: "visibility", visibility: v },
     })),
+    ...ROTATE_ACTIONS,
     simple("camera", "カメラ…"),
     simple("platform", "プラットフォーム…"),
     simple("info", "タグと撮影データ…"),
@@ -86,16 +106,23 @@ const tagFieldsAction = (label: string): PhotoAction => ({
 });
 
 /**
- * `actions` as menu items (those of `group` only, when given), disabled
- * when there is no photo to act on (`none`).
+ * `actions` as menu items (those of `group` only, when given; else all,
+ * a separator between groups), disabled when there is no photo to act on
+ * (`none`).
  */
 export const photoMenuItems = (
   actions: readonly PhotoAction[],
   { none = false, group }: { none?: boolean; group?: PhotoActionGroup } = {},
-): MenuItem[] =>
-  actions
-    .filter((a) => group === undefined || a.group === group)
-    .map((a) => ({
+): MenuItem[] => {
+  const out: MenuItem[] = [];
+  let last: PhotoActionGroup | null = null;
+  for (const a of actions) {
+    if (group !== undefined && a.group !== group) continue;
+    if (last !== null && a.group !== last) {
+      out.push({ kind: "separator", id: `photo-${a.group}` });
+    }
+    last = a.group;
+    out.push({
       kind: "item",
       id: a.id,
       label: a.label,
@@ -103,7 +130,10 @@ export const photoMenuItems = (
         ? { visibility: a.command.visibility }
         : {}),
       disabled: none,
-    }));
+    });
+  }
+  return out;
+};
 
 /** The command of a picked menu item, or null for another item's id. */
 export const photoCommandOf = (
