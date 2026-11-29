@@ -1,4 +1,5 @@
 import type { RequestHandler } from "@builder.io/qwik-city";
+import { isRotation } from "@shared/resized/rotation";
 import { withErrorHandler } from "~/lib/api";
 import { getDB, getMediaCache } from "~/lib/env";
 import { MAX_RESIZED_BYTES, parseCardCaption, storeCard } from "~/lib/resized";
@@ -6,7 +7,8 @@ import { MAX_RESIZED_BYTES, parseCardCaption, storeCard } from "~/lib/resized";
 /**
  * An `og` card the browser drew again (POST /api/resized/card):
  * multipart/form-data with `source` (the media_file id the photo's copies
- * were made from), `caption` (JSON, the caption drawn) and `og` (the JPEG).
+ * were made from), `rotation` (how they are turned, 0022), `caption`
+ * (JSON, the caption drawn) and `og` (the JPEG).
  *
  * 200 { ok } (false: the photo is resized from another file now; nothing
  * stored); 400 a bad post; 503 no bucket.
@@ -38,6 +40,9 @@ export const onPost: RequestHandler = withErrorHandler(
       return;
     }
     const source = Number(form.get("source"));
+    // The rotation of the copies it was drawn from (0022); an older tab
+    // sends none (unturned).
+    const rotation = Number(form.get("rotation") ?? 0);
     let caption = null;
     try {
       caption = parseCardCaption(JSON.parse(String(form.get("caption"))));
@@ -51,6 +56,7 @@ export const onPost: RequestHandler = withErrorHandler(
         : null;
     if (
       !Number.isInteger(source) ||
+      !isRotation(rotation) ||
       !caption ||
       !bytes ||
       bytes.length < 3 ||
@@ -65,6 +71,7 @@ export const onPost: RequestHandler = withErrorHandler(
       ok: await storeCard(getDB(platform), bucket, {
         id,
         sourceFileId: source,
+        rotation,
         caption,
         bytes,
       }),

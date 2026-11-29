@@ -2,6 +2,7 @@
 // (resize-job.ts) makes to /api/resized, and the uploads waiting for
 // theirs (queueResize, called when an upload completes). Browser only.
 
+import { imageUrl } from "./images";
 import { drawCard } from "./og-card";
 import type { ClaimedPhoto, WantedCard } from "./resized";
 import type { CardDeps, PendingFiles, ResizeDeps } from "./resize-job";
@@ -103,7 +104,11 @@ export const browserCardDeps = (pace: () => Promise<void>): CardDeps => ({
   },
   async fetchCopy(card) {
     // The largest stored copy (the photo's own size when it is smaller).
-    const res = await fetch(`/thumb/w3840${card.file}`);
+    // (Its rotation in the URL: never a copy this browser kept from
+    // before a turn.)
+    const res = await fetch(
+      imageUrl("/thumb", card.file, "w3840", card.rotation),
+    );
     if (!res.ok || res.headers.has("X-Image-Fallback")) {
       await res.body?.cancel();
       return null;
@@ -121,6 +126,7 @@ export const browserCardDeps = (pace: () => Promise<void>): CardDeps => ({
   async store(card, og) {
     const form = new FormData();
     form.set("source", String(card.sourceFileId));
+    form.set("rotation", String(card.rotation));
     form.set("caption", JSON.stringify(card.caption));
     form.set("og", og, "og");
     const res = await fetch(`/api/resized/${card.id}/card`, {

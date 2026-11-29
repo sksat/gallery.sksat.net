@@ -7,6 +7,7 @@
  * returns the photo resized to one of a fixed set of presets in AVIF/WebP.
  * When it is empty (dev, tests), the originals are used as-is.
  */
+import { rotationOf } from "@shared/resized/rotation";
 import type { PresetName } from "../../../workers/image/src/request";
 
 export type { PresetName };
@@ -23,6 +24,12 @@ export type ImageSource =
       /** The pixel size as displayed, when known (photoSize). */
       width?: number | null;
       height?: number | null;
+      /**
+       * How it is turned for display, when it is: the Worker serves it
+       * turned whatever the URL says, and `r` in the URL keeps a browser's
+       * copy from before a turn from being shown.
+       */
+      rotation?: number;
     }
   | string;
 
@@ -50,7 +57,9 @@ export const imageUrl = (
     return file === null ? HIDDEN_ORIGINAL : originalUrl(s3Base, file);
   }
   const base = imageBase.replace(/\/$/, "");
-  return `${typeof src === "string" ? base + src : `${base}/${src.id}`}?size=${preset}`;
+  if (typeof src === "string") return `${base}${src}?size=${preset}`;
+  const turn = rotationOf(src.rotation);
+  return `${base}/${src.id}?size=${preset}${turn === 0 ? "" : `&r=${turn}`}`;
 };
 
 /**

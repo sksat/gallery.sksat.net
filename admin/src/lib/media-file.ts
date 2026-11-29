@@ -2,6 +2,8 @@
 // the photo is resized from, and removing their objects for good. Covered
 // by media-file.spec.ts on the real schema.
 
+import { rotationOf, type Rotation } from "@shared/resized/rotation";
+
 /** media_file.storage. */
 export type FileStorage = "b2" | "r2";
 
@@ -34,12 +36,18 @@ export const IMAGE_SOURCE_JOINS = `
  * index), and the photo's public id (the key of its resized copies).
  */
 export const IMAGE_SOURCE_SQL = `SELECT src.storage, src.object_key AS key,
-    m.public_id
+    m.public_id, m.rotation
   FROM media m ${IMAGE_SOURCE_JOINS}
   WHERE m.file = ?1`;
 
-/** The object an image is resized from, and its photo's public id. */
-export type ImageSource = FileObject & { publicId: string | null };
+/**
+ * The object an image is resized from, its photo's public id, and how the
+ * photo is turned for display (0022; 0 for a camera picture).
+ */
+export type ImageSource = FileObject & {
+  publicId: string | null;
+  rotation: Rotation;
+};
 
 /**
  * The object to resize for a thumbnail of `file`: a photo's original key
@@ -51,17 +59,20 @@ export const imageSource = async (
   db: D1Database,
   file: string,
 ): Promise<ImageSource> => {
-  const row = await db
-    .prepare(IMAGE_SOURCE_SQL)
-    .bind(file)
-    .first<{ storage: string; key: string; public_id: string }>();
+  const row = await db.prepare(IMAGE_SOURCE_SQL).bind(file).first<{
+    storage: string;
+    key: string;
+    public_id: string;
+    rotation: number;
+  }>();
   return row
     ? {
         storage: row.storage === "r2" ? "r2" : "b2",
         key: row.key,
         publicId: row.public_id,
+        rotation: rotationOf(row.rotation),
       }
-    : { storage: "b2", key: file, publicId: null };
+    : { storage: "b2", key: file, publicId: null, rotation: 0 };
 };
 
 /**

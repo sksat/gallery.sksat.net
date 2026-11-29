@@ -82,11 +82,14 @@ export const ogImage = (
         { ...dimensionsFromFile(src.file), ...photoSize(src) }),
 });
 
-const photoSource = ({ id, file, width, height }: MediaInfoJSON) => ({
+const photoSource = ({ id, file, width, height, rotation }: MediaInfoJSON) => ({
   id,
   file,
   width,
   height,
+  // A turned photo's card URL names the turn, so a crawler's copy from
+  // before is not reused.
+  ...(rotation ? { rotation } : {}),
 });
 
 /**

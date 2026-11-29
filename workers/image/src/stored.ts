@@ -15,6 +15,7 @@ import {
   resizedKey,
   type CardCaption,
 } from "../../../shared/resized/resized";
+import type { Rotation } from "../../../shared/resized/rotation";
 import type { PresetName } from "./request";
 
 /** The part of an R2 binding used here. */
@@ -55,11 +56,15 @@ export const storedCopy = async (
   source: string,
   preset: PresetName,
   caption: CardCaption = {},
+  /** How the photo is turned (admin 0022): its copies' keys name it. */
+  rotation: Rotation = 0,
 ): Promise<Response | null> => {
   if (!bucket) return null;
   try {
     if (isCardPresetName(preset)) {
-      const object = await bucket.get(resizedKey(publicId, source, preset));
+      const object = await bucket.get(
+        resizedKey(publicId, source, preset, rotation),
+      );
       if (!object) return null;
       const fresh =
         preset === "og-site" ||
@@ -71,13 +76,15 @@ export const storedCopy = async (
       return asResponse(object, "image/jpeg");
     }
     if (!isResizedPreset(preset)) return null;
-    let object = await bucket.get(resizedKey(publicId, source, preset));
+    let object = await bucket.get(
+      resizedKey(publicId, source, preset, rotation),
+    );
     const same = object?.customMetadata?.[RESIZED_SAME_AS];
     if (object && same !== undefined) {
       await object.body.cancel();
       object =
         isResizedPreset(same) && same !== preset
-          ? await bucket.get(resizedKey(publicId, source, same))
+          ? await bucket.get(resizedKey(publicId, source, same, rotation))
           : null;
       if (object && object.customMetadata?.[RESIZED_SAME_AS] !== undefined) {
         await object.body.cancel();

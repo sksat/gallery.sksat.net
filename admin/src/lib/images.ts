@@ -31,21 +31,30 @@ export type PresetName = (typeof PRESETS)[number];
  */
 export const THUMB_EXACT = "exact";
 
-/** `<base>/<preset><file>`; `file` starts with "/" like media rows do. */
+/**
+ * `<base>/<preset><file>`; `file` starts with "/" like media rows do. A
+ * photo turned for display (`rotation`, 0022) adds `?r=<degrees>`: the
+ * route turns it by the rotation it reads itself, and the parameter keeps
+ * the browser's copy from before a turn (kept for an hour) from being
+ * shown.
+ */
 export const imageUrl = (
   imageBase: string,
   file: string,
   preset: PresetName,
-): string => `${imageBase}/${preset}${file.startsWith("/") ? "" : "/"}${file}`;
+  rotation: number = 0,
+): string =>
+  `${imageBase}/${preset}${file.startsWith("/") ? "" : "/"}${file}${rotation ? `?r=${rotation}` : ""}`;
 
 /** `srcset` from (preset, descriptor) pairs, e.g. [["h240", "1x"]]. */
 export const srcSet = (
   imageBase: string,
   file: string,
   candidates: readonly (readonly [PresetName, string])[],
+  rotation: number = 0,
 ): string =>
   candidates
-    .map(([preset, d]) => `${imageUrl(imageBase, file, preset)} ${d}`)
+    .map(([preset, d]) => `${imageUrl(imageBase, file, preset, rotation)} ${d}`)
     .join(", ");
 
 /**

@@ -6,6 +6,7 @@
  * Only the presets below can be requested, so the number of distinct
  * transformations (the unit Cloudflare's free tier counts) stays bounded.
  */
+import type { Rotation } from "../../../shared/resized/rotation";
 import type { Caption } from "./caption";
 
 export const PRESETS = {
@@ -90,7 +91,18 @@ export const parseImageUrl = (
   if (!url.pathname.startsWith("/img/")) return null;
   const rest = url.pathname.slice("/img".length);
   for (const key of url.searchParams.keys()) {
-    if (key !== "size") return { status: 400 };
+    if (key !== "size" && key !== "r") return { status: 400 };
+  }
+  // `r`: the photo's rotation (90, 180, 270), in the gallery's URLs of a
+  // turned photo only, so a browser's copy from before a turn is not
+  // reused. What is served is turned by the API's rotation, whatever `r`
+  // says; it only has to be one.
+  const turns = url.searchParams.getAll("r");
+  if (
+    turns.length > 1 ||
+    (turns.length === 1 && !["90", "180", "270"].includes(turns[0]))
+  ) {
+    return { status: 400 };
   }
   const sizes = url.searchParams.getAll("size");
   if (sizes.length > 1) return { status: 400 };
@@ -177,6 +189,14 @@ export type TransformOptions = {
    */
   metadata: "none";
   draw?: (DrawImage | DrawText)[];
+  /**
+   * A photo turned for display (admin 0022), clockwise. Image
+   * Transformations turns before resizing (width and height are of the
+   * turned image) and after applying the file's EXIF orientation; absent
+   * when not turned, so an unturned photo's transformations stay the ones
+   * already made.
+   */
+  rotate?: 90 | 180 | 270;
 };
 
 /** Presets that render a social card (always JPEG, 1200x630). */
@@ -233,14 +253,17 @@ const cardDraw = (
  *
  * `origin` is the Worker's own origin (e.g. "https://gallery.sksat.net"),
  * where the card assets are served. `caption` is drawn on `og` cards only
- * (`og-site`, the top page's card, has just the badge).
+ * (`og-site`, the top page's card, has just the badge). `rotation` turns
+ * the photo first (the same preset, not one of its own).
  */
 export const transformOptions = (
   preset: PresetName,
   accept: string | null,
   origin: string,
   caption: Caption = {},
+  rotation: Rotation = 0,
 ): TransformOptions => {
+  const rotate = rotation === 0 ? {} : { rotate: rotation };
   if (isCardPreset(preset)) {
     return {
       ...PRESETS[preset],
@@ -250,6 +273,7 @@ export const transformOptions = (
       quality: 85,
       metadata: "none",
       draw: cardDraw(origin, preset === "og" ? caption : {}),
+      ...rotate,
     };
   }
   return {
@@ -257,6 +281,7 @@ export const transformOptions = (
     fit: "scale-down",
     format: outputFormat(preset, accept),
     metadata: "none",
+    ...rotate,
   };
 };
 

@@ -14,6 +14,7 @@ import {
   type ResizedPreset,
   type ResizedType,
 } from "@shared/resized/resized";
+import { rotatedSize, type Rotation } from "@shared/resized/rotation";
 import { drawCard } from "./og-card";
 
 /** Encoder quality, as Image Transformations' default (85). */
@@ -95,6 +96,30 @@ const copyOf = async (
 };
 
 /**
+ * `image` turned clockwise by `rotation` (closed when a new one is made),
+ * as Image Transformations' `rotate` turns it before resizing.
+ */
+const turned = async (
+  image: ImageBitmap,
+  rotation: Rotation,
+): Promise<ImageBitmap> => {
+  if (rotation === 0) return image;
+  try {
+    const { width, height } = rotatedSize(image.width, image.height, rotation);
+    const canvas = canvasOf(width, height);
+    const ctx = canvas.getContext("2d") as
+      OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null;
+    if (!ctx) throw new ResizeError("no 2D canvas");
+    ctx.translate(width / 2, height / 2);
+    ctx.rotate((rotation * Math.PI) / 180);
+    ctx.drawImage(image, -image.width / 2, -image.height / 2);
+    return await createImageBitmap(canvas);
+  } finally {
+    image.close();
+  }
+};
+
+/**
  * The copies of the image in `blob`, smallest first; `sameAs` ones carry
  * no blob (the preset they name has it). Then its cards (og-card.ts):
  * `og-site`, and `og` with `caption` unless that is null (a photo with no
@@ -105,14 +130,20 @@ const copyOf = async (
 export const makeResized = async (
   blob: Blob,
   caption: CardCaption | null = null,
+  /** How the photo is turned for display (0022), after its orientation. */
+  rotation: Rotation = 0,
 ): Promise<MadeCopy[]> => {
   let image: ImageBitmap;
   try {
-    image = await createImageBitmap(blob, {
-      imageOrientation: "from-image",
-      colorSpaceConversion: "default",
-    });
+    image = await turned(
+      await createImageBitmap(blob, {
+        imageOrientation: "from-image",
+        colorSpaceConversion: "default",
+      }),
+      rotation,
+    );
   } catch (err) {
+    if (err instanceof ResizeError) throw err;
     throw new ResizeError(
       `cannot decode: ${err instanceof Error ? err.message : String(err)}`,
     );

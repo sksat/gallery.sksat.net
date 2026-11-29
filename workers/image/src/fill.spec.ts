@@ -96,11 +96,18 @@ const job = (over: Partial<CopiesJob> = {}): CopiesJob => ({
   source: { storage: "b2", key: "/V/a.png" },
   width: 7680,
   height: 4320,
+  rotation: 0,
   photo,
   ...over,
 });
 
-let transforms: { url: string; preset: string; format?: string; draw?: unknown }[];
+let transforms: {
+  url: string;
+  preset: string;
+  format?: string;
+  draw?: unknown;
+  rotate?: number;
+}[];
 let answer: (n: number) => Response;
 
 beforeEach(() => {
@@ -118,7 +125,17 @@ beforeEach(() => {
     vi.fn(
       async (
         url: string,
-        init?: { cf?: { image?: { width?: number; height?: number; format?: string; draw?: unknown } } },
+        init?: {
+          cf?: {
+            image?: {
+              width?: number;
+              height?: number;
+              format?: string;
+              draw?: unknown;
+              rotate?: number;
+            };
+          };
+        },
       ) => {
         const image = init?.cf?.image ?? {};
         transforms.push({
@@ -126,6 +143,7 @@ beforeEach(() => {
           preset: `${image.width ?? ""}x${image.height ?? ""}`,
           format: image.format,
           draw: image.draw,
+          ...(image.rotate === undefined ? {} : { rotate: image.rotate }),
         });
         return answer(transforms.length);
       },
@@ -204,6 +222,32 @@ describe("fillCopies", () => {
     // A private photo gets no og card.
     expect(bucket.objects.has(KEY("og"))).toBe(false);
     expect(bucket.objects.has(KEY("og-site"))).toBe(true);
+  });
+
+  it("makes a turned photo's copies turned, under keys of their own, once", async () => {
+    // Its size as the API gives it: turned already (a quarter: swapped).
+    const { env, bucket, finished } = envWith([
+      job({ rotation: 90, width: 1080, height: 1920 }),
+    ]);
+    bucket.objects.set(KEY("h240"), { body: new Uint8Array() });
+    // h240, h480, w1200 (the rest are its aliases) and both cards.
+    expect(await fillCopies(env, NOW)).toBe(5);
+    expect(transforms.every((t) => t.rotate === 90)).toBe(true);
+    expect(bucket.objects.has(KEY("h240.r90"))).toBe(true);
+    expect(bucket.objects.has(KEY("og.r90"))).toBe(true);
+    // 1080 wide fits w1200 and up: aliases of the turned w1200.
+    expect(bucket.objects.get(KEY("w1920.r90"))?.meta).toEqual({
+      "same-as": "w1200",
+    });
+    // The unturned copies go once the turned ones are made.
+    expect(bucket.objects.has(KEY("h240"))).toBe(false);
+    expect(finished).toEqual(["1:made"]);
+  });
+
+  it("asks for no rotation for an unturned photo", async () => {
+    const { env } = envWith([job()]);
+    await fillCopies(env, NOW);
+    expect(transforms.some((t) => "rotate" in t)).toBe(false);
   });
 
   it("removes the copies of a file the photo no longer shows", async () => {

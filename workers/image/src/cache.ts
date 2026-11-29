@@ -14,6 +14,7 @@
  * must not land in a shared cache under a public URL. `isStorable` refuses
  * anything not marked `public` as a second line of defence.
  */
+import type { Rotation } from "../../../shared/resized/rotation";
 import type { Caption } from "./caption";
 import { outputFormat, transformFailed, type PresetName } from "./request";
 
@@ -39,10 +40,13 @@ export const edgeCacheKey = (
   accept: string | null,
   caption: Caption = {},
   exif: string | null = null,
+  /** How the photo is turned (admin 0022): a turn gets a new entry. */
+  rotation: Rotation = 0,
 ): string => {
   const url = new URL(`/img${file}`, origin);
   url.searchParams.set("size", preset);
   url.searchParams.set("format", outputFormat(preset, accept));
+  if (rotation !== 0) url.searchParams.set("rotate", String(rotation));
   if (exif) url.searchParams.set("exif", exif);
   if (preset === "og") {
     if (caption.primary) url.searchParams.set("primary", caption.primary);

@@ -17,7 +17,8 @@ import {
   resizeMaker,
   type Maker,
 } from "../../../shared/resized/claim";
-import { getPhotoForImage, type ImagePhoto } from "./query";
+import { rotationOf, type Rotation } from "../../../shared/resized/rotation";
+import { getPhotoForImage, shownSize, type ImagePhoto } from "./query";
 
 /** A photo the image Worker makes the copies of. */
 export type CopiesJob = {
@@ -26,9 +27,14 @@ export type CopiesJob = {
   publicId: string;
   claim: string;
   source: { storage: "b2" | "r2"; key: string };
-  /** The photo's size as displayed, when known (aliases need no resize). */
+  /**
+   * The photo's size as displayed (turned by `rotation`), when known
+   * (aliases need no resize).
+   */
   width: number | null;
   height: number | null;
+  /** How the copies are turned (0022; Image Transformations' `rotate`). */
+  rotation: Rotation;
   /** The public photo for its og card; null when it may not be shown. */
   photo: ImagePhoto | null;
 };
@@ -56,8 +62,8 @@ export const claimCopiesJobs = async (
         storage: r.source_storage === "r2" ? "r2" : "b2",
         key: r.source_key,
       },
-      width: r.width,
-      height: r.height,
+      ...shownSize(r),
+      rotation: rotationOf(r.rotation),
       photo:
         r.visibility === "private"
           ? null

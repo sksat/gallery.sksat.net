@@ -1,6 +1,7 @@
 // Photo and camera types, as served by the API Worker (workers/api, see its
 // src/types.ts) and as used at runtime.
 import { takenDateKey } from "@shared/calendar/calendar";
+import { rotationOf, type Rotation } from "@shared/resized/rotation";
 import { formatValue } from "@shared/tag-field/tag-field";
 import {
   isLatLng,
@@ -125,6 +126,11 @@ export type MediaInfoJSON = {
    */
   width?: number | null;
   height?: number | null;
+  /**
+   * How the photo is turned for display (the API's `rotation`), when it
+   * is: its images come turned, and their URLs name it (images.ts).
+   */
+  rotation?: Rotation;
   tags: string[];
   /** Public values of its tags' fields (the API's `tag_fields`), as text. */
   tag_fields?: MediaTagField[];
@@ -342,6 +348,9 @@ export const parseMediaItem = (v: unknown): MediaInfoJSON | null => {
     // keep one (the API gives none either).
     location: platformKind === "virtual" ? null : parseLocation(v.location),
     ...parseSize(v.width, v.height),
+    ...(rotationOf(v.rotation) === 0
+      ? {}
+      : { rotation: rotationOf(v.rotation) }),
     tags: Array.isArray(tags)
       ? tags.filter((t): t is string => typeof t === "string")
       : [],

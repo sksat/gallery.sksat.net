@@ -98,7 +98,23 @@ describe("parseImageUrl", () => {
     });
   });
 
+  it("takes the photo's rotation as a part of the URL only (r)", () => {
+    // The rotation served is the API's; `r` only keeps a browser's copy
+    // from before a turn from being reused.
+    expect(p("/img/abcdefghjk?size=h240&r=90")).toEqual({
+      preset: "h240",
+      id: "abcdefghjk",
+    });
+    expect(p("/img/a.png?r=270&size=h480")).toEqual({
+      preset: "h480",
+      path: "/a.png",
+    });
+  });
+
   it.each([
+    ["a rotation that is none", "/img/abcdefghjk?size=h240&r=45"],
+    ["an unturned rotation", "/img/abcdefghjk?size=h240&r=0"],
+    ["two rotations", "/img/abcdefghjk?size=h240&r=90&r=90"],
     ["an unknown size", "/img/abcdefghjk?size=h241"],
     ["a prototype key as size", "/img/abcdefghjk?size=toString"],
     ["two sizes", "/img/abcdefghjk?size=h240&size=h480"],
@@ -147,6 +163,24 @@ describe("transformOptions", () => {
       format: "webp",
       metadata: "none",
     });
+  });
+
+  it("turns a turned photo before resizing, and asks for no turn otherwise", () => {
+    expect(transformOptions("h240", "image/webp", origin, {}, 90)).toEqual({
+      height: 240,
+      fit: "scale-down",
+      format: "webp",
+      metadata: "none",
+      rotate: 90,
+    });
+    expect(transformOptions("og", null, origin, {}, 270)).toMatchObject({
+      width: 1200,
+      height: 630,
+      rotate: 270,
+    });
+    expect(transformOptions("h240", "image/webp", origin, {}, 0)).not.toHaveProperty(
+      "rotate",
+    );
   });
 
   it("strips the originals' metadata from every preset", () => {

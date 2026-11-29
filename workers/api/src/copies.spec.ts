@@ -41,6 +41,40 @@ describe("claimCopiesJobs", () => {
     expect(await claimCopiesJobs(db, 5, undefined, NOW)).toEqual([]);
   });
 
+  it("gives the rotation and the size turned with it (0022)", async () => {
+    const { raw, db } = setup();
+    raw.exec("UPDATE media SET rotation = 90 WHERE id = 1");
+    raw.exec("UPDATE media SET rotation = 180 WHERE id = 2");
+    const [a, b] = await claimCopiesJobs(db, 5, undefined, NOW);
+    expect(a).toMatchObject({ rotation: 90, width: 4320, height: 7680 });
+    expect(a.photo).toMatchObject({ rotation: 90, width: 4320, height: 7680 });
+    expect(b).toMatchObject({ rotation: 180, width: null, height: null });
+  });
+
+  it("is waiting again once the rotation changes (0022)", async () => {
+    const { raw, db } = setup();
+    const [job] = await claimCopiesJobs(db, 1, [1], NOW);
+    expect(await finishCopiesJob(db, 1, job.claim, "made")).toBe(true);
+    expect(await claimCopiesJobs(db, 1, [1], NOW)).toEqual([]);
+    raw.exec("UPDATE media SET rotation = 90 WHERE id = 1");
+    expect(await claimCopiesJobs(db, 1, [1], NOW)).toHaveLength(1);
+    // The same rotation again changes nothing.
+    const again = raw
+      .prepare("UPDATE media SET resized_at = 'x', rotation = 90 WHERE id = 1")
+      .run();
+    expect(again.changes).toBe(1);
+    expect(
+      raw.prepare("SELECT resized_at FROM media WHERE id = 1").get(),
+    ).toEqual({ resized_at: "x" });
+  });
+
+  it("loses a claim whose photo is turned meanwhile", async () => {
+    const { raw, db } = setup();
+    const [job] = await claimCopiesJobs(db, 1, [1], NOW);
+    raw.exec("UPDATE media SET rotation = 270 WHERE id = 1");
+    expect(await finishCopiesJob(db, 1, job.claim, "made")).toBe(false);
+  });
+
   it("finishes a claim only while it holds", async () => {
     const { raw, db } = setup();
     const [job] = await claimCopiesJobs(db, 1, [1], NOW);

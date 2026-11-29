@@ -5,6 +5,8 @@
 // Used by the admin (making and storing them, admin/src/lib/resized.ts) and
 // the image Worker (serving them, workers/image/src/index.ts); plain TS.
 
+import { rotationOf, type Rotation } from "./rotation";
+
 /**
  * The resize presets of the image Worker (workers/image/src/request.ts
  * PRESETS, without the og cards, which are drawn by Image Transformations):
@@ -161,28 +163,40 @@ export type CopiesBucket = {
   delete(keys: string[]): Promise<void>;
 };
 
+/** A copy's last key segment: its preset, and its rotation (resizedKey). */
+const ROTATED_SEGMENT = /\.r(90|180|270)$/;
+
 /**
  * Remove the photo `publicId`'s copies and cards, all of them or, with
  * `keepSource`, those made from another file (the photo shows another
- * file now). Returns how many objects went.
+ * file now) or at another rotation than `keepRotation`. Returns how many
+ * objects went.
  */
 export const removeCopies = async (
   bucket: CopiesBucket,
   publicId: string,
   keepSource: string | null = null,
+  keepRotation: Rotation = 0,
 ): Promise<number> => {
   const prefix = `img/${publicId}/`;
   const keep =
     keepSource === null
       ? null
       : resizedKey(publicId, keepSource, "h240").replace(/h240$/, "");
+  const kept = (k: string) => {
+    if (keep === null || !k.startsWith(keep)) return false;
+    const segment = k.slice(keep.length);
+    if (segment.includes("/")) return false;
+    return (
+      rotationOf(Number(ROTATED_SEGMENT.exec(segment)?.[1] ?? 0)) ===
+      keepRotation
+    );
+  };
   let removed = 0;
   let cursor: string | undefined;
   do {
     const page = await bucket.list({ prefix, ...(cursor ? { cursor } : {}) });
-    const gone = page.objects
-      .map((o) => o.key)
-      .filter((k) => keep === null || !k.startsWith(keep));
+    const gone = page.objects.map((o) => o.key).filter((k) => !kept(k));
     if (gone.length > 0) await bucket.delete(gone);
     removed += gone.length;
     cursor = page.truncated ? page.cursor : undefined;
@@ -197,10 +211,15 @@ export const removeCopies = async (
  * and never the old ones. The image Worker builds it from what the API
  * gives it after checking the photo may be shown; nothing else serves the
  * bucket.
+ *
+ * A photo turned for display (`rotation`, migration 0022) has its copies
+ * under `<preset>.r<degrees>`, so a turned photo is never served a copy
+ * made the other way up; unturned ones keep the plain preset.
  */
 export const resizedKey = (
   publicId: string,
   sourceKey: string,
   preset: ResizedPreset | CardPreset,
+  rotation: Rotation = 0,
 ): string =>
-  `img/${publicId}${sourceKey.startsWith("/") ? "" : "/"}${sourceKey}/${preset}`;
+  `img/${publicId}${sourceKey.startsWith("/") ? "" : "/"}${sourceKey}/${preset}${rotation === 0 ? "" : `.r${rotation}`}`;

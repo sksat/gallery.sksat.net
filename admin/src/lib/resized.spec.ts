@@ -589,6 +589,7 @@ describe("og cards asked for again", () => {
           publicId: "3333333333",
           file: "/a/public.png",
           sourceFileId: p.source.id,
+          rotation: 0,
           caption: CAPTION,
         },
       ],
@@ -601,6 +602,7 @@ describe("og cards asked for again", () => {
       await storeCard(db, b, {
         id: 2,
         sourceFileId: p.source.id,
+        rotation: 0,
         caption: CAPTION,
         bytes: JPEG,
       }),
@@ -614,6 +616,7 @@ describe("og cards asked for again", () => {
       await storeCard(db, b, {
         id: 2,
         sourceFileId: p.source.id + 1000,
+        rotation: 0,
         caption: CAPTION,
         bytes: JPEG,
       }),
@@ -709,5 +712,80 @@ describe("deleting a photo for good", () => {
     expect(r.failed).toHaveLength(1);
     expect(stateOf(raw, 2)).toBeNull();
     expect(b.objects.size).toBe(0);
+  });
+});
+
+describe("a photo turned for display (rotation, 0022)", () => {
+  const CAPTION = { primary: "x" };
+  const key = (preset: string) => `img/3333333333/a/public.png/${preset}`;
+
+  it("is claimed with its rotation, and stored turned under keys of its own", async () => {
+    const { raw, db } = await setup();
+    const b = bucket();
+    await b.put(key("h240"), WEBP);
+    raw.exec("UPDATE media SET rotation = 90 WHERE id = 2");
+    const [p] = (await claimResized(db, { ids: [2], nowMs: NOW })).photos;
+    expect(p.rotation).toBe(90);
+    // Made from the turned image: 600 x 800.
+    expect(
+      await storeResized(db, b, {
+        id: 2,
+        claim: p.claim,
+        sourceFileId: p.source.id,
+        items: itemsFor(600, 800),
+      }),
+    ).toMatchObject({ ok: true, removed: 1 });
+    expect(b.copies("3333333333")).toContain(key("w1200.r90"));
+    expect(b.copies("3333333333")).toContain(key("og-site.r90"));
+    expect(b.objects.has(key("h240"))).toBe(false);
+  });
+
+  it("loses the claim when it is turned while its copies are made", async () => {
+    const { raw, db } = await setup();
+    const b = bucket();
+    const [p] = (await claimResized(db, { ids: [2], nowMs: NOW })).photos;
+    raw.exec("UPDATE media SET rotation = 180 WHERE id = 2");
+    expect(
+      await storeResized(db, b, {
+        id: 2,
+        claim: p.claim,
+        sourceFileId: p.source.id,
+        items: itemsFor(800, 600),
+      }),
+    ).toEqual({ ok: false });
+    expect(b.objects.size).toBe(0);
+  });
+
+  it("stores a card again only at the rotation it was drawn at", async () => {
+    const { raw, db } = await setup();
+    const b = bucket();
+    raw.exec("UPDATE media SET rotation = 270 WHERE id = 2");
+    const [p] = (await claimResized(db, { ids: [2], nowMs: NOW })).photos;
+    await storeResized(db, b, {
+      id: 2,
+      claim: p.claim,
+      sourceFileId: p.source.id,
+      items: itemsFor(600, 800),
+    });
+    await b.put("og-wanted/3333333333", new Uint8Array());
+    const { cards } = await wantedCards(db, b, async () => CAPTION);
+    expect(cards).toMatchObject([{ id: 2, rotation: 270 }]);
+    const input = {
+      id: 2,
+      sourceFileId: p.source.id,
+      caption: CAPTION,
+      bytes: JPEG,
+    };
+    // Turned since: not stored (its copies are made again, with the card).
+    raw.exec("UPDATE media SET rotation = 0 WHERE id = 2");
+    expect(await storeCard(db, b, { ...input, rotation: 270 })).toBe(false);
+    raw.exec("UPDATE media SET rotation = 270 WHERE id = 2");
+    // Back as it was, but its copies are waiting to be made again.
+    expect(await storeCard(db, b, { ...input, rotation: 270 })).toBe(false);
+    raw.exec(
+      `UPDATE media SET resized_at = '${new Date(NOW).toISOString()}' WHERE id = 2`,
+    );
+    expect(await storeCard(db, b, { ...input, rotation: 270 })).toBe(true);
+    expect(b.objects.has(key("og.r270"))).toBe(true);
   });
 });

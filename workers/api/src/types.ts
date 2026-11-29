@@ -97,11 +97,18 @@ export type MediaItemJSON = {
    */
   embed_exif: boolean;
   /**
-   * The size in pixels as displayed (after the EXIF orientation), for
-   * laying the photo out before it loads; both null when unknown.
+   * The size in pixels as displayed (after the EXIF orientation and
+   * `rotation`), for laying the photo out before it loads; both null when
+   * unknown.
    */
   width: number | null;
   height: number | null;
+  /**
+   * How the photo is turned for display, in degrees clockwise (admin
+   * 0022). The image Worker serves it turned already; the gallery puts it
+   * in image URLs so a browser's copy from before a turn is not reused.
+   */
+  rotation: 0 | 90 | 180 | 270;
   /** Only the tags marked public (admin `tag` table). */
   tags: string[];
   /**

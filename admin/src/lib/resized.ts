@@ -51,6 +51,8 @@ import {
   type SourceRow,
 } from "@shared/resized/claim";
 
+import { rotationOf, type Rotation } from "@shared/resized/rotation";
+
 export {
   CLAIM_STALE_MS,
   FAILED_RETRY_MS,
@@ -85,6 +87,11 @@ export type ClaimedPhoto = {
   /** The claim as written (pass it back with the copies). */
   claim: string;
   source: ResizeSource;
+  /**
+   * How its copies are turned (0022): the browser turns the decoded file
+   * by it. A turn while they are made loses the claim (its trigger).
+   */
+  rotation: Rotation;
   /**
    * The caption its public `og` card draws (AdminImage.caption), or null
    * when it has none (private) or it could not be asked: then only the
@@ -141,6 +148,7 @@ export const claimResized = async (
       publicId: r.public_id,
       claim,
       source: toSource(r),
+      rotation: rotationOf(r.rotation),
       caption,
     });
   }
@@ -365,9 +373,11 @@ export const storeResized = async (
     input.sourceFileId,
   );
   if (!row) return { ok: false };
+  // The rotation it was claimed at: a turn since would have lost the claim.
+  const rotation = rotationOf(row.rotation);
   for (const i of input.items) {
     await bucket.put(
-      resizedKey(row.public_id, row.source_key, i.preset),
+      resizedKey(row.public_id, row.source_key, i.preset, rotation),
       i.bytes,
       {
         httpMetadata: {
@@ -382,7 +392,12 @@ export const storeResized = async (
   if (!(await finishCopies(db, input.id, input.claim, "made", nowMs))) {
     return { ok: false };
   }
-  const removed = await removeCopies(bucket, row.public_id, row.source_key);
+  const removed = await removeCopies(
+    bucket,
+    row.public_id,
+    row.source_key,
+    rotation,
+  );
   // A request for its card (the Worker's) is answered.
   if (input.items.some((i) => i.preset === "og")) {
     await bucket.delete([cardWantedKey(row.public_id)]);
@@ -444,6 +459,8 @@ export type WantedCard = {
   file: string;
   /** The file the copies were made from (the card goes under its key). */
   sourceFileId: number;
+  /** How the copies are turned (0022): the card is drawn from them so. */
+  rotation: Rotation;
   caption: CardCaption;
 };
 
@@ -504,7 +521,8 @@ export const wantedCards = async (
     (
       await db
         .prepare(
-          `SELECT m.id, m.public_id, m.file, m.resized_at, src.id AS source_id
+          `SELECT m.id, m.public_id, m.file, m.rotation, m.resized_at,
+             src.id AS source_id
            FROM media m
            JOIN media_file shown ON shown.id = COALESCE(m.active_file_id,
              (SELECT o.id FROM media_file o
@@ -524,6 +542,7 @@ export const wantedCards = async (
           id: number;
           public_id: string;
           file: string;
+          rotation: number;
           resized_at: string | null;
           source_id: number;
         }>()
@@ -548,6 +567,7 @@ export const wantedCards = async (
       publicId,
       file: r.file,
       sourceFileId: r.source_id,
+      rotation: rotationOf(r.rotation),
       caption,
     });
   }
@@ -557,8 +577,9 @@ export const wantedCards = async (
 
 /**
  * Store an `og` card made again (wantedCards), if the photo is still
- * resized from `sourceFileId`, and answer its request. False when it is
- * not (nothing stored; its copies are made again, with the card).
+ * resized from `sourceFileId`, turned by `rotation` with its copies made
+ * so (the card was drawn from them), and answer its request. False when
+ * it is not (nothing stored; its copies are made again, with the card).
  */
 export const storeCard = async (
   db: D1Database,
@@ -566,14 +587,22 @@ export const storeCard = async (
   input: {
     id: number;
     sourceFileId: number;
+    rotation: Rotation;
     caption: CardCaption;
     bytes: Uint8Array;
   },
 ): Promise<boolean> => {
   const [row] = await sourcesOf(db, [input.id]);
-  if (!row || row.source_id !== input.sourceFileId) return false;
+  if (
+    !row ||
+    row.source_id !== input.sourceFileId ||
+    rotationOf(row.rotation) !== input.rotation ||
+    !isMade(row.resized_at)
+  ) {
+    return false;
+  }
   await bucket.put(
-    resizedKey(row.public_id, row.source_key, "og"),
+    resizedKey(row.public_id, row.source_key, "og", input.rotation),
     input.bytes,
     {
       httpMetadata: { contentType: "image/jpeg" },

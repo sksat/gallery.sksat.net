@@ -45,6 +45,11 @@
  * (cache.ts) once access is checked; `AdminImage` never touches it.
  */
 import { WorkerEntrypoint } from "cloudflare:workers";
+import {
+  isRotation,
+  rotationOf,
+  type Rotation,
+} from "../../../shared/resized/rotation";
 import { parseAccessConfig, verifyAdminToken } from "./admin-auth";
 import { parseRange, readObjectBytes, type ObjectBytes } from "./bytes";
 import { edgeCacheKey, withEdgeCache } from "./cache";
@@ -85,7 +90,13 @@ type FileSource = { storage: "b2" | "r2"; key: string };
  * from before media_file has no `source`: the original then.
  */
 type Photo = CaptionSource &
-  PublicMeta & { id: string; file: string; source?: FileSource };
+  PublicMeta & {
+    id: string;
+    file: string;
+    source?: FileSource;
+    /** How it is turned for display (admin 0022); absent before it: 0. */
+    rotation?: number;
+  };
 
 /**
  * The API's getPathAccess (workers/api/src/query.ts). A camera picture's
@@ -95,7 +106,13 @@ type Photo = CaptionSource &
  */
 type PathAccess =
   | { kind: "photo"; photo: Photo }
-  | { kind: "camera-image"; file: string; source?: FileSource };
+  | {
+      kind: "camera-image";
+      file: string;
+      source?: FileSource;
+      /** A picture that is a photo is turned as the photo is (0022). */
+      rotation?: number;
+    };
 
 /** The API Worker, through a service binding. */
 interface Api extends Omit<CopiesApi, "photo"> {
@@ -306,6 +323,8 @@ export default {
     let caption: Caption = {};
     /** The photo's public metadata, to embed as EXIF (not in cards). */
     let meta: PublicMeta | null = null;
+    /** How the photo is turned for display, as the API says (0022). */
+    let rotation: Rotation = 0;
     /** The photo's public id, once the API said it may be shown. */
     let shown: string | null = null;
     const notFound = () =>
@@ -328,6 +347,7 @@ export default {
       if (parsed.preset === "og") caption = captionFor(photo);
       meta = photo;
       shown = photo.id;
+      rotation = rotationOf(photo.rotation);
     } else {
       // By path, only a public photo whose file name is public with its
       // folder (looked up by display path: unlisted and private photos have
@@ -356,6 +376,9 @@ export default {
         return plain(503, "Service Unavailable");
       }
       file = checked;
+      rotation = rotationOf(
+        access.kind === "photo" ? access.photo.rotation : access.rotation,
+      );
       if (access.kind === "photo") {
         meta = access.photo;
         shown = access.photo.id;
@@ -385,6 +408,7 @@ export default {
               file,
               parsed.preset,
               caption,
+              rotation,
             );
       // An `og` card not made yet, or made with a caption that is no
       // longer the photo's: the admin is asked to make it (stored.ts).
@@ -393,7 +417,9 @@ export default {
       }
       let rendered = stored
         ? { upstream: stored, degraded: false }
-        : await render(env, file, parsed.preset, accept, url.origin, caption);
+        : await render(env, file, parsed.preset, accept, url.origin, caption, {
+            rotation,
+          });
       if (
         !stored &&
         shown !== null &&
@@ -406,7 +432,14 @@ export default {
         // Image Transformations failed too (e.g. its monthly quota is
         // used up): the stored badge-only card, which shows no metadata,
         // is better than no card at all, until the `og` one is made.
-        const site = await storedCopy(env.MEDIA_CACHE, shown, file, "og-site");
+        const site = await storedCopy(
+          env.MEDIA_CACHE,
+          shown,
+          file,
+          "og-site",
+          {},
+          rotation,
+        );
         if (site) {
           void rendered.upstream.body?.cancel().catch(() => {});
           rendered = { upstream: site, degraded: true };
@@ -451,6 +484,7 @@ export default {
         accept,
         caption,
         tiff ? await exifKey(tiff) : null,
+        rotation,
       ),
       variesByAccept(parsed.preset) ? "Accept" : null,
       (promise) => ctx.waitUntil(promise),
@@ -493,6 +527,11 @@ export class AdminImage extends WorkerEntrypoint<Env> {
     file: string,
     preset: string,
     accept: string | null,
+    /**
+     * How the photo is turned for display (admin 0022), which the admin
+     * reads with the file to resize; an admin from before it passes none.
+     */
+    rotation?: unknown,
   ): Promise<Response> {
     const auth = await verifyAdminToken(accessJwt, parseAccessConfig(this.env));
     if (!auth.ok) {
@@ -501,13 +540,19 @@ export class AdminImage extends WorkerEntrypoint<Env> {
     }
     const parsed = parseAdminImage(preset, file);
     if (!parsed) return plain(404, "Not Found");
-    // Resize presets draw no card assets, so no origin is needed.
+    if (rotation !== undefined && !isRotation(rotation)) {
+      return plain(404, "Not Found");
+    }
+    // Resize presets draw no card assets, so no origin is needed. (The
+    // file itself, when the resize fails below, is not turned.)
     const { upstream } = await render(
       this.env,
       parsed.file,
       parsed.preset,
       accept,
       "",
+      {},
+      { rotation: rotation ?? 0 },
     );
     if (
       !transformFailed(upstream.status, upstream.headers.get("Cf-Resized")) ||

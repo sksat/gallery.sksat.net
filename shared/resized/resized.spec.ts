@@ -6,6 +6,7 @@ import {
   planResized,
   RESIZED_PRESET_NAMES,
   RESIZED_PRESETS,
+  removeCopies,
   resizedKey,
 } from "./resized";
 
@@ -106,5 +107,67 @@ describe("resizedKey", () => {
     expect(resizedKey("8f4pau5wqb", "/VRChat/2023-12/a.png", "w1200")).toBe(
       "img/8f4pau5wqb/VRChat/2023-12/a.png/w1200",
     );
+  });
+
+  it("keeps the unturned keys and names a rotation otherwise", () => {
+    expect(resizedKey("8f4pau5wqb", "/a.png", "h240", 0)).toBe(
+      "img/8f4pau5wqb/a.png/h240",
+    );
+    expect(resizedKey("8f4pau5wqb", "/a.png", "h240", 90)).toBe(
+      "img/8f4pau5wqb/a.png/h240.r90",
+    );
+    expect(resizedKey("8f4pau5wqb", "/a.png", "og", 270)).toBe(
+      "img/8f4pau5wqb/a.png/og.r270",
+    );
+  });
+});
+
+describe("removeCopies", () => {
+  const bucketOf = (keys: string[]) => {
+    const left = new Set(keys);
+    return {
+      left,
+      bucket: {
+        list: async ({ prefix }: { prefix: string }) => ({
+          objects: [...left]
+            .filter((k) => k.startsWith(prefix))
+            .map((key) => ({ key })),
+          truncated: false as const,
+        }),
+        delete: async (gone: string[]) => {
+          for (const k of gone) left.delete(k);
+        },
+      },
+    };
+  };
+  const id = "8f4pau5wqb";
+  const all = [
+    `img/${id}/a.png/h240`,
+    `img/${id}/a.png/og`,
+    `img/${id}/a.png/h240.r90`,
+    `img/${id}/a.png/og.r90`,
+    `img/${id}/b.png/h240`,
+    `img/${id}/b.png/h240.r180`,
+  ];
+
+  it("keeps only the copies of the file and the rotation shown", async () => {
+    const { left, bucket } = bucketOf(all);
+    expect(await removeCopies(bucket, id, "/a.png", 90)).toBe(4);
+    expect([...left]).toEqual([
+      `img/${id}/a.png/h240.r90`,
+      `img/${id}/a.png/og.r90`,
+    ]);
+  });
+
+  it("keeps the unturned ones by default", async () => {
+    const { left, bucket } = bucketOf(all);
+    await removeCopies(bucket, id, "/a.png");
+    expect([...left]).toEqual([`img/${id}/a.png/h240`, `img/${id}/a.png/og`]);
+  });
+
+  it("removes them all without a file to keep", async () => {
+    const { left, bucket } = bucketOf(all);
+    expect(await removeCopies(bucket, id)).toBe(6);
+    expect(left.size).toBe(0);
   });
 });
