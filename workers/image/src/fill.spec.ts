@@ -239,8 +239,10 @@ describe("fillCopies", () => {
     expect(bucket.objects.get(KEY("w1920.r90"))?.meta).toEqual({
       "same-as": "w1200",
     });
-    // The unturned copies go once the turned ones are made.
-    expect(bucket.objects.has(KEY("h240"))).toBe(false);
+    // The unturned copies stay (under keys of their own, never served
+    // for the turned photo): a maker finishing late never takes away a
+    // set another made after the photo was turned back.
+    expect(bucket.objects.has(KEY("h240"))).toBe(true);
     expect(finished).toEqual(["1:made"]);
   });
 

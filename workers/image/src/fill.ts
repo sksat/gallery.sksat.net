@@ -262,9 +262,9 @@ export const makeCopies = async (
     }
   }
   const result = await finish("made");
-  // The copies of a file the photo no longer shows, or turned another way.
+  // The copies of a file the photo no longer shows.
   if (result.outcome === "made") {
-    await removeCopies(bucket, job.publicId, key, rotation);
+    await removeCopies(bucket, job.publicId, key);
   }
   return result;
 };

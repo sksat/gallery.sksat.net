@@ -392,12 +392,7 @@ export const storeResized = async (
   if (!(await finishCopies(db, input.id, input.claim, "made", nowMs))) {
     return { ok: false };
   }
-  const removed = await removeCopies(
-    bucket,
-    row.public_id,
-    row.source_key,
-    rotation,
-  );
+  const removed = await removeCopies(bucket, row.public_id, row.source_key);
   // A request for its card (the Worker's) is answered.
   if (input.items.some((i) => i.preset === "og")) {
     await bucket.delete([cardWantedKey(row.public_id)]);

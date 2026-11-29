@@ -5,7 +5,7 @@
 // Used by the admin (making and storing them, admin/src/lib/resized.ts) and
 // the image Worker (serving them, workers/image/src/index.ts); plain TS.
 
-import { rotationOf, type Rotation } from "./rotation";
+import type { Rotation } from "./rotation";
 
 /**
  * The resize presets of the image Worker (workers/image/src/request.ts
@@ -163,35 +163,27 @@ export type CopiesBucket = {
   delete(keys: string[]): Promise<void>;
 };
 
-/** A copy's last key segment: its preset, and its rotation (resizedKey). */
-const ROTATED_SEGMENT = /\.r(90|180|270)$/;
-
 /**
  * Remove the photo `publicId`'s copies and cards, all of them or, with
  * `keepSource`, those made from another file (the photo shows another
- * file now) or at another rotation than `keepRotation`. Returns how many
- * objects went.
+ * file now). The copies of that file at every rotation (0022) stay: at
+ * most four sets, each under keys of its own (resizedKey), so one is
+ * never served for another; removing them here could take away a set
+ * another maker has just made, if the photo was turned back meanwhile.
+ * Returns how many objects went.
  */
 export const removeCopies = async (
   bucket: CopiesBucket,
   publicId: string,
   keepSource: string | null = null,
-  keepRotation: Rotation = 0,
 ): Promise<number> => {
   const prefix = `img/${publicId}/`;
   const keep =
     keepSource === null
       ? null
       : resizedKey(publicId, keepSource, "h240").replace(/h240$/, "");
-  const kept = (k: string) => {
-    if (keep === null || !k.startsWith(keep)) return false;
-    const segment = k.slice(keep.length);
-    if (segment.includes("/")) return false;
-    return (
-      rotationOf(Number(ROTATED_SEGMENT.exec(segment)?.[1] ?? 0)) ===
-      keepRotation
-    );
-  };
+  const kept = (k: string) =>
+    keep !== null && k.startsWith(keep) && !k.slice(keep.length).includes("/");
   let removed = 0;
   let cursor: string | undefined;
   do {
