@@ -51,6 +51,22 @@ describe("reviewKey", () => {
     expect(reviewKey(key("3", { repeat: true }), true)).toBeNull();
   });
 
+  it("turns the photo with R (right) and Shift+R (left) in the viewer only", () => {
+    expect(reviewKey(key("r"), true)).toEqual({ type: "rotate", by: 90 });
+    expect(reviewKey(key("R", { shiftKey: true }), true)).toEqual({
+      type: "rotate",
+      by: -90,
+    });
+    // Caps Lock: still to the right.
+    expect(reviewKey(key("R"), true)).toEqual({ type: "rotate", by: 90 });
+    expect(reviewKey(key("r"), false)).toBeNull();
+    // Held down: once only; Ctrl+R (reload) and typing are left alone.
+    expect(reviewKey(key("r", { repeat: true }), true)).toBeNull();
+    expect(reviewKey(key("r", { ctrlKey: true }), true)).toBeNull();
+    expect(reviewKey(key("r", { metaKey: true }), true)).toBeNull();
+    expect(reviewKey(key("r", { targetTag: "INPUT" }), true)).toBeNull();
+  });
+
   it("leaves typing, IME composition and modifier shortcuts alone", () => {
     for (const tag of ["INPUT", "TEXTAREA", "SELECT"]) {
       expect(reviewKey(key("ArrowLeft", { targetTag: tag }), true)).toBeNull();

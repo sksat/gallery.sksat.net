@@ -1385,6 +1385,10 @@ export default component$(() => {
         viewerOpen={viewerOpen}
         onApply$={applyPending}
         onUndo$={undoPending}
+        onRotate$={(by) => rotate.submit({ by })}
+        rotating={rotate.isRunning || undoRotation.isRunning}
+        toast={toast}
+        onToastAction$={undoLast}
       />
       {/* How the photo is shown: its file never changes. */}
       <div role="group" aria-label="写真の向き" class="flex justify-end gap-2">
@@ -1677,7 +1681,8 @@ export default component$(() => {
       <PhotoAccess key={row.public_id} public_id={row.public_id} />
       {/* Keyed: prev/next start closed, on the other photo's file. */}
       <FileMetadata key={row.id} id={row.id} file={row.file} />
-      <Toast toast={toast} onAction$={undoLast} />
+      {/* While the viewer is open, it shows the toast over itself. */}
+      {!viewerOpen.value && <Toast toast={toast} onAction$={undoLast} />}
     </div>
   );
 });

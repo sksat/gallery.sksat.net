@@ -88,6 +88,31 @@ test("a photo is turned on its edit page, its copies made turned, and back", asy
       timeout: 15_000,
     })
     .toBe("480x240");
+
+  // While enlarged: R / Shift+R and the viewer's buttons, the toast (and
+  // its 元に戻す) over the viewer, which stays open.
+  await page.getByRole("button", { name: "写真を全画面で表示" }).click();
+  const viewer = page.getByTestId("fullscreen");
+  await expect(viewer).toBeVisible();
+  const inViewer = viewer.getByRole("group", { name: "写真の向き" });
+  await expect(
+    inViewer.getByRole("button", { name: "右に回転" }),
+  ).toHaveAttribute("aria-keyshortcuts", "R");
+  await page.keyboard.press("r");
+  await expect(viewer.getByText("右に回転しました。")).toBeVisible();
+  await viewer.getByRole("button", { name: "元に戻す" }).click();
+  await expect(viewer.getByText("元に戻しました。")).toBeVisible();
+  await page.keyboard.press("Shift+R");
+  await expect(viewer.getByText("左に回転しました。")).toBeVisible();
+  await inViewer.getByRole("button", { name: "右に回転" }).click();
+  await expect(viewer.getByText("右に回転しました。")).toBeVisible();
+  await expect(viewer).toBeVisible();
+  // 180 → 270 → (undo) 180 → 90 → 180.
+  await expect
+    .poll(() => thumbSize(page, `/thumb/h240${file}?r=180`), {
+      timeout: 15_000,
+    })
+    .toBe("480x240");
 });
 
 test("the selection's photos and a folder's are turned, with 元に戻す", async ({

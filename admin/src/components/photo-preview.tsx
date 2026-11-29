@@ -33,7 +33,9 @@ import {
 } from "~/lib/review-pending";
 import { VISIBILITIES, type MediaPlatform, type Visibility } from "~/lib/types";
 import { FullscreenImage } from "./fullscreen-image";
+import { RotateButtons } from "./rotate-buttons";
 import { Thumb } from "./thumb";
+import { Toast, type ToastState } from "./toast";
 import {
   VISIBILITY_LABELS_JA as VISIBILITY_JA,
   VISIBILITY_STYLE,
@@ -73,6 +75,16 @@ type Props = {
     (changes: { id: number; visibility: Visibility }[]) => Promise<ApplyResult>
   >;
   onUndo$: QRL<(changes: UndoChange[]) => Promise<ApplyResult>>;
+  /**
+   * 左に回転 / 右に回転 in the viewer (and R / Shift+R): the page turns
+   * the photo (0022) and says so in `toast`, which the viewer shows over
+   * itself while open (the page's own is behind the modal dialog).
+   */
+  onRotate$?: QRL<(by: -90 | 90) => unknown>;
+  /** A turn is being saved. */
+  rotating?: boolean;
+  toast?: Signal<ToastState | null>;
+  onToastAction$?: QRL<() => void>;
 };
 
 /** How long a choice shows before the viewer moves on. */
@@ -343,6 +355,7 @@ export const PhotoPreview = component$<Props>((props) => {
           altKey: ev.altKey,
           ctrlKey: ev.ctrlKey,
           metaKey: ev.metaKey,
+          shiftKey: ev.shiftKey,
           targetTag: target?.tagName,
           targetType:
             target instanceof HTMLInputElement ? target.type : undefined,
@@ -355,7 +368,9 @@ export const PhotoPreview = component$<Props>((props) => {
       if (!action || ev.defaultPrevented) return;
       ev.preventDefault();
       if (action.type === "visibility") mark(action.visibility);
-      else go(action.type);
+      else if (action.type === "rotate") {
+        if (props.onRotate$ && !props.rotating) props.onRotate$(action.by);
+      } else go(action.type);
     }),
   );
 
@@ -539,7 +554,11 @@ export const PhotoPreview = component$<Props>((props) => {
             rotation={props.rotation}
             imageBase={props.imageBase}
             open={open.value}
-            boxClass="max-h-[calc(100dvh-14rem)]"
+            boxClass={
+              props.onRotate$
+                ? "max-h-[calc(100dvh-17.5rem)]"
+                : "max-h-[calc(100dvh-14rem)]"
+            }
           />
           <div
             stoppropagation:click
@@ -550,6 +569,25 @@ export const PhotoPreview = component$<Props>((props) => {
             {open.value && (
               <div class="flex w-full justify-center sm:fixed sm:top-3 sm:right-3 sm:w-auto">
                 {bar}
+              </div>
+            )}
+            {props.onRotate$ && (
+              // How the photo is shown (0022): its file never changes.
+              <div
+                role="group"
+                aria-label="写真の向き"
+                class="flex w-full justify-center gap-2"
+              >
+                <RotateButtons
+                  disabled={props.rotating}
+                  onRotate$={props.onRotate$}
+                  shortcuts
+                  class={[
+                    control,
+                    neutral,
+                    "text-white disabled:opacity-50",
+                  ].join(" ")}
+                />
               </div>
             )}
             <div class="flex w-full items-center justify-center gap-2">
@@ -616,6 +654,17 @@ export const PhotoPreview = component$<Props>((props) => {
             </div>
           </div>
         </div>
+        {/* The page's toast over the viewer (a turn, its 元に戻す), at the
+            top: the controls are at the bottom on phones. */}
+        {open.value && props.toast && (
+          <div stoppropagation:click>
+            <Toast
+              toast={props.toast}
+              onAction$={props.onToastAction$}
+              placement="top"
+            />
+          </div>
+        )}
       </dialog>
     </>
   );
