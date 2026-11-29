@@ -20,7 +20,7 @@ import {
   visibilityPending,
 } from "~/lib/selection";
 import { formatDecimalBytes } from "~/lib/storage";
-import { VISIBILITIES, type MediaPlatform, type Visibility } from "~/lib/types";
+import type { MediaPlatform, Visibility } from "~/lib/types";
 import { usePlatformList } from "~/routes/layout";
 import { BulkInfoDialog } from "./bulk-info-dialog";
 import { BulkMetadataDialog } from "./bulk-metadata-dialog";
@@ -30,6 +30,12 @@ import { tagsWithFields } from "~/lib/bulk-tag-field";
 import { ChoicePicker } from "./choice-picker";
 import { ContextMenu } from "./context-menu";
 import type { FileTile } from "./file-browser";
+import {
+  photoActions,
+  photoCommandOf,
+  photoMenuItems,
+  type PhotoCommand,
+} from "./photo-actions";
 import { Thumb } from "./thumb";
 import { buttonPrimary, buttonSecondary, field, label, muted } from "./ui";
 import {
@@ -65,14 +71,8 @@ export type SelectionAction =
   | { kind: "trash" }
   | { kind: "clear" };
 
-/** Asked of the bar from elsewhere (the context menu). */
-export type BarCommand =
-  | { kind: "move" }
-  | { kind: "metadata" }
-  | { kind: "info" }
-  | { kind: "camera" }
-  | { kind: "platform" }
-  | { kind: "visibility"; visibility: Visibility };
+/** Asked of the bar from elsewhere (the context menus). */
+export type BarCommand = { kind: "move" } | PhotoCommand;
 
 type Props = {
   count: number;
@@ -179,6 +179,14 @@ export const SelectionBar = component$<Props>(
       photos.map((p) => p.tags),
       tagFields,
     );
+    // The same actions as the context menus offer (photo-actions.ts).
+    const actions = photoActions({
+      fieldTags: counting ? null : fieldTags,
+      anyFields: tagFields.length > 0,
+    });
+    const visibilityActions = actions.flatMap((a) =>
+      a.command.kind === "visibility" ? [a.command.visibility] : [],
+    );
     /** The 情報 menu (at its button), and the picker it opened. */
     const infoMenu = useSignal<{
       x: number;
@@ -229,6 +237,22 @@ export const SelectionBar = component$<Props>(
       dest.value = dir;
       dialog.value?.showModal();
     });
+    /** Carry out a photo action, from the bar or a context menu. */
+    const perform = $(async (c: PhotoCommand) => {
+      if (c.kind === "metadata") metadataOpen.value = true;
+      else if (c.kind === "info") infoOpen.value = true;
+      else if (c.kind === "tag-fields") {
+        // (Offered before a folder's photos were known: none may have
+        // any. Read from the props, not this render's.)
+        const tags = tagsWithFields(
+          photos.map((p) => p.tags),
+          tagFields,
+        );
+        if (tags.length > 0) tagFieldsOpen.value = true;
+      } else if (c.kind === "camera" || c.kind === "platform") {
+        picker.value = c.kind;
+      } else await pickVisibility(c.visibility);
+    });
     // From the context menu. After render: the bar may have just appeared
     // (a right click selects first), and its dialog with it.
     // eslint-disable-next-line qwik/no-use-visible-task
@@ -237,13 +261,8 @@ export const SelectionBar = component$<Props>(
       // A folder's photos first (a right click on it has just selected it).
       if (!c || track(() => counting)) return;
       command.value = null;
-      if (c.kind !== "move" && (photos.length === 0 || countError)) return;
       if (c.kind === "move") await openMove();
-      else if (c.kind === "metadata") metadataOpen.value = true;
-      else if (c.kind === "info") infoOpen.value = true;
-      else if (c.kind === "camera" || c.kind === "platform") {
-        picker.value = c.kind;
-      } else await pickVisibility(c.visibility);
+      else if (photos.length > 0 && !countError) await perform(c);
     });
 
     const action =
@@ -402,13 +421,13 @@ export const SelectionBar = component$<Props>(
           aria-label="公開範囲"
           class="col-span-full grid grid-cols-3 gap-0.5 rounded-lg border border-zinc-300 p-0.5 sm:flex dark:border-zinc-700"
         >
-          {[...VISIBILITIES].reverse().map((v) => (
+          {visibilityActions.map((v) => (
             <button
               key={v}
               type="button"
               disabled={busy.value || noPhotos}
               aria-pressed={current === v}
-              onClick$={() => pickVisibility(v)}
+              onClick$={() => perform({ kind: "visibility", visibility: v })}
               class={[
                 "inline-flex h-11 items-center justify-center gap-1 rounded-md px-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 sm:h-8 sm:px-1.5",
                 current === v || confirming.value === v
@@ -479,30 +498,11 @@ export const SelectionBar = component$<Props>(
             y={infoMenu.value.y}
             above={infoMenu.value.above}
             label="情報"
-            items={[
-              { kind: "item", id: "camera", label: "カメラ…" },
-              { kind: "item", id: "platform", label: "プラットフォーム…" },
-              { kind: "item", id: "info", label: "タグと撮影データ…" },
-              ...(fieldTags.length > 0
-                ? [
-                    {
-                      kind: "item" as const,
-                      id: "tag-fields",
-                      label:
-                        fieldTags.length === 1
-                          ? `${fieldTags[0]}の項目…`
-                          : "タグの項目…",
-                    },
-                  ]
-                : []),
-              { kind: "item", id: "metadata", label: "公開する情報…" },
-            ]}
+            items={photoMenuItems(actions, { group: "info" })}
             onClose$={() => (infoMenu.value = null)}
-            onPick$={(id) => {
-              if (id === "metadata") metadataOpen.value = true;
-              else if (id === "info") infoOpen.value = true;
-              else if (id === "tag-fields") tagFieldsOpen.value = true;
-              else picker.value = id as "camera" | "platform";
+            onPick$={async (id) => {
+              const c = photoCommandOf(actions, id);
+              if (c) await perform(c);
             }}
           />
         )}

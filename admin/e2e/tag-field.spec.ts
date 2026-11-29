@@ -107,6 +107,19 @@ test("define fields on a tag, fill them on a photo and for a selection", async (
   await page.goto(a);
   await expect(group.getByLabel("ISO", { exact: true })).toHaveValue("800");
 
+  // The same entry in the context menus: a photo's, and a folder's (its
+  // photos are counted first, so it is named after none of their tags).
+  await page.goto("/media/?view=files&dir=/mock/tf");
+  await tile(page, "a.png").click({ button: "right" });
+  await page.getByRole("menuitem", { name: `${TAG}の項目…` }).click();
+  await expect(sheet.getByLabel("ISO", { exact: true })).toHaveValue("800");
+  await sheet.getByRole("button", { name: "やめる" }).click();
+  await page.goto("/media/?view=files&dir=/mock");
+  await tile(page, "tf").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "タグの項目…" }).click();
+  await expect(sheet.getByText("1 / 2 枚")).toBeVisible();
+  await sheet.getByRole("button", { name: "やめる" }).click();
+
   // Rename and undo; reorder.
   panel = await openFields(page);
   const label = panel.getByTestId("tag-field").nth(1).getByLabel("項目名");

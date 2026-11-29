@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { photoActions, photoCommandOf, photoMenuItems } from "./photo-actions";
+
+const labels = (fieldTags: string[] | null, anyFields = true) =>
+  photoActions({ fieldTags, anyFields }).map((a) => a.label);
+
+describe("photoActions", () => {
+  it("lists the visibilities, then the information, in one order", () => {
+    expect(labels([])).toEqual([
+      "公開",
+      "限定公開",
+      "非公開",
+      "カメラ…",
+      "プラットフォーム…",
+      "タグと撮影データ…",
+      "公開する情報…",
+    ]);
+  });
+
+  it("offers the tag fields of the photos' tags, by name when one", () => {
+    expect(labels(["フィルム"])).toContain("フィルムの項目…");
+    expect(labels(["フィルム", "レンズ"])).toContain("タグの項目…");
+    // Before a folder's photos are known: when the site has any fields.
+    expect(labels(null)).toContain("タグの項目…");
+    expect(labels(null, false)).not.toContain("タグの項目…");
+  });
+
+  it("groups them as the bar shows them", () => {
+    const actions = photoActions({ fieldTags: ["フィルム"], anyFields: true });
+    expect(
+      photoMenuItems(actions, { group: "info" }).map((i) =>
+        i.kind === "item" ? i.id : null,
+      ),
+    ).toEqual(["camera", "platform", "info", "tag-fields", "metadata"]);
+    expect(
+      photoMenuItems(actions, { group: "visibility" }).map((i) =>
+        i.kind === "item" ? i.visibility : null,
+      ),
+    ).toEqual(["public", "unlisted", "private"]);
+  });
+
+  it("disables every item when there is no photo", () => {
+    const items = photoMenuItems(
+      photoActions({ fieldTags: [], anyFields: false }),
+      { none: true },
+    );
+    expect(items.every((i) => i.kind === "item" && i.disabled)).toBe(true);
+  });
+
+  it("reads a picked item back as its command", () => {
+    const actions = photoActions({ fieldTags: ["フィルム"], anyFields: true });
+    expect(photoCommandOf(actions, "visibility:unlisted")).toEqual({
+      kind: "visibility",
+      visibility: "unlisted",
+    });
+    expect(photoCommandOf(actions, "tag-fields")).toEqual({
+      kind: "tag-fields",
+    });
+    expect(photoCommandOf(actions, "trash")).toBeNull();
+  });
+});
