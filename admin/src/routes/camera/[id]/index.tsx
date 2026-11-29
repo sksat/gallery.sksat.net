@@ -13,7 +13,9 @@ import { CameraFields, cameraFormSchema } from "~/components/camera-fields";
 import { MissingBindingError } from "~/components/missing-binding-error";
 import { StatePanel } from "~/components/state-panel";
 import { Spinner, SubmitButton } from "~/components/submit-button";
+import { TagCombobox } from "~/components/tag-combobox";
 import { Thumb } from "~/components/thumb";
+import { listSiteTags } from "~/lib/db-meta";
 import { Toast, type ToastState } from "~/components/toast";
 import {
   backLink,
@@ -118,8 +120,8 @@ type CameraLoaderResult =
       photos: CameraPhoto[];
       /** The camera's tags (0011). */
       tags: CameraTagRow[];
-      /** Every tag's name, to pick from. */
-      tagNames: string[];
+      /** Every tag, to pick from. */
+      siteTags: { name: string; public: boolean }[];
       /** Image Worker base URL, or null for placeholder tiles. */
       imageBase: string | null;
     }
@@ -147,16 +149,13 @@ export const useCamera = routeLoader$<CameraLoaderResult>(
       status(500);
       return { kind: "missing-binding" };
     }
-    const [camera, images, shared, photos, tags, tagNames] = await Promise.all([
+    const [camera, images, shared, photos, tags, siteTags] = await Promise.all([
       getCamera(db, id),
       listCameraImages(db, id),
       sharedCameraImages(db, id),
       listCameraPhotos(db, id),
       listCameraTags(db, id),
-      db
-        .prepare("SELECT name FROM tag ORDER BY name")
-        .all<{ name: string }>()
-        .then((r) => (r.results ?? []).map((t) => t.name)),
+      listSiteTags(db),
     ]);
     if (!camera) {
       status(404);
@@ -177,7 +176,7 @@ export const useCamera = routeLoader$<CameraLoaderResult>(
       deleteEnabled: config !== null,
       photos,
       tags,
-      tagNames,
+      siteTags,
       imageBase: getImageBase(platform),
     };
   },
@@ -661,6 +660,9 @@ export default component$(() => {
   /** What 元に戻す puts back after カメラを外す (photos). */
   const photoUndo = useSignal<PreviousCamera[] | null>(null);
   const tagOp = useCameraTagOp();
+  /** What is typed in タグを付ける. */
+  const tagDraft = useSignal("");
+  const tagBox = useSignal<HTMLInputElement>();
   /** The last change to the camera's tags, as the op that undoes it. */
   const tagUndo = useSignal<{
     op: "remove" | "restore" | "propagate";
@@ -963,7 +965,7 @@ export default component$(() => {
     photos,
     imageBase,
     tags,
-    tagNames,
+    siteTags,
     uploadEnabled,
     deleteEnabled,
   } = data.value;
@@ -1085,7 +1087,10 @@ export default component$(() => {
           aria-busy={tagOp.isRunning}
           onSubmitCompleted$={(ev, form) => {
             const { value } = ev.detail as { value?: { ok?: boolean } };
-            if (value?.ok) form.reset();
+            if (value?.ok) {
+              form.reset();
+              tagDraft.value = "";
+            }
           }}
           class="flex items-end gap-2"
         >
@@ -1094,26 +1099,23 @@ export default component$(() => {
             <label for="camera-tag-new" class={label}>
               タグを付ける
             </label>
-            <input
+            <TagCombobox
               id="camera-tag-new"
               name="tag"
               required
-              maxLength={200}
-              // (Qwik's input type has no `list`; the browser does.)
-              {...{ list: "camera-tag-names" }}
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellcheck={false}
-              enterKeyHint="done"
-              class={field}
+              inputRef={tagBox}
+              tags={siteTags}
+              skip={tags.map((t) => t.tag)}
+              draft={tagDraft}
+              // Taken (Enter, or one from the list): put on at once.
+              onCommit$={(name) => {
+                const el = tagBox.value;
+                if (!el) return;
+                el.value = name;
+                tagDraft.value = name;
+                el.form?.requestSubmit();
+              }}
             />
-            <datalist id="camera-tag-names">
-              {tagNames
-                .filter((n) => !tags.some((t) => t.tag === n))
-                .map((n) => (
-                  <option key={n} value={n} />
-                ))}
-            </datalist>
           </div>
           <SubmitButton running={tagOp.isRunning} class={buttonSecondary}>
             付ける

@@ -1,7 +1,6 @@
 import {
   $,
   component$,
-  sync$,
   useSignal,
   useStore,
   useVisibleTask$,
@@ -42,13 +41,15 @@ import {
   muted,
 } from "./ui";
 import { LocationPicker } from "./location-picker";
+import { TagCombobox } from "./tag-combobox";
 import { VisibilityIcon } from "./visibility-style";
 import { validateTagName } from "~/lib/tag-rename";
 
 // タグと撮影データ of the selected photos, every value at once. Tags: each
 // tag the photos have, checked when all have it and mixed when some do; a
 // click puts it on all, then off all (then back as it was), and a new one
-// can be typed (picked from the site's tags; a new tag starts private).
+// can be typed (similar site tags offered, TagCombobox; a new tag starts
+// private).
 // Beside each, whether the site shows it on the photos that have it
 // (0021): 表示 / 非表示 for all of them; while they differ neither is
 // picked, nothing changes unless one is, and how many show it is said
@@ -267,11 +268,12 @@ export const BulkInfoDialog = component$<Props>(
       }
     });
 
-    const addTag = $(() => {
-      // One at a time, with the same checks as everywhere; read from the
-      // box itself (what was typed just now may not be in `draft` yet).
+    const addTag = $((picked?: string) => {
+      // One at a time, with the same checks as everywhere: a suggestion
+      // taken, or read from the box itself (what was typed just now may
+      // not be in `draft` yet).
       const el = tagBox.value;
-      const v = validateTagName(el ? el.value : draft.value);
+      const v = validateTagName(picked ?? (el ? el.value : draft.value));
       if (!v.ok) return;
       const name = v.value;
       draft.value = "";
@@ -575,57 +577,26 @@ export const BulkInfoDialog = component$<Props>(
                     <label for="bulk-info-new-tag" class="sr-only">
                       タグを追加
                     </label>
-                    <input
+                    <TagCombobox
                       id="bulk-info-new-tag"
-                      ref={tagBox}
-                      // (Not in Qwik's input types.)
-                      {...{ list: "bulk-info-tag-options" }}
+                      inputRef={tagBox}
+                      tags={data.tags}
+                      skip={tags.rows
+                        .filter((r) => r.now === "all")
+                        .map((r) => r.tag)}
+                      draft={draft}
                       placeholder="タグを追加"
-                      value={draft.value}
-                      maxLength={200}
-                      autoComplete="off"
-                      autoCapitalize="off"
-                      spellcheck={false}
-                      enterKeyHint="done"
-                      aria-invalid={
-                        typedTag && !typedTag.ok ? "true" : undefined
+                      invalid={!!typedTag && !typedTag.ok}
+                      describedBy={
+                        typedTag && !typedTag.ok
+                          ? "bulk-info-tag-error"
+                          : undefined
                       }
-                      // (Not bind:value, which this handler would
-                      // replace.) A suggestion picked from the list is
-                      // added at once.
-                      onInput$={(e, el) => {
-                        draft.value = el.value;
-                        if (
-                          (e as InputEvent).inputType ===
-                          "insertReplacementText"
-                        ) {
-                          void addTag();
-                        }
-                      }}
-                      onKeyDown$={[
-                        sync$((e: KeyboardEvent) => {
-                          if (e.key === "Enter" && !e.isComposing) {
-                            e.preventDefault();
-                          }
-                        }),
-                        $((e: KeyboardEvent) => {
-                          if (e.key === "Enter" && !e.isComposing) addTag();
-                        }),
-                      ]}
-                      class={[field, "min-w-0"]}
+                      onCommit$={addTag}
                     />
-                    <datalist id="bulk-info-tag-options">
-                      {data.tags.map((t) => (
-                        <option
-                          key={t.name}
-                          value={t.name}
-                          label={t.public ? "公開" : "非公開"}
-                        />
-                      ))}
-                    </datalist>
                     <button
                       type="button"
-                      onClick$={addTag}
+                      onClick$={() => addTag()}
                       disabled={!typedTag?.ok}
                       class={[buttonSecondary, "shrink-0 whitespace-nowrap"]}
                     >
@@ -634,6 +605,7 @@ export const BulkInfoDialog = component$<Props>(
                   </div>
                   {typedTag && !typedTag.ok && (
                     <p
+                      id="bulk-info-tag-error"
                       role="alert"
                       class="text-xs text-red-700 dark:text-red-400"
                     >
