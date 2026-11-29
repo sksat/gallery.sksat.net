@@ -161,7 +161,10 @@ test.describe("batch dialog", () => {
     await input.press("Escape");
     await expect(list(sheet)).toBeHidden();
     await expect(sheet).toBeVisible();
-    await sheet.getByRole("button", { name: "やめる" }).click();
+    // With nothing to offer, Esc is the dialog's.
+    await input.fill("zzzz");
+    await input.press("Escape");
+    await expect(sheet).toBeHidden();
   });
 });
 

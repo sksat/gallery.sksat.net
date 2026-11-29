@@ -167,6 +167,13 @@ export const TagCombobox = component$<{
               if (shown) {
                 dismissed.value = true;
                 moved.value = null;
+              } else if (e.defaultPrevented) {
+                // Kept from a dialog around it for a list that, as it
+                // turns out, was not opening: the dialog's Esc after all.
+                (
+                  el.closest("dialog") as
+                    (HTMLDialogElement & { requestClose?: () => void }) | null
+                )?.requestClose?.();
               }
             } else if (e.key === "Enter") {
               void take(at >= 0 ? now[at].name : el.value);
