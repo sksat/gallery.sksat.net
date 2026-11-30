@@ -1316,7 +1316,7 @@ export default component$(() => {
     await fileToast(
       {
         tone: "success",
-        message: "公開サイトに表示するファイルを変えました。",
+        message: "公開サイトに表示する画像を変えました。",
         actionLabel: "元に戻す",
       },
       { kind: "show", fileId: value.previous },
@@ -1906,7 +1906,7 @@ export default component$(() => {
         uploader={uploader}
         dir={dir}
         enabled={media.value.canUpload && !row.trashed_at}
-        label="ここにドロップしてレタッチ版を追加"
+        label="ここにドロップしてレタッチした画像を追加"
         onProblem$={(message) => {
           toast.value = { tone: "error", message };
         }}

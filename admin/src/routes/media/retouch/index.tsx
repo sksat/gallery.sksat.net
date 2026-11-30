@@ -244,7 +244,7 @@ export default component$(() => {
           ← Files
         </Link>
         <h1 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-          レタッチ版の候補{" "}
+          レタッチした画像の候補{" "}
           <span class={["font-normal", muted]}>({candidates.length})</span>
         </h1>
       </div>
@@ -299,12 +299,12 @@ export default component$(() => {
                 <div class="grid grid-cols-2 gap-3 sm:gap-4">
                   <PhotoSide
                     photo={c.original}
-                    role="元の写真"
+                    role="元の画像"
                     imageBase={imageBase}
                   />
                   <PhotoSide
                     photo={c.retouch}
-                    role="レタッチ版"
+                    role="レタッチした画像"
                     imageBase={imageBase}
                   />
                 </div>
@@ -335,8 +335,8 @@ export default component$(() => {
                           <span class={["text-xs", muted]}>
                             （
                             {v === c.retouch.visibility
-                              ? "レタッチ版"
-                              : "元の写真"}
+                              ? "レタッチした画像"
+                              : "元の画像"}
                             と同じ）
                           </span>
                         </label>
@@ -355,7 +355,7 @@ export default component$(() => {
                       }}
                       class="size-4 accent-sky-600"
                     />
-                    レタッチ版を公開サイトに表示
+                    公開サイトにはレタッチした画像を表示
                   </label>
                 </div>
               </li>
@@ -393,5 +393,5 @@ export default component$(() => {
 });
 
 export const head: DocumentHead = {
-  title: "レタッチ版の候補 — Admin",
+  title: "レタッチした画像の候補 — Admin",
 };

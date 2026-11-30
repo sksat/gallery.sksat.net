@@ -1427,7 +1427,7 @@ export default component$(() => {
       );
       const t: ToastState = {
         tone: "success",
-        message: `${name} のレタッチ版にしました。`,
+        message: `${name} にレタッチした画像として追加しました。`,
         actionLabel: "元に戻す",
       };
       lastMerge.value = { alias, id, toast: t };
@@ -2198,7 +2198,7 @@ export default component$(() => {
                     href="/media/retouch/"
                     class={toolbarButton}
                   >
-                    レタッチ版の候補 ({files.retouchCandidates})
+                    レタッチした画像の候補 ({files.retouchCandidates})
                   </Link>
                 )}
               </span>
