@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { png, retouchJpeg } from "../files-helpers";
+import { dropZoneOf, newFolder, png, retouchJpeg } from "../files-helpers";
 
 // Retouched versions: the upload panel's offer for a file named like a
 // photo's retouch, the merge page's pairs side by side, and the edit
@@ -8,13 +8,8 @@ import { png, retouchJpeg } from "../files-helpers";
 
 const toFolder = async (page: Page, name: string) => {
   await page.goto("/media/?view=files&dir=/mock");
-  await page.getByRole("button", { name: "New folder" }).click();
-  await page.getByLabel("Folder name").fill(name);
-  await page.getByRole("button", { name: "Create" }).click();
-  await expect(page).toHaveURL(new RegExp(`dir=/mock/${name}$`));
-  const zone = page.getByTestId("drop-zone");
-  await expect(zone).toHaveAttribute("data-dir", `/mock/${name}`);
-  await expect(zone).toHaveAttribute("data-ready", "");
+  await newFolder(page, "/mock", name);
+  await dropZoneOf(page, `/mock/${name}`);
 };
 
 const panel = (page: Page) => page.getByTestId("upload-panel");
