@@ -363,7 +363,7 @@ export default component$(() => {
                       >
                         {e.photoPath}
                       </Link>{" "}
-                      のレタッチ版
+                      をレタッチした画像
                     </p>
                   </div>
                   <div

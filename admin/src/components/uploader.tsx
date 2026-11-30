@@ -1139,13 +1139,13 @@ const SimilarRow = component$<{
       </span>
       {merged ? (
         <span class="shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-          レタッチ版にしました
+          レタッチした画像として追加しました
         </span>
       ) : (
         <button
           type="button"
           disabled={busy.value}
-          aria-label={`${item.name} を ${name} のレタッチ版にする`}
+          aria-label={`${name} に ${item.name} をレタッチした画像として追加`}
           onClick$={async () => {
             busy.value = true;
             try {
@@ -1156,7 +1156,7 @@ const SimilarRow = component$<{
           }}
           class={[buttonSecondary, "shrink-0"]}
         >
-          レタッチ版にする
+          レタッチした画像として追加
         </button>
       )}
     </div>

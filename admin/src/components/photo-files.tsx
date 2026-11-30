@@ -62,7 +62,7 @@ export const PhotoFiles = component$<Props>((props) => {
               "cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-sky-500",
             ]}
           >
-            レタッチ版を追加
+            レタッチした画像を追加
             <input
               type="file"
               multiple
@@ -88,7 +88,7 @@ export const PhotoFiles = component$<Props>((props) => {
         )}
       </div>
       <fieldset>
-        <legend class="sr-only">公開サイトに表示するファイル</legend>
+        <legend class="sr-only">公開サイトに表示する画像</legend>
         <ul class="divide-y divide-zinc-100 dark:divide-zinc-800">
           {props.files.map((f) => {
             const view = summaryView(f.xmpSummary);
@@ -112,7 +112,7 @@ export const PhotoFiles = component$<Props>((props) => {
                   <p class="font-medium break-all">{name}</p>
                   <p class={["text-xs", muted]}>
                     {[
-                      f.role === "original" ? "元のファイル" : "レタッチ版",
+                      f.role === "original" ? "元の画像" : "レタッチした画像",
                       f.creatorTool,
                       f.size !== null ? formatUploadSize(f.size) : null,
                     ]

@@ -187,7 +187,7 @@ export const trashEdit = async (
   } catch (err) {
     if (err instanceof Error && /only an edit/.test(err.message)) {
       throw new FileChangeError(
-        "公開サイトに表示しているファイルは外せません。先に別のファイルを表示してください",
+        "公開サイトに表示している画像はゴミ箱に入れられません。先に別の画像を表示してください",
       );
     }
     throw err;
@@ -471,7 +471,7 @@ export const initEditUpload = async (
     if (same.role === "original") {
       return {
         kind: "conflict",
-        message: "この写真の元のファイルと同じです",
+        message: "この写真の元の画像と同じです",
         retry: false,
       };
     }
