@@ -26,6 +26,7 @@ import {
   label,
   link,
   muted,
+  toolbarButton,
   VISIBILITY_LABELS,
   PLATFORM_LABEL,
 } from "~/components/ui";
@@ -108,6 +109,11 @@ import {
   trashItems,
 } from "~/lib/db-ops";
 import { undoMoves, type Move } from "~/lib/file-ops";
+import { restoreRotations, rotatePhotos } from "~/lib/db-rotation";
+import { makeTurnedCopies } from "~/lib/turned-copies";
+import { copiesWaiting } from "~/lib/resize-client";
+import { RotateButtons } from "~/components/rotate-buttons";
+import type { Rotation } from "@shared/resized/rotation";
 import { VISIBILITIES, type MediaRow, type Visibility } from "~/lib/types";
 import {
   parseCameraIdInput,
@@ -602,6 +608,42 @@ export const useUndoMove = routeAction$(
   }),
 );
 
+/**
+ * 左に回転 / 右に回転: turn how the photo is shown (0022) a quarter, from
+ * its rotation. Returns the one it had, for 元に戻す; its copies are made
+ * again, turned, at once.
+ */
+export const useRotatePhoto = routeAction$(
+  async (data, { platform, params, request, fail }) => {
+    const id = actionId(params.id);
+    if (id === null) return fail(400, { message: "invalid id" });
+    const [previous] = await rotatePhotos(getDB(platform), [id], data.by);
+    if (!previous) return fail(404, { message: "回転できませんでした" });
+    await makeTurnedCopies(platform, request, [id]);
+    return { ok: true, previous: previous.rotation, by: data.by };
+  },
+  zod$({ by: z.union([z.literal(-90), z.literal(90)]) }),
+);
+
+/** Undo of a turn: the rotation the photo had. */
+export const useUndoRotation = routeAction$(
+  async (data, { platform, params, request, fail }) => {
+    const id = actionId(params.id);
+    if (id === null) return fail(400, { message: "invalid id" });
+    await restoreRotations(getDB(platform), [{ id, rotation: data.rotation }]);
+    await makeTurnedCopies(platform, request, [id]);
+    return { ok: true };
+  },
+  zod$({
+    rotation: z.union([
+      z.literal(0),
+      z.literal(90),
+      z.literal(180),
+      z.literal(270),
+    ]),
+  }),
+);
+
 /** Put the photo in the trash, or take it out. */
 export const useTrashPhoto = routeAction$(
   async (data, { platform, params, fail }) => {
@@ -1067,6 +1109,39 @@ export default component$(() => {
   const toast = useSignal<ToastState | null>(null);
   /** The last move, for the toast's 元に戻す. */
   const lastMove = useSignal<Move[] | null>(null);
+  const rotate = useRotatePhoto();
+  const undoRotation = useUndoRotation();
+  /** The rotation before the last turn, for the toast's 元に戻す. */
+  const lastTurn = useSignal<Rotation | null>(null);
+  useTask$(({ track }) => {
+    const v = track(() => rotate.value);
+    if (!v) return;
+    if (v.failed) {
+      toast.value = {
+        tone: "error",
+        message: v.message ?? "回転できませんでした",
+      };
+      return;
+    }
+    lastMove.value = null;
+    lastTurn.value = v.previous;
+    // Its copies are made again, turned (by this tab, when the site makes
+    // them in the browser).
+    copiesWaiting();
+    toast.value = {
+      tone: "success",
+      message: `${v.by < 0 ? "左" : "右"}に回転しました。`,
+      actionLabel: "元に戻す",
+    };
+  });
+  useTask$(({ track }) => {
+    const v = track(() => undoRotation.value);
+    if (!v) return;
+    if (!v.failed) copiesWaiting();
+    toast.value = v.failed
+      ? { tone: "error", message: `元に戻せませんでした: ${v.message ?? ""}` }
+      : { tone: "success", message: "元に戻しました。" };
+  });
   useTask$(({ track }) => {
     const v = track(() => move.value);
     if (!v) return;
@@ -1078,6 +1153,7 @@ export default component$(() => {
       return;
     }
     lastMove.value = v.undo;
+    lastTurn.value = null;
     toast.value = {
       tone: "success",
       message: "移動しました。",
@@ -1100,7 +1176,14 @@ export default component$(() => {
         ? { tone: "success", message: `${v.restored} に戻しました。` }
         : { tone: "success", message: "ゴミ箱に入れました。" };
   });
-  const undoLastMove = $(async () => {
+  /** The toast's 元に戻す: of the last turn or move. */
+  const undoLast = $(async () => {
+    const turn = lastTurn.value;
+    if (turn !== null) {
+      lastTurn.value = null;
+      await undoRotation.submit({ rotation: turn });
+      return;
+    }
     const moves = lastMove.value;
     if (!moves || moves.length === 0) return;
     lastMove.value = null;
@@ -1289,6 +1372,7 @@ export default component$(() => {
       <PhotoPreview
         id={row.id}
         file={row.file}
+        rotation={row.rotation}
         platform={row.platform}
         timestamp={row.timestamp}
         visibility={row.visibility}
@@ -1296,12 +1380,30 @@ export default component$(() => {
         neighbors={neighbors}
         listHref={backHref}
         dirty={dirty.value}
-        saving={action.isRunning || move.isRunning || trash.isRunning}
+        saving={
+          action.isRunning ||
+          move.isRunning ||
+          trash.isRunning ||
+          rotate.isRunning ||
+          undoRotation.isRunning
+        }
         pendingCount={pendingCount}
         viewerOpen={viewerOpen}
         onApply$={applyPending}
         onUndo$={undoPending}
+        onRotate$={(by) => rotate.submit({ by })}
+        rotating={rotate.isRunning || undoRotation.isRunning}
+        toast={toast}
+        onToastAction$={undoLast}
       />
+      {/* How the photo is shown: its file never changes. */}
+      <div role="group" aria-label="写真の向き" class="flex justify-end gap-2">
+        <RotateButtons
+          disabled={rotate.isRunning || undoRotation.isRunning}
+          onRotate$={(by) => rotate.submit({ by })}
+          class={toolbarButton}
+        />
+      </div>
 
       <div class={[card, "p-5 text-sm"]}>
         <dl
@@ -1445,6 +1547,7 @@ export default component$(() => {
             // The photo it goes to, on hover (photo-hover.tsx).
             <PhotoHover
               file={neighbors.prevFile}
+              rotation={neighbors.prevRotation}
               platform={null}
               imageBase={previewBase}
               testId="prev-preview"
@@ -1487,6 +1590,7 @@ export default component$(() => {
           {neighbors?.next ? (
             <PhotoHover
               file={neighbors.nextFile}
+              rotation={neighbors.nextRotation}
               platform={null}
               imageBase={previewBase}
               testId="next-preview"
@@ -1585,7 +1689,8 @@ export default component$(() => {
       <PhotoAccess key={row.public_id} public_id={row.public_id} />
       {/* Keyed: prev/next start closed, on the other photo's file. */}
       <FileMetadata key={row.id} id={row.id} file={row.file} />
-      <Toast toast={toast} onAction$={undoLastMove} />
+      {/* While the viewer is open, it shows the toast over itself. */}
+      {!viewerOpen.value && <Toast toast={toast} onAction$={undoLast} />}
     </div>
   );
 });

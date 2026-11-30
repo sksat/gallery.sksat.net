@@ -22,6 +22,26 @@ export const queueResize = (id: number, file: Blob): void => {
   }
 };
 
+/**
+ * sessionStorage key: the tab found nothing waiting (for this
+ * RESIZED_DATE) and does not ask again (resize-maker.tsx).
+ */
+export const RESIZED_DONE_KEY = "admin-resized-done";
+
+/**
+ * Photos are waiting for their copies again (they were turned, 0022):
+ * this tab's maker asks once more, whatever it remembered.
+ */
+export const copiesWaiting = (): void => {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem(RESIZED_DONE_KEY);
+  } catch {
+    // Storage blocked: the maker never remembered either.
+  }
+  window.dispatchEvent(new Event(RESIZE_QUEUED_EVENT));
+};
+
 const fail = (what: string, status: number) =>
   new Error(`${what}: HTTP ${status}`);
 

@@ -117,6 +117,8 @@ export type FileTile = {
   camera_name: string | null;
   /** Its tags (which tag fields a bulk change offers). */
   tags: string[];
+  /** How it is turned for display (0022): its thumbnail's URL. */
+  rotation: number;
 };
 
 type Props = {
@@ -166,6 +168,7 @@ const PHOTO_ACTIONS = new Set<SelectionAction["kind"]>([
   "tag-values",
   "camera",
   "platform",
+  "rotate",
   "info",
 ]);
 /** The most folders one selection resolves (a folder's tiles at most). */
@@ -765,7 +768,9 @@ export const FileBrowser = component$<Props>(
           // Where the focus was, for when its item goes away.
           const at = focusKey.value ? order.indexOf(focusKey.value) : -1;
           const ok = await onSelection$(a, items);
-          if (ok) {
+          // A turn keeps the selection, as in a file manager: it may be
+          // turned again.
+          if (ok && a.kind !== "rotate") {
             sel.value = EMPTY_SELECTION;
             outside.value = null;
           }
@@ -1955,6 +1960,7 @@ export const FileBrowser = component$<Props>(
                         <>
                           <Thumb
                             file={f.file}
+                            rotation={f.rotation}
                             platform={f.platform}
                             imageBase={imageBase}
                             variant="list"
@@ -2029,6 +2035,7 @@ export const FileBrowser = component$<Props>(
                           <span class="relative block">
                             <Thumb
                               file={f.file}
+                              rotation={f.rotation}
                               platform={f.platform}
                               imageBase={imageBase}
                               variant="list"

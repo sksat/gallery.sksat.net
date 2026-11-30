@@ -734,10 +734,10 @@ describe("a photo turned for display (rotation, 0022)", () => {
         sourceFileId: p.source.id,
         items: itemsFor(600, 800),
       }),
-    ).toMatchObject({ ok: true, removed: 1 });
+    ).toMatchObject({ ok: true, removed: 0 });
     expect(b.copies("3333333333")).toContain(key("w1200.r90"));
     expect(b.copies("3333333333")).toContain(key("og-site.r90"));
-    expect(b.objects.has(key("h240"))).toBe(false);
+    expect(b.objects.has(key("h240"))).toBe(true);
   });
 
   it("loses the claim when it is turned while its copies are made", async () => {

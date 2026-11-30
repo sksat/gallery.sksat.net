@@ -18,6 +18,8 @@ import { usePlatformList } from "~/routes/layout";
  */
 export const PhotoHover = component$<{
   file: string | null;
+  /** How the photo is turned for display (0022). */
+  rotation?: number;
   platform: MediaPlatform | null;
   imageBase: string | null;
   testId: string;
@@ -43,6 +45,7 @@ export const PhotoHover = component$<{
         <div q:slot="card">
           <Thumb
             file={props.file}
+            rotation={props.rotation}
             platform={props.platform}
             imageBase={props.imageBase}
             variant="list"

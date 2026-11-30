@@ -71,6 +71,17 @@ export const dimensionsFromFile = (
   return width > 0 && height > 0 ? { width, height } : {};
 };
 
+/** dimensionsFromFile, turned by the photo's rotation (0022). */
+export const shownDimensions = (
+  file: string,
+  rotation: number = 0,
+): { width: number; height: number } | Record<string, never> => {
+  const d = dimensionsFromFile(file);
+  return "width" in d && (rotation === 90 || rotation === 270)
+    ? { width: d.height, height: d.width }
+    : d;
+};
+
 /** Upper-case extension for the placeholder tile ("PNG"); "" if none. */
 export const fileExtension = (file: string): string => {
   const m = /\.([A-Za-z0-9]+)$/.exec(file);

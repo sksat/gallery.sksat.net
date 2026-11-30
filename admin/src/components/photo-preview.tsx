@@ -33,7 +33,9 @@ import {
 } from "~/lib/review-pending";
 import { VISIBILITIES, type MediaPlatform, type Visibility } from "~/lib/types";
 import { FullscreenImage } from "./fullscreen-image";
+import { RotateButtons } from "./rotate-buttons";
 import { Thumb } from "./thumb";
+import { Toast, type ToastState } from "./toast";
 import {
   VISIBILITY_LABELS_JA as VISIBILITY_JA,
   VISIBILITY_STYLE,
@@ -49,6 +51,8 @@ export type ApplyResult =
 type Props = {
   id: number;
   file: string;
+  /** How the photo is turned for display (0022). */
+  rotation?: number;
   platform: MediaPlatform;
   timestamp: string | null;
   visibility: Visibility;
@@ -71,6 +75,16 @@ type Props = {
     (changes: { id: number; visibility: Visibility }[]) => Promise<ApplyResult>
   >;
   onUndo$: QRL<(changes: UndoChange[]) => Promise<ApplyResult>>;
+  /**
+   * 左に回転 / 右に回転 in the viewer (and R / Shift+R): the page turns
+   * the photo (0022) and says so in `toast`, which the viewer shows over
+   * itself while open (the page's own is behind the modal dialog).
+   */
+  onRotate$?: QRL<(by: -90 | 90) => unknown>;
+  /** A turn is being saved. */
+  rotating?: boolean;
+  toast?: Signal<ToastState | null>;
+  onToastAction$?: QRL<() => void>;
 };
 
 /** How long a choice shows before the viewer moves on. */
@@ -341,6 +355,7 @@ export const PhotoPreview = component$<Props>((props) => {
           altKey: ev.altKey,
           ctrlKey: ev.ctrlKey,
           metaKey: ev.metaKey,
+          shiftKey: ev.shiftKey,
           targetTag: target?.tagName,
           targetType:
             target instanceof HTMLInputElement ? target.type : undefined,
@@ -353,7 +368,9 @@ export const PhotoPreview = component$<Props>((props) => {
       if (!action || ev.defaultPrevented) return;
       ev.preventDefault();
       if (action.type === "visibility") mark(action.visibility);
-      else go(action.type);
+      else if (action.type === "rotate") {
+        if (props.onRotate$ && !props.rotating) props.onRotate$(action.by);
+      } else go(action.type);
     }),
   );
 
@@ -363,10 +380,14 @@ export const PhotoPreview = component$<Props>((props) => {
   useVisibleTask$(({ track }) => {
     const isOpen = track(() => open.value);
     const base = track(() => props.imageBase);
-    const files = track(() => [
-      props.neighbors?.nextFile,
-      props.neighbors?.prevFile,
-    ]);
+    // Each with its rotation (0022): the URLs the viewer will ask for.
+    const files = track(
+      () =>
+        [
+          [props.neighbors?.nextFile, props.neighbors?.nextRotation ?? 0],
+          [props.neighbors?.prevFile, props.neighbors?.prevRotation ?? 0],
+        ] as const,
+    );
     if (!isOpen || !base) return;
     const preset = pickOverlayPreset(
       window.innerWidth * OVERLAY_BOX_WIDTH_RATIO,
@@ -374,17 +395,17 @@ export const PhotoPreview = component$<Props>((props) => {
     );
     // Not cancelled when the photo changes: stepping on usually lands on
     // the one being preloaded.
-    for (const file of files) {
+    for (const [file, turn] of files) {
       if (!file) continue;
       // The thumbnail as an <img> loads it (same request, so cached)...
       const thumb = new Image();
-      thumb.srcset = srcSet(base, file, LIST_CANDIDATES);
-      thumb.src = imageUrl(base, file, "h240");
+      thumb.srcset = srcSet(base, file, LIST_CANDIDATES, turn);
+      thumb.src = imageUrl(base, file, "h240", turn);
       // ...and the larger one as FullscreenImage fetches it (/thumb
       // varies on Accept, so the same kind of request hits the cache).
       // Not when it is the photo's file itself (resizing failed): that
       // may be tens of MB per neighbour, so it loads when stepped onto.
-      fetch(imageUrl(base, file, preset))
+      fetch(imageUrl(base, file, preset, turn))
         .then(async (r) => {
           if (r.headers.has(FALLBACK_HEADER)) await r.body?.cancel();
           else await r.blob();
@@ -432,6 +453,7 @@ export const PhotoPreview = component$<Props>((props) => {
       >
         <Thumb
           file={props.file}
+          rotation={props.rotation}
           platform={props.platform}
           imageBase={props.imageBase}
           variant="preview"
@@ -533,9 +555,14 @@ export const PhotoPreview = component$<Props>((props) => {
           </div>
           <FullscreenImage
             file={props.file}
+            rotation={props.rotation}
             imageBase={props.imageBase}
             open={open.value}
-            boxClass="max-h-[calc(100dvh-14rem)]"
+            boxClass={
+              props.onRotate$
+                ? "max-h-[calc(100dvh-17.5rem)]"
+                : "max-h-[calc(100dvh-14rem)]"
+            }
           />
           <div
             stoppropagation:click
@@ -546,6 +573,25 @@ export const PhotoPreview = component$<Props>((props) => {
             {open.value && (
               <div class="flex w-full justify-center sm:fixed sm:top-3 sm:right-3 sm:w-auto">
                 {bar}
+              </div>
+            )}
+            {props.onRotate$ && (
+              // How the photo is shown (0022): its file never changes.
+              <div
+                role="group"
+                aria-label="写真の向き"
+                class="flex w-full justify-center gap-2"
+              >
+                <RotateButtons
+                  disabled={props.rotating}
+                  onRotate$={props.onRotate$}
+                  shortcuts
+                  class={[
+                    control,
+                    neutral,
+                    "text-white disabled:opacity-50",
+                  ].join(" ")}
+                />
               </div>
             )}
             <div class="flex w-full items-center justify-center gap-2">
@@ -612,6 +658,17 @@ export const PhotoPreview = component$<Props>((props) => {
             </div>
           </div>
         </div>
+        {/* The page's toast over the viewer (a turn, its 元に戻す), at the
+            top: the controls are at the bottom on phones. */}
+        {open.value && props.toast && (
+          <div stoppropagation:click>
+            <Toast
+              toast={props.toast}
+              onAction$={props.onToastAction$}
+              placement="top"
+            />
+          </div>
+        )}
       </dialog>
     </>
   );

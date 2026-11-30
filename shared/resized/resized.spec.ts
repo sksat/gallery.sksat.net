@@ -150,19 +150,18 @@ describe("removeCopies", () => {
     `img/${id}/b.png/h240.r180`,
   ];
 
-  it("keeps only the copies of the file and the rotation shown", async () => {
+  it("keeps the copies of the file shown, at every rotation", async () => {
+    // A maker that finishes late (the photo was turned back meanwhile)
+    // never takes away the copies another one just made at the
+    // rotation shown now; the keys keep each rotation's apart.
     const { left, bucket } = bucketOf(all);
-    expect(await removeCopies(bucket, id, "/a.png", 90)).toBe(4);
+    expect(await removeCopies(bucket, id, "/a.png")).toBe(2);
     expect([...left]).toEqual([
+      `img/${id}/a.png/h240`,
+      `img/${id}/a.png/og`,
       `img/${id}/a.png/h240.r90`,
       `img/${id}/a.png/og.r90`,
     ]);
-  });
-
-  it("keeps the unturned ones by default", async () => {
-    const { left, bucket } = bucketOf(all);
-    await removeCopies(bucket, id, "/a.png");
-    expect([...left]).toEqual([`img/${id}/a.png/h240`, `img/${id}/a.png/og`]);
   });
 
   it("removes them all without a file to keep", async () => {

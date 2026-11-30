@@ -1,6 +1,7 @@
 // Keyboard and swipe input for going through photos on the edit page and
 // in its full-screen viewer: ←/→ step through the list the page was
-// opened from, and in the viewer 1/2/3 set the visibility.
+// opened from, and in the viewer 1/2/3 set the visibility and R / Shift+R
+// turn the photo.
 
 import type { Visibility } from "./types";
 
@@ -11,10 +12,18 @@ export const VISIBILITY_KEYS: readonly (readonly [string, Visibility])[] = [
   ["3", "public"],
 ];
 
+/**
+ * Turning the photo in the viewer (0022), for aria-keyshortcuts and the
+ * keys shown: R to the right, Shift+R to the left, as in common photo
+ * viewers (Ctrl/⌘+R stays the browser's reload).
+ */
+export const ROTATE_KEYS = { left: "Shift+R", right: "R" } as const;
+
 export type ReviewAction =
   | { type: "prev" }
   | { type: "next" }
-  | { type: "visibility"; visibility: Visibility };
+  | { type: "visibility"; visibility: Visibility }
+  | { type: "rotate"; by: -90 | 90 };
 
 /** What reviewKey needs of a KeyboardEvent (and its target). */
 export type KeyInput = {
@@ -24,6 +33,7 @@ export type KeyInput = {
   altKey: boolean;
   ctrlKey: boolean;
   metaKey: boolean;
+  shiftKey?: boolean;
   /** The focused element's tag name (upper case), if any. */
   targetTag?: string;
   /** An <input>'s type. */
@@ -58,6 +68,10 @@ export const reviewKey = (
   if (e.key === "ArrowLeft") return { type: "prev" };
   if (e.key === "ArrowRight") return { type: "next" };
   if (!inViewer || e.repeat) return null;
+  // By Shift, not the letter's case (Caps Lock).
+  if (e.key.toLowerCase() === "r") {
+    return { type: "rotate", by: e.shiftKey ? -90 : 90 };
+  }
   const match = VISIBILITY_KEYS.find(([k]) => k === e.key);
   return match ? { type: "visibility", visibility: match[1] } : null;
 };

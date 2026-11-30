@@ -5,11 +5,13 @@ const labels = (fieldTags: string[] | null, anyFields = true) =>
   photoActions({ fieldTags, anyFields }).map((a) => a.label);
 
 describe("photoActions", () => {
-  it("lists the visibilities, then the information, in one order", () => {
+  it("lists the visibilities, the turns, then the information, in one order", () => {
     expect(labels([])).toEqual([
       "公開",
       "限定公開",
       "非公開",
+      "左に回転",
+      "右に回転",
       "カメラ…",
       "プラットフォーム…",
       "タグと撮影データ…",
@@ -44,7 +46,9 @@ describe("photoActions", () => {
       photoActions({ fieldTags: [], anyFields: false }),
       { none: true },
     );
-    expect(items.every((i) => i.kind === "item" && i.disabled)).toBe(true);
+    expect(
+      items.filter((i) => i.kind === "item").every((i) => i.disabled),
+    ).toBe(true);
   });
 
   it("reads a picked item back as its command", () => {
@@ -56,6 +60,33 @@ describe("photoActions", () => {
     expect(photoCommandOf(actions, "tag-fields")).toEqual({
       kind: "tag-fields",
     });
+    expect(photoCommandOf(actions, "rotate:left")).toEqual({
+      kind: "rotate",
+      by: -90,
+    });
+    expect(photoCommandOf(actions, "rotate:right")).toEqual({
+      kind: "rotate",
+      by: 90,
+    });
     expect(photoCommandOf(actions, "trash")).toBeNull();
+  });
+
+  it("separates the groups in a context menu", () => {
+    const items = photoMenuItems(
+      photoActions({ fieldTags: [], anyFields: false }),
+    );
+    expect(items.map((i) => (i.kind === "item" ? i.label : "—"))).toEqual([
+      "公開",
+      "限定公開",
+      "非公開",
+      "—",
+      "左に回転",
+      "右に回転",
+      "—",
+      "カメラ…",
+      "プラットフォーム…",
+      "タグと撮影データ…",
+      "公開する情報…",
+    ]);
   });
 });

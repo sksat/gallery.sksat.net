@@ -1,7 +1,7 @@
 import { component$ } from "@builder.io/qwik";
 import {
   LIST_CANDIDATES,
-  dimensionsFromFile,
+  shownDimensions,
   fileExtension,
   imageUrl,
   srcSet,
@@ -41,10 +41,25 @@ type Props = {
   large?: boolean;
   /** Box size/rounding; the aspect ratio is fixed here. */
   class?: string;
+  /**
+   * How the photo is turned for display (0022): the route serves it
+   * turned, and the URL names it so a copy from before a turn is not
+   * shown.
+   */
+  rotation?: number;
 };
 
 export const Thumb = component$<Props>(
-  ({ file, platform, imageBase, variant, exact, large, class: boxClass }) => {
+  ({
+    file,
+    platform,
+    imageBase,
+    variant,
+    exact,
+    large,
+    class: boxClass,
+    rotation = 0,
+  }) => {
     const box = ["relative aspect-video shrink-0 overflow-hidden", boxClass];
     const ext = (
       <span
@@ -88,6 +103,7 @@ export const Thumb = component$<Props>(
       return (
         <ProgressivePreview
           file={file}
+          rotation={rotation}
           imageBase={imageBase}
           class={[box, tint]}
           placeholder={fileExtension(file) || "IMG"}
@@ -107,11 +123,23 @@ export const Thumb = component$<Props>(
           onError$={(_, el) => {
             el.hidden = true;
           }}
-          src={imageUrl(imageBase, objectFile, large ? "w1200" : "h240")}
+          src={imageUrl(
+            imageBase,
+            objectFile,
+            large ? "w1200" : "h240",
+            exact ? 0 : rotation,
+          )}
           srcset={
-            large ? undefined : srcSet(imageBase, objectFile, LIST_CANDIDATES)
+            large
+              ? undefined
+              : srcSet(
+                  imageBase,
+                  objectFile,
+                  LIST_CANDIDATES,
+                  exact ? 0 : rotation,
+                )
           }
-          {...dimensionsFromFile(file)}
+          {...shownDimensions(file, exact ? 0 : rotation)}
           // Decorative (the file name is right next to it).
           alt=""
           loading="lazy"

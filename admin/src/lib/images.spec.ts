@@ -7,6 +7,7 @@ import {
   dimensionsFromFile,
   fileExtension,
   imageUrl,
+  shownDimensions,
   srcSet,
 } from "./images";
 
@@ -44,6 +45,13 @@ describe("imageUrl", () => {
 
   it("adds the slash for a file without a leading one", () => {
     expect(imageUrl(BASE, "a.png", "w1200")).toBe(`${BASE}/w1200/a.png`);
+  });
+
+  it("turns the size a file name gives with the photo", () => {
+    const f = "/V/VRChat_2023-12-11_01-21-32.519_7680x4320.png";
+    expect(shownDimensions(f, 90)).toEqual({ width: 4320, height: 7680 });
+    expect(shownDimensions(f, 180)).toEqual({ width: 7680, height: 4320 });
+    expect(shownDimensions("/a.png", 90)).toEqual({});
   });
 
   it("names a turned photo's rotation", () => {

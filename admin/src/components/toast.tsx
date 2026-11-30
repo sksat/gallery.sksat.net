@@ -29,9 +29,11 @@ const WITH_ACTION_MS = 8000;
 type Props = {
   toast: Signal<ToastState | null>;
   onAction$?: QRL<() => void>;
+  /** At the bottom (the default), or the top (over the photo viewer). */
+  placement?: "bottom" | "top";
 };
 
-export const Toast = component$<Props>(({ toast, onAction$ }) => {
+export const Toast = component$<Props>(({ toast, onAction$, placement }) => {
   // A visible task (not useTask$) so a toast that was set during SSR, e.g.
   // "Camera created." after a full page load, also times out.
   // eslint-disable-next-line qwik/no-use-visible-task
@@ -55,7 +57,12 @@ export const Toast = component$<Props>(({ toast, onAction$ }) => {
   return (
     <div
       data-testid="toast"
-      class="pointer-events-none fixed inset-x-0 bottom-[calc(var(--bottom-ui,0px)+1rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4"
+      class={[
+        "pointer-events-none fixed inset-x-0 z-40 flex justify-center px-4",
+        placement === "top"
+          ? "top-[calc(3.5rem+env(safe-area-inset-top))]"
+          : "bottom-[calc(var(--bottom-ui,0px)+1rem+env(safe-area-inset-bottom))]",
+      ]}
     >
       <div
         class={[

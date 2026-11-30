@@ -2,7 +2,7 @@ import { component$, useSignal, useVisibleTask$ } from "@builder.io/qwik";
 import { overlayClass } from "@shared/overlay/styles";
 import {
   LIST_CANDIDATES,
-  dimensionsFromFile,
+  shownDimensions,
   fileExtension,
   imageUrl,
   srcSet,
@@ -16,6 +16,8 @@ import {
 
 type Props = {
   file: string;
+  /** How the photo is turned for display (0022; in the URLs). */
+  rotation?: number;
   imageBase: string | null;
   open: boolean;
   /** Extra classes for the photo box (its height next to the controls). */
@@ -44,8 +46,11 @@ export const FullscreenImage = component$<Props>((props) => {
   useVisibleTask$(
     ({ track, cleanup }) => {
       const open = track(() => props.open);
-      const file = track(() => props.file);
+      const path = track(() => props.file);
       const base = track(() => props.imageBase);
+      const turn = track(() => props.rotation ?? 0);
+      // The photo and its turn (0022): a turn loads the turned image.
+      const file = `${path}\u0000${turn}`;
       if (loadedFile.value !== file) {
         // Another photo (client-side navigation reused this component).
         if (fullSrc.value?.startsWith("blob:")) {
@@ -64,7 +69,7 @@ export const FullscreenImage = component$<Props>((props) => {
         window.innerWidth * OVERLAY_BOX_WIDTH_RATIO,
         window.devicePixelRatio || 1,
       );
-      const url = imageUrl(base, file, preset);
+      const url = imageUrl(base, path, preset, turn);
       const controller = new AbortController();
       const stale = () => controller.signal.aborted;
       let fallback: HTMLImageElement | undefined;
@@ -146,9 +151,19 @@ export const FullscreenImage = component$<Props>((props) => {
         <img
           data-testid="fullscreen-thumb"
           aria-hidden="true"
-          src={imageUrl(props.imageBase, props.file, "h240")}
-          srcset={srcSet(props.imageBase, props.file, LIST_CANDIDATES)}
-          {...dimensionsFromFile(props.file)}
+          src={imageUrl(
+            props.imageBase,
+            props.file,
+            "h240",
+            props.rotation ?? 0,
+          )}
+          srcset={srcSet(
+            props.imageBase,
+            props.file,
+            LIST_CANDIDATES,
+            props.rotation ?? 0,
+          )}
+          {...shownDimensions(props.file, props.rotation ?? 0)}
           // No broken-image icon if it fails.
           onError$={(_, el) => {
             el.hidden = true;

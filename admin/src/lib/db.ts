@@ -1,3 +1,4 @@
+import { rotationOf } from "@shared/resized/rotation";
 import {
   parseLevelMap,
   parseTagVisibility,
@@ -54,6 +55,8 @@ type RawRow = {
   tag_values?: string | null;
   tag_value_visibility?: string | null;
   tag_visibility?: string | null;
+  /** 0022; absent in hand-written test tables. */
+  rotation?: number | null;
   updated_at: string;
 };
 
@@ -131,6 +134,7 @@ export const rowToMedia = (raw: RawRow): MediaRow => {
     tag_values: parseValueMap(raw.tag_values),
     tag_value_visibility: parseLevelMap(raw.tag_value_visibility),
     tag_visibility: parseTagVisibility(raw.tag_visibility),
+    rotation: rotationOf(raw.rotation),
     updated_at: raw.updated_at,
   };
 };
@@ -279,6 +283,7 @@ const LIST_COLUMNS = [
   "tag_values",
   "tag_value_visibility",
   "tag_visibility",
+  "rotation",
   "updated_at",
 ].join(", ");
 
