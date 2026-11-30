@@ -42,6 +42,9 @@ const jpeg = (name: string, seed: string) => ({
 
 const newFolder = async (page: Page, parent: string, name: string) => {
   await page.goto(`/media/?view=files&dir=${parent}`);
+  // The page listens (its visible tasks ran): a click before that, while
+  // the streamed page has not loaded Qwik's loader yet, is lost.
+  await dropZoneOf(page, parent);
   await newFolderIn(page, parent, name);
   await dropZoneOf(page, `${parent}/${name}`);
 };
