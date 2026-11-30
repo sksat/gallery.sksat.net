@@ -85,7 +85,7 @@ test.describe("folders in the selection", () => {
     await info(page, "タグと撮影データ…");
     await expect(sheet.getByText("読み込み中…")).toHaveCount(0);
     await expect(chip("fsel-roll")).toHaveAttribute("aria-checked", "true");
-    await sheet.getByRole("button", { name: "やめる" }).click();
+    await sheet.getByRole("button", { name: "キャンセル" }).click();
     await page.keyboard.press("Escape");
 
     // Undo takes it off each again.
@@ -95,7 +95,7 @@ test.describe("folders in the selection", () => {
     await info(page, "タグと撮影データ…");
     await expect(sheet.getByText("読み込み中…")).toHaveCount(0);
     await expect(chip("fsel-roll")).toHaveCount(0);
-    await sheet.getByRole("button", { name: "やめる" }).click();
+    await sheet.getByRole("button", { name: "キャンセル" }).click();
     await page.keyboard.press("Escape");
 
     // Applied once more: the photo two levels down has it too.

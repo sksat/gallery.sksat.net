@@ -170,7 +170,7 @@ export const ChoicePicker = component$<Props>(
               onClick$={() => ref.value?.close()}
               class={[buttonSecondary, "max-sm:w-full"]}
             >
-              やめる
+              キャンセル
             </button>
           </div>
         </div>

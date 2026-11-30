@@ -346,7 +346,7 @@ export default component$(() => {
               onClick$={() => (confirming.value = null)}
               class={buttonSecondary}
             >
-              やめる
+              キャンセル
             </button>
           </div>
         </div>

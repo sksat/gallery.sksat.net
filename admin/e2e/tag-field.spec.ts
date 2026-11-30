@@ -113,12 +113,12 @@ test("define fields on a tag, fill them on a photo and for a selection", async (
   await tile(page, "a.png").click({ button: "right" });
   await page.getByRole("menuitem", { name: `${TAG}の項目…` }).click();
   await expect(sheet.getByLabel("ISO", { exact: true })).toHaveValue("800");
-  await sheet.getByRole("button", { name: "やめる" }).click();
+  await sheet.getByRole("button", { name: "キャンセル" }).click();
   await page.goto("/media/?view=files&dir=/mock");
   await tile(page, "tf").click({ button: "right" });
   await page.getByRole("menuitem", { name: "タグの項目…" }).click();
   await expect(sheet.getByText("1 / 2 枚")).toBeVisible();
-  await sheet.getByRole("button", { name: "やめる" }).click();
+  await sheet.getByRole("button", { name: "キャンセル" }).click();
 
   // Rename and undo; reorder.
   panel = await openFields(page);
