@@ -16,7 +16,8 @@ const shoot = async (page: Page, name: string) => {
   await page.addStyleTag({ content: CLOCK_STYLE });
   await expect(page).toHaveScreenshot(name, {
     fullPage: true,
-    mask: [page.locator("[data-date]")],
+    // The original's added date is when the test D1 was made.
+    mask: [page.locator("[data-date]"), page.getByTestId("file-added")],
   });
 };
 
