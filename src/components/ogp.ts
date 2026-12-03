@@ -30,7 +30,7 @@ import {
 export const SITE_URL = "https://gallery.sksat.net";
 export const SITE_NAME = "sksat gallery";
 export const SITE_DESCRIPTION =
-  "sksat が撮った写真と VRChat のスクリーンショットを集めたギャラリーです。";
+  "sksat が現実と VRChat で撮影した写真を集めたギャラリーです。";
 
 /** Size of the image Worker's `og` preset (workers/image/src/request.ts). */
 export const OG_CARD_SIZE = { width: 1200, height: 630 } as const;
