@@ -672,7 +672,7 @@ export const SelectionBar = component$<Props>(
                 onClick$={() => dialog.value?.close()}
                 class={buttonSecondary}
               >
-                やめる
+                キャンセル
               </button>
               <button type="submit" disabled={busy.value} class={buttonPrimary}>
                 {busy.value ? "移動中…" : "ここへ移動"}

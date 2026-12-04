@@ -145,7 +145,7 @@ test.describe("selection in the Files view", () => {
     dialog = await open();
     await expect(dialog.getByLabel("カメラ")).toHaveValue("hidden");
     await expect(dialog.getByLabel("ワールド")).toHaveValue("name");
-    await dialog.getByRole("button", { name: "やめる" }).click();
+    await dialog.getByRole("button", { name: "キャンセル" }).click();
     await expect(dialog).toHaveCount(0);
     await page.keyboard.press("Escape");
 
@@ -414,7 +414,7 @@ test("tags and shooting data for the selection, and undo", async ({ page }) => {
   await expect(sheet.getByLabel("レンズ", { exact: true })).toHaveValue("50mm");
   await expect(sheet.getByLabel("緯度", { exact: true })).toHaveValue("");
   await expect(iso).toHaveAttribute("placeholder", "そのまま（写真ごと）");
-  await sheet.getByRole("button", { name: "やめる" }).click();
+  await sheet.getByRole("button", { name: "キャンセル" }).click();
 
   // Undo: each photo as it was.
   await page.getByRole("button", { name: "元に戻す" }).click();
@@ -427,7 +427,7 @@ test("tags and shooting data for the selection, and undo", async ({ page }) => {
     "placeholder",
     "そのまま（写真ごと）",
   );
-  await sheet.getByRole("button", { name: "やめる" }).click();
+  await sheet.getByRole("button", { name: "キャンセル" }).click();
 
   // a.png keeps the first edit, entered by hand like on the edit page (so
   // the metadata reader leaves it).
@@ -484,7 +484,7 @@ test("tags shown or hidden on the selected photos, and undo", async ({
   await apply("2 枚のタグと撮影データを変えました。");
   await open();
   await expect(choice("VRChat", "非表示")).toBeChecked();
-  await sheet.getByRole("button", { name: "やめる" }).click();
+  await sheet.getByRole("button", { name: "キャンセル" }).click();
 
   // On the edit page: hidden on this photo.
   await page.keyboard.press("Escape");
@@ -528,7 +528,7 @@ test("tags shown or hidden on the selected photos, and undo", async ({
   // A tag taken off: nothing to show or hide.
   await sheet.getByRole("checkbox", { name: /^VRChat/ }).click();
   await expect(choice("VRChat", "表示")).toBeDisabled();
-  await sheet.getByRole("button", { name: "やめる" }).click();
+  await sheet.getByRole("button", { name: "キャンセル" }).click();
 });
 
 test("a reload that lacks a selected item for a while keeps it selected", async ({

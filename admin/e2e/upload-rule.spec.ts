@@ -201,7 +201,7 @@ test("a rule without a condition is not saved", async ({ page }) => {
   await expect(sheet.getByRole("alert")).toHaveText(
     "条件を 1 つ以上選んでください",
   );
-  await sheet.getByRole("button", { name: "やめる" }).click();
+  await sheet.getByRole("button", { name: "キャンセル" }).click();
   await expect(sheet).toHaveCount(0);
   await expect(cards(page)).toHaveCount(2);
 });

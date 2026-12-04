@@ -635,7 +635,7 @@ export const UploadRuleEditor = component$<Props>(
               onClick$={() => ref.value?.close()}
               class={[buttonSecondary, "max-sm:flex-1"]}
             >
-              やめる
+              キャンセル
             </button>
             <button
               type="submit"
