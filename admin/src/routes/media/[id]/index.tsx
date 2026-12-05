@@ -283,7 +283,7 @@ export const useUpdateMedia = routeAction$(
   async (data, { platform, params, fail }) => {
     const id = Number(params.id);
     if (!Number.isInteger(id) || id <= 0) {
-      return fail(400, { message: "invalid id" });
+      return fail(400, { message: "ID が正しくありません" });
     }
     // The flat string fields (the tag fields' objects apart).
     const { tf, tfv, tag_hidden: _hidden, ...flat } = data;
@@ -315,19 +315,19 @@ export const useUpdateMedia = routeAction$(
       db = getDB(platform);
     } catch (err) {
       console.error("/media/[id] action: getDB failed:", err);
-      return fail(500, { message: "D1 binding unavailable" });
+      return fail(500, { message: "データベースに接続できません" });
     }
     if (
       v.patch.camera_id != null &&
       !(await getCamera(db, v.patch.camera_id))
     ) {
-      return fail(400, { message: "unknown camera" });
+      return fail(400, { message: "そのカメラはありません" });
     }
     if (
       v.patch.digitized_with != null &&
       !(await getCamera(db, v.patch.digitized_with))
     ) {
-      return fail(400, { message: "unknown スキャン機材" });
+      return fail(400, { message: "そのスキャン機材はありません" });
     }
     if (
       v.patch.platform !== undefined &&
@@ -358,7 +358,7 @@ export const useUpdateMedia = routeAction$(
     }
     const updated = await updateMedia(db, id, v.patch);
     if (!updated) {
-      return fail(404, { message: "not found" });
+      return fail(404, { message: "写真が見つかりません" });
     }
     await contentChanged(db);
     // Tags seen for the first time get a row, private: say so.
@@ -453,7 +453,7 @@ export const useApplyPending = routeAction$(
       db = getDB(platform);
     } catch (err) {
       console.error("/media/[id] apply: getDB failed:", err);
-      return fail(500, { message: "D1 binding unavailable" });
+      return fail(500, { message: "データベースに接続できません" });
     }
     const pending: Pending = {};
     for (const c of data.changes) {
@@ -477,7 +477,7 @@ export const useApplyPending = routeAction$(
       // their undo goes back with the error.
       console.error("/media/[id] apply failed:", err);
       await contentChanged(db);
-      return fail(500, { message: "update failed", undo });
+      return fail(500, { message: "変更できませんでした", undo });
     }
     await contentChanged(db);
     return { ok: true, changed: undo.length, undo };
@@ -497,13 +497,13 @@ export const useResetFromFile = routeAction$(
   async (data, { platform, params, fail }) => {
     const id = Number(params.id);
     if (!Number.isInteger(id) || id <= 0) {
-      return fail(400, { message: "invalid id" });
+      return fail(400, { message: "ID が正しくありません" });
     }
     const v = validatePatch({ reset_from_file: [data.field] });
     if (!v.ok) return fail(400, { message: v.error });
     const db = getDB(platform);
     const updated = await updateMedia(db, id, v.patch);
-    if (!updated) return fail(404, { message: "not found" });
+    if (!updated) return fail(404, { message: "写真が見つかりません" });
     await contentChanged(db);
     return { ok: true };
   },
@@ -517,7 +517,7 @@ export const useUndoPending = routeAction$(
       db = getDB(platform);
     } catch (err) {
       console.error("/media/[id] undo: getDB failed:", err);
-      return fail(500, { message: "D1 binding unavailable" });
+      return fail(500, { message: "データベースに接続できません" });
     }
     let changed = 0;
     try {
@@ -536,7 +536,7 @@ export const useUndoPending = routeAction$(
     } catch (err) {
       console.error("/media/[id] undo failed:", err);
       await contentChanged(db);
-      return fail(500, { message: "undo failed" });
+      return fail(500, { message: "元に戻せませんでした" });
     }
     await contentChanged(db);
     return { ok: true, changed };
@@ -567,7 +567,7 @@ const actionId = (raw: string): number | null => {
 export const useMovePhoto = routeAction$(
   async (data, { platform, params, fail }) => {
     const id = actionId(params.id);
-    if (id === null) return fail(400, { message: "invalid id" });
+    if (id === null) return fail(400, { message: "ID が正しくありません" });
     const db = getDB(platform);
     const r = await moveItems(db, [
       { kind: "photo", id, to: data.path.trim() },
@@ -616,7 +616,7 @@ export const useUndoMove = routeAction$(
 export const useRotatePhoto = routeAction$(
   async (data, { platform, params, request, fail }) => {
     const id = actionId(params.id);
-    if (id === null) return fail(400, { message: "invalid id" });
+    if (id === null) return fail(400, { message: "ID が正しくありません" });
     const [previous] = await rotatePhotos(getDB(platform), [id], data.by);
     if (!previous) return fail(404, { message: "回転できませんでした" });
     await makeTurnedCopies(platform, request, [id]);
@@ -629,7 +629,7 @@ export const useRotatePhoto = routeAction$(
 export const useUndoRotation = routeAction$(
   async (data, { platform, params, request, fail }) => {
     const id = actionId(params.id);
-    if (id === null) return fail(400, { message: "invalid id" });
+    if (id === null) return fail(400, { message: "ID が正しくありません" });
     await restoreRotations(getDB(platform), [{ id, rotation: data.rotation }]);
     await makeTurnedCopies(platform, request, [id]);
     return { ok: true };
@@ -648,7 +648,7 @@ export const useUndoRotation = routeAction$(
 export const useTrashPhoto = routeAction$(
   async (data, { platform, params, fail }) => {
     const id = actionId(params.id);
-    if (id === null) return fail(400, { message: "invalid id" });
+    if (id === null) return fail(400, { message: "ID が正しくありません" });
     const db = getDB(platform);
     if (data.restore === "true") {
       try {
@@ -671,9 +671,9 @@ export const useTrashPhoto = routeAction$(
 
 /** What each visibility means on the public site. */
 const VISIBILITY_HELP: Record<Visibility, string> = {
-  private: "Only in the admin. The public site answers 404.",
-  unlisted: "Opens from its URL, but never shown in the gallery list.",
-  public: "Listed in the gallery.",
+  private: "管理画面だけで見られます。公開サイトでは開けません。",
+  unlisted: "URL を知っていれば開けます。一覧には出ません。",
+  public: "公開サイトの一覧に出ます。",
 };
 
 const legend = "text-sm font-semibold text-zinc-900 dark:text-zinc-100";
@@ -717,7 +717,7 @@ const DigitizerField = component$<{
       >
         <select id="edit-digitizer" name="digitized_with" class={field}>
           <option value="" selected={row.digitized_with === null}>
-            (none)
+            (なし)
           </option>
           {digitizerOptions(cameras).map((c) => (
             <option
@@ -830,7 +830,7 @@ const MediaFields = component$<{
     return (
       <>
         <fieldset class="space-y-3">
-          <legend class={legend}>Visibility</legend>
+          <legend class={legend}>公開範囲</legend>
           <div class="grid gap-2 sm:grid-cols-3">
             {VISIBILITIES.map((v) => (
               <label
@@ -884,7 +884,7 @@ const MediaFields = component$<{
         </fieldset>
 
         <fieldset class="space-y-3">
-          <legend class={legend}>Category</legend>
+          <legend class={legend}>分類</legend>
           <div class="max-w-xs">
             <label for="edit-platform" class={label}>
               {PLATFORM_LABEL}
@@ -904,11 +904,11 @@ const MediaFields = component$<{
         </fieldset>
 
         <fieldset class="space-y-3">
-          <legend class={legend}>Camera</legend>
+          <legend class={legend}>カメラ</legend>
           <div>
-            {/* The fieldset legend already says "Camera". */}
+            {/* The fieldset legend already says カメラ. */}
             <label for="edit-camera" class="sr-only">
-              Camera
+              カメラ
             </label>
             {/* What it was loaded with: only a change is saved (digitizePatch). */}
             <input
@@ -933,7 +933,7 @@ const MediaFields = component$<{
                 class={field}
               >
                 <option value="" selected={row.camera_id === null}>
-                  (none)
+                  (なし)
                 </option>
                 {cameras.map((c) => (
                   <option
@@ -947,11 +947,11 @@ const MediaFields = component$<{
               </select>
             </WithLevel>
             <p id="edit-camera-help" class={["mt-1 text-xs", muted]}>
-              Not listed?{" "}
+              一覧にないカメラは先に{" "}
               <Link prefetch="js" href="/camera/new/" class={link}>
-                Add a camera
+                カメラを追加
               </Link>{" "}
-              first.
+              してください。
             </p>
           </div>
           <DigitizerField row={row} cameras={cameras} defaults={defaults} />
@@ -1085,7 +1085,7 @@ export default component$(() => {
       return value.failed
         ? {
             ok: false,
-            message: value.message ?? "unknown error",
+            message: value.message ?? "変更できませんでした",
             undo: value.undo,
           }
         : { ok: true, undo: value.undo };
@@ -1095,7 +1095,7 @@ export default component$(() => {
   const undoPending = $(async (changes: UndoChange[]): Promise<ApplyResult> => {
     const { value } = await undoApply.submit({ changes });
     return value.failed
-      ? { ok: false, message: value.message ?? "unknown error" }
+      ? { ok: false, message: value.message ?? "元に戻せませんでした" }
       : { ok: true, undo: [] };
   });
   /** Pending choices in the viewer (they too ask before leaving). */
@@ -1206,12 +1206,14 @@ export default component$(() => {
     toast.value = v.failed
       ? {
           tone: "error",
-          message: `Save failed: ${v.message ?? "unknown error"}`,
+          message: v.message
+            ? `保存できませんでした: ${v.message}`
+            : "保存できませんでした",
         }
       : {
           tone: "success",
           message:
-            `Saved at ${formatJst(v.updated_at)} JST.` +
+            `${formatJst(v.updated_at)} に保存しました。` +
             (v.newTags.length > 0
               ? ` 新しいタグ${v.newTags.map((t) => `『${t}』`).join("")}は非公開です。`
               : ""),
@@ -1306,12 +1308,12 @@ export default component$(() => {
     return (
       <StatePanel
         tone="error"
-        title="Invalid id"
-        action={{ href: "/media/", label: "← Back to media" }}
+        title="URL の ID が正しくありません"
+        action={{ href: "/media/", label: "← 写真一覧へ" }}
       >
         <p>
-          The id in the URL must be a positive integer, like{" "}
-          <code>/media/12/</code>. Pick a photo from the list instead.
+          ID は <code>/media/12/</code>{" "}
+          のような正の整数です。一覧から写真を開いてください。
         </p>
       </StatePanel>
     );
@@ -1320,13 +1322,10 @@ export default component$(() => {
     return (
       <StatePanel
         tone="error"
-        title="Not found"
-        action={{ href: "/media/", label: "← Back to media" }}
+        title="写真が見つかりません"
+        action={{ href: "/media/", label: "← 写真一覧へ" }}
       >
-        <p>
-          No media row has this id. It may have been removed from D1, or the
-          link is out of date.
-        </p>
+        <p>この ID の写真はありません。</p>
       </StatePanel>
     );
   }
@@ -1342,7 +1341,7 @@ export default component$(() => {
     <div class="mx-auto max-w-3xl space-y-6">
       <div>
         <nav
-          aria-label="Breadcrumb"
+          aria-label="パンくずリスト"
           class="flex items-center justify-between gap-3 text-sm"
         >
           {/* The list scrolls back to this photo (#m-<id>). */}
@@ -1351,7 +1350,7 @@ export default component$(() => {
             href={backHref + mediaAnchor(row.id)}
             class={backLink}
           >
-            ← Media
+            ← 写真
           </Link>
           {neighbors && (
             <span class={["tabular-nums", muted]} data-testid="position">
@@ -1361,7 +1360,7 @@ export default component$(() => {
         </nav>
         <div class="mt-2 flex flex-wrap items-center gap-3">
           <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
-            Edit #{row.id}
+            #{row.id} を編集
           </h1>
           <PlatformBadge platform={row.platform} />
           <VisibilityBadge visibility={row.visibility} />
@@ -1410,7 +1409,7 @@ export default component$(() => {
           id="media-meta"
           class="grid gap-x-4 gap-y-1 sm:grid-cols-[8rem_1fr] sm:gap-y-4 [&>dd]:mb-3 sm:[&>dd]:mb-0 [&>dd:last-of-type]:mb-0"
         >
-          <dt class={["font-medium", muted]}>Taken</dt>
+          <dt class={["font-medium", muted]}>撮影日時</dt>
           <dd title={row.timestamp ?? undefined} class="tabular-nums">
             {row.timestamp ? (
               <>
@@ -1418,10 +1417,10 @@ export default component$(() => {
                 <span class={["text-xs", muted]}>JST</span>
               </>
             ) : (
-              <span class={muted}>(none)</span>
+              <span class={muted}>なし</span>
             )}
           </dd>
-          <dt class={["font-medium", muted]}>Public URL</dt>
+          <dt class={["font-medium", muted]}>公開 URL</dt>
           <dd class="min-w-0 break-all">
             {/* Private photos have no working public URL; show it as text. */}
             {row.visibility === "private" ? (
@@ -1455,13 +1454,13 @@ export default component$(() => {
                 type="text"
                 readOnly
                 value={publicUrl}
-                aria-label="Public URL"
+                aria-label="公開 URL"
                 onFocus$={(_, el) => el.select()}
                 class={[field, "mt-2"]}
               />
             )}
           </dd>
-          <dt class={["font-medium", muted, meta]}>File</dt>
+          <dt class={["font-medium", muted, meta]}>ファイル</dt>
           <dd class={["min-w-0", meta]} title={row.path}>
             <span class="block font-medium break-all">{base}</span>
             <span class={["block text-xs break-all", muted]}>{dir}</span>
@@ -1469,7 +1468,7 @@ export default component$(() => {
           {/* Moved or renamed: the file in B2 keeps its first name. */}
           {row.file !== row.path && (
             <>
-              <dt class={["font-medium", muted, meta]}>B2 key</dt>
+              <dt class={["font-medium", muted, meta]}>B2 のキー</dt>
               <dd
                 class={["min-w-0 text-xs break-all", muted, meta]}
                 data-testid="bucket-key"
@@ -1478,7 +1477,7 @@ export default component$(() => {
               </dd>
             </>
           )}
-          <dt class={["font-medium", muted, meta]}>Last updated</dt>
+          <dt class={["font-medium", muted, meta]}>更新日時</dt>
           <dd title={row.updated_at} class={["tabular-nums", meta]}>
             {formatJst(row.updated_at)}{" "}
             <span class={["text-xs", muted]}>JST</span>
@@ -1500,7 +1499,7 @@ export default component$(() => {
           >
             ›
           </span>
-          {showMeta.value ? "詳細を閉じる" : "ファイル・更新日時"}
+          {showMeta.value ? "詳細を閉じる" : "詳細を表示"}
         </button>
       </div>
 
@@ -1573,7 +1572,7 @@ export default component$(() => {
             pendingLabel="保存中…"
             class={[buttonPrimary, "flex-1 sm:flex-none"]}
           >
-            Save
+            保存
           </SubmitButton>
           {dirty.value && (
             <span
@@ -1698,13 +1697,13 @@ export default component$(() => {
 export const head: DocumentHead = ({ resolveValue }) => {
   const result = resolveValue(useMedia);
   if (result.kind === "ok") {
-    return { title: `Edit ${result.row.path} — Admin` };
+    return { title: `${result.row.path} を編集 — Admin` };
   }
   if (result.kind === "missing-binding") {
-    return { title: "Configuration error — Admin" };
+    return { title: "データベースに接続できません — Admin" };
   }
   if (result.kind === "bad-request") {
-    return { title: "Invalid id — Admin" };
+    return { title: "URL の ID が正しくありません — Admin" };
   }
-  return { title: "Not found — Admin" };
+  return { title: "写真が見つかりません — Admin" };
 };

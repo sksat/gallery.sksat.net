@@ -64,7 +64,7 @@ export default component$(() => {
     <div class="space-y-6">
       <div>
         <Link prefetch="js" href="/" class={backLink}>
-          ← Dashboard
+          ← ダッシュボード
         </Link>
         <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2">
@@ -111,7 +111,7 @@ export default component$(() => {
                 range={range}
               />
               <StatTile
-                label="訪問"
+                label="訪問数"
                 value={access.stats.total.visits}
                 prev={access.stats.previous.visits}
                 range={range}
@@ -122,7 +122,7 @@ export default component$(() => {
                 height="h-48"
                 label={`${unit}ごとのページビュー`}
                 series={["ページビュー"]}
-                extraNames={["訪問"]}
+                extraNames={["訪問数"]}
                 buckets={access.stats.series.map((b) => ({
                   key: b.key,
                   values: [b.pageViews],

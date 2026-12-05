@@ -8,18 +8,18 @@ test("media files: switch view, choose a folder, open a photo", async ({
   page,
 }) => {
   await page.goto("/media/");
-  const views = page.getByRole("navigation", { name: "View" });
-  await expect(views.getByRole("link", { name: "List" })).toHaveAttribute(
+  const views = page.getByRole("navigation", { name: "表示" });
+  await expect(views.getByRole("link", { name: "一覧" })).toHaveAttribute(
     "aria-current",
     "page",
   );
 
-  await views.getByRole("link", { name: "Files" }).click();
+  await views.getByRole("link", { name: "ファイル" }).click();
   await expect(page).toHaveURL(/\/media\/\?view=files$/);
   await expect(page.locator("table")).toHaveCount(0);
 
-  const tree = page.getByRole("navigation", { name: "Folders" });
-  await expect(tree.getByRole("link", { name: /All files/ })).toHaveAttribute(
+  const tree = page.getByRole("navigation", { name: "フォルダ", exact: true });
+  await expect(tree.getByRole("link", { name: /^ファイル/ })).toHaveAttribute(
     "aria-current",
     "location",
   );
@@ -45,17 +45,17 @@ test("media files: switch view, choose a folder, open a photo", async ({
 
   await tiles.filter({ hasText: "vrchat1.png" }).click();
   await expect(page).toHaveURL(/\/media\/2\/\?back=/);
-  await expect(page.getByRole("heading", { name: "Edit #2" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#2 を編集" })).toBeVisible();
 
   // ...and back, with the browser.
   await page.goBack();
   await expect(page).toHaveURL(/dir=\/mock$/);
   await expect(page.getByTestId("file-tile")).toHaveCount(5);
 
-  // ...and with the page's own "← Media" link, which keeps the files view
+  // ...and with the page's own "← 写真" link, which keeps the files view
   // and folder instead of dropping back to the list.
   await tiles.filter({ hasText: "vrchat1.png" }).click();
-  await page.getByRole("link", { name: "← Media" }).click();
+  await page.getByRole("link", { name: "← 写真" }).click();
   // (#m-2: the list scrolls back to the photo.)
   await expect(page).toHaveURL(/\/media\/\?view=files&dir=\/mock#m-2$/);
   await expect(page.getByTestId("file-tile")).toHaveCount(5);
@@ -63,8 +63,8 @@ test("media files: switch view, choose a folder, open a photo", async ({
 
 test("media files: the tree is keyboard navigable", async ({ page }) => {
   await page.goto("/media/?view=files");
-  const tree = page.getByRole("navigation", { name: "Folders" });
-  await tree.getByRole("link", { name: /All files/ }).focus();
+  const tree = page.getByRole("navigation", { name: "フォルダ", exact: true });
+  await tree.getByRole("link", { name: /^ファイル/ }).focus();
   await page.keyboard.press("Tab");
   await expect(tree.getByRole("link", { name: /^mock/ })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -77,17 +77,17 @@ test("media files: the filter applies and keeps the view and folder", async ({
 }) => {
   await page.goto("/media/?view=files&dir=/mock");
   await page.locator('select[name="platform"]').selectOption("VRChat");
-  await page.getByRole("button", { name: "Filter" }).click();
+  await page.getByRole("button", { name: "絞り込む" }).click();
   // (A GET form escapes the slash; both spellings are the same query.)
   await expect(page).toHaveURL(/view=files&dir=(\/|%2F)mock&platform=VRChat/);
   await expect(page.getByTestId("file-tile")).toHaveCount(3);
-  const tree = page.getByRole("navigation", { name: "Folders" });
+  const tree = page.getByRole("navigation", { name: "フォルダ", exact: true });
   await expect(tree.getByRole("link", { name: /^mock/ })).toContainText("3");
 
   // Switching to the list keeps the filter, not the folder.
   await page
-    .getByRole("navigation", { name: "View" })
-    .getByRole("link", { name: "List" })
+    .getByRole("navigation", { name: "表示" })
+    .getByRole("link", { name: "一覧" })
     .click();
   await expect(page).toHaveURL(/\/media\/\?platform=VRChat$/);
   await expect(page.locator("table tbody tr")).toHaveCount(3);
@@ -110,7 +110,9 @@ test("media files: a photo's camera on its tile and in the list's column", async
     "data-layout",
     "list",
   );
-  await expect(page.getByText("カメラ", { exact: true })).toBeVisible();
+  await expect(
+    page.getByTestId("drop-zone").getByText("カメラ", { exact: true }),
+  ).toBeVisible();
   await expect(tile("vrchat1.png").getByTestId("camera-cell")).toHaveText(
     "VirtualLens2",
   );
@@ -120,7 +122,7 @@ test("media files: a photo's camera on its tile and in the list's column", async
 test("media files: an unknown folder says so", async ({ page }) => {
   await page.goto("/media/?view=files&dir=/nope");
   await expect(
-    page.getByRole("heading", { name: "No such folder" }),
+    page.getByRole("heading", { name: "フォルダが見つかりません" }),
   ).toBeVisible();
 });
 
@@ -151,7 +153,7 @@ test("media files: create an empty folder", async ({ page }) => {
   await expect(page.getByText("new-1 を作りました。")).toBeVisible();
   await expect(tile(page, "new-1")).toBeFocused();
   await expect(tile(page, "new-folder")).toHaveCount(0);
-  const tree = page.getByRole("navigation", { name: "Folders" });
+  const tree = page.getByRole("navigation", { name: "フォルダ", exact: true });
   await expect(tree.getByRole("link", { name: /^new-1/ })).toContainText("0");
 
   // Survives a reload, and opens empty.
@@ -163,7 +165,7 @@ test("media files: create an empty folder", async ({ page }) => {
   await tile(page, "new-1").click();
   await expect(page).toHaveURL(/\/media\/\?view=files&dir=\/mock\/new-1$/);
   await expect(
-    page.getByRole("heading", { name: "This folder is empty" }),
+    page.getByRole("heading", { name: "このフォルダは空です" }),
   ).toBeVisible();
 });
 
@@ -274,7 +276,7 @@ test.describe("media files on a phone", () => {
     await tile(page, "phone-1").click();
     await expect(page).toHaveURL(/dir=\/mock\/phone-1$/);
     await expect(
-      page.getByRole("heading", { name: "This folder is empty" }),
+      page.getByRole("heading", { name: "このフォルダは空です" }),
     ).toBeVisible();
     const overflow = await page.evaluate(
       () =>
@@ -286,12 +288,12 @@ test.describe("media files on a phone", () => {
 
   test("the tree is collapsed behind a disclosure", async ({ page }) => {
     await page.goto("/media/?view=files");
-    const tree = page.getByRole("navigation", { name: "Folders" });
-    const disclosure = page.locator("details", { hasText: "Folders" });
+    const tree = page.getByRole("navigation", { name: "フォルダ", exact: true });
+    const disclosure = page.locator("details", { hasText: "フォルダ" });
     await expect(disclosure).not.toHaveAttribute("open");
     await expect(tree).toBeHidden();
 
-    await page.locator("summary", { hasText: "Folders" }).click();
+    await page.locator("summary", { hasText: "フォルダ" }).click();
     await tree.getByRole("link", { name: /^mock/ }).click();
     await expect(page).toHaveURL(/dir=\/mock$/);
     await expect(page.getByTestId("file-tile")).toHaveCount(5);
@@ -317,7 +319,7 @@ test("media files: sizes, public counts and the visibility tabs", async ({
   const tiles = page.getByTestId("file-tile");
   await expect(
     tiles.filter({ hasText: "vrchat2.png" }).getByTestId("visibility-badge"),
-  ).toHaveText("Unlisted");
+  ).toHaveText("限定公開");
   await expect(tiles.filter({ hasText: "vrchat3.png" })).toContainText(
     "6.00 MB",
   );
@@ -332,13 +334,13 @@ test("media files: sizes, public counts and the visibility tabs", async ({
   );
   await tabs.getByRole("link", { name: "限定公開のみ" }).click();
   await expect(tiles).toHaveCount(1);
-  await expect(tiles.getByTestId("visibility-badge")).toHaveText("Unlisted");
+  await expect(tiles.getByTestId("visibility-badge")).toHaveText("限定公開");
   await expect(
     tabs.getByRole("link", { name: "限定公開のみ" }),
   ).toHaveAttribute("aria-current", "true");
   await tabs.getByRole("link", { name: "非公開のみ" }).click();
   await expect(tiles).toHaveCount(1);
-  await expect(tiles.getByTestId("visibility-badge")).toHaveText("Private");
+  await expect(tiles.getByTestId("visibility-badge")).toHaveText("非公開");
   await tabs.getByRole("link", { name: "すべて" }).click();
   await expect(tiles).toHaveCount(5);
 });

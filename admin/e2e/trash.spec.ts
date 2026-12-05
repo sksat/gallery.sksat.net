@@ -7,7 +7,7 @@ import { folderWith, tiles, uploadedKeys } from "./files-helpers";
 
 test("rename the open folder in its path, and undo it", async ({ page }) => {
   await folderWith(page, "ops-rename", ["a.png"]);
-  const path = page.getByRole("navigation", { name: "Folder path" });
+  const path = page.getByRole("navigation", { name: "フォルダの場所" });
   const rename = page.getByRole("button", { name: "名前を変更" });
   // Esc: the name stays, the focus goes back to the button.
   await rename.click();

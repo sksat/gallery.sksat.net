@@ -14,7 +14,7 @@ describe("apiProblem", () => {
     );
     expect(apiProblem(502)).toBe("サーバーでエラーが起きました（HTTP 502）");
     expect(apiProblem(403, "cross-origin request rejected")).toBe(
-      "権限がありません（ログインし直してください）",
+      "権限がありません。ログインし直してください",
     );
     expect(apiProblem(413)).toBe(
       "リクエストが受け付けられませんでした（HTTP 413）",

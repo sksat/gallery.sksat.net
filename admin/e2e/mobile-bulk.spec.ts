@@ -24,7 +24,7 @@ test("the left column of a card ticks it without opening the photo", async ({
   // Near the left edge, well away from the checkbox itself.
   await page.touchscreen.tap(box.x + 8, box.y + box.height - 8);
   await expect(
-    real1.getByRole("checkbox", { name: "Select #1", exact: true }),
+    real1.getByRole("checkbox", { name: "#1 を選択", exact: true }),
   ).toBeChecked();
   await expect(page).toHaveURL(/\/media\/$/);
   await expect(bar(page)).toContainText("1 件選択");
@@ -57,7 +57,7 @@ test("selection mode, select all and done", async ({ page }) => {
   // Back out of selection mode: a tap opens the photo again.
   await page.getByRole("button", { name: "完了" }).tap();
   await card(page, "vrchat1.png").getByText("vrchat1.png").tap();
-  await expect(page.getByRole("heading", { name: "Edit #2" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#2 を編集" })).toBeVisible();
 });
 
 test("apply from the bottom bar, then undo", async ({
@@ -70,8 +70,8 @@ test("apply from the bottom bar, then undo", async ({
     // The bar above the table is for larger screens.
     await expect(page.locator("#bulk-visibility")).toBeHidden();
 
-    await page.getByRole("checkbox", { name: "Select #1", exact: true }).tap();
-    await page.getByRole("checkbox", { name: "Select #4", exact: true }).tap();
+    await page.getByRole("checkbox", { name: "#1 を選択", exact: true }).tap();
+    await page.getByRole("checkbox", { name: "#4 を選択", exact: true }).tap();
     const apply = bar(page).getByRole("button", { name: "適用" });
     // Nothing picked yet.
     await expect(apply).toBeDisabled();
@@ -79,17 +79,19 @@ test("apply from the bottom bar, then undo", async ({
     await apply.tap();
 
     await expect(
-      page.getByRole("status").filter({ hasText: "selected" }),
-    ).toHaveText("2 selected, 2 changed to Private.");
+      page.getByRole("status").filter({ hasText: "枚中" }),
+    ).toHaveText("2 枚中 2 枚を非公開にしました。");
     // Applied: the selection is cleared.
     await expect(bar(page)).toHaveCount(0);
-    await expect(card(page, "real1.png")).toContainText("Private");
-    await expect(card(page, "vrchat2.png")).toContainText("Private");
+    const badge = (file: string) =>
+      card(page, file).getByTestId("visibility-badge");
+    await expect(badge("real1.png")).toHaveText("非公開");
+    await expect(badge("vrchat2.png")).toHaveText("非公開");
 
     await page.getByRole("button", { name: "元に戻す" }).tap();
     await expect(page.getByRole("status")).toHaveText("元に戻しました。");
-    await expect(card(page, "real1.png")).toContainText("Public");
-    await expect(card(page, "vrchat2.png")).toContainText("Unlisted");
+    await expect(badge("real1.png")).toHaveText("公開");
+    await expect(badge("vrchat2.png")).toHaveText("限定公開");
   } finally {
     // Restore the fixture even if an assertion failed.
     for (const [id, visibility] of [

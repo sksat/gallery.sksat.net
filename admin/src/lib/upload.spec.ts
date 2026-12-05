@@ -273,7 +273,7 @@ describe("validateUploadInit", () => {
     const wide = { ...ok, width: 13_000, height: 200 };
     expect(validateUploadInit({ ...ok, display })).toEqual({
       ok: false,
-      error: "この画像には縮小版は要りません",
+      error: "この画像には縮小画像は要りません",
     });
     expect(
       validateUploadInit({
@@ -283,7 +283,7 @@ describe("validateUploadInit", () => {
     ).toEqual({
       ok: false,
       error:
-        "縮小版の画像が大きすぎます：12,001 × 126 px。1 辺 12,000 px までです。",
+        "縮小した画像が大きすぎます：12,001 × 126 px。1 辺 12,000 px までです。",
     });
     for (const bad of [
       [],
@@ -296,7 +296,7 @@ describe("validateUploadInit", () => {
       expect(
         validateUploadInit({ ...wide, display: bad }),
         JSON.stringify(bad),
-      ).toEqual({ ok: false, error: "縮小版の値が正しくありません" });
+      ).toEqual({ ok: false, error: "縮小画像の値が正しくありません" });
     }
   });
 

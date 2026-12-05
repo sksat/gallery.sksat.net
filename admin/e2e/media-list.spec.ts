@@ -6,24 +6,22 @@ test("media list: renders fixture rows and filters by platform", async ({
   const response = await page.goto("/media/");
   expect(response?.status()).toBe(200);
 
-  await expect(
-    page.getByRole("heading", { name: /Media \(5\)/ }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: /写真 \(5\)/ })).toBeVisible();
   await expect(page.locator("table tbody tr")).toHaveCount(5);
 
   await page.locator('select[name="platform"]').selectOption("VRChat");
-  await page.getByRole("button", { name: "Filter" }).click();
+  await page.getByRole("button", { name: "絞り込む", exact: true }).click();
   await expect(page).toHaveURL(/platform=VRChat/);
   await expect(page.locator("table tbody tr")).toHaveCount(3);
 
-  await page.getByRole("link", { name: "Reset" }).click();
+  await page.getByRole("link", { name: "クリア", exact: true }).click();
   await expect(page.locator("table tbody tr")).toHaveCount(5);
 });
 
 test("media list: search by file substring", async ({ page }) => {
   await page.goto("/media/");
   await page.locator('input[name="q"]').fill("vrchat1");
-  await page.getByRole("button", { name: "Filter" }).click();
+  await page.getByRole("button", { name: "絞り込む", exact: true }).click();
   await expect(page.locator("table tbody tr")).toHaveCount(1);
   await expect(page.locator("table tbody")).toContainText("/mock/vrchat1.png");
 });
@@ -34,7 +32,7 @@ test("media list: an out-of-range page redirects to the last page", async ({
   await page.goto("/media/?platform=VRChat&page=3");
   await expect(page).toHaveURL(/\/media\/\?platform=VRChat$/);
   await expect(page.locator("table tbody tr")).toHaveCount(3);
-  await expect(page.getByText("Page 1 / 1")).toBeVisible();
+  await expect(page.getByText("1 / 1 ページ")).toBeVisible();
 });
 
 test("media list: the whole row opens the edit page", async ({ page }) => {
@@ -47,9 +45,9 @@ test("media list: the whole row opens the edit page", async ({ page }) => {
   const box = await cell.boundingBox();
   if (!box) throw new Error("Status cell not rendered");
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  // The edit page remembers the filtered list for its "← Media" link.
+  // The edit page remembers the filtered list for its "← 写真" link.
   await expect(page).toHaveURL(/\/media\/2\/\?back=%2Fmedia%2F%3Fq%3Dvrchat1$/);
-  await expect(page.getByRole("heading", { name: "Edit #2" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#2 を編集" })).toBeVisible();
 });
 
 test("media list: a photo's camera by its name, none without one", async ({
@@ -91,7 +89,9 @@ test.describe("media list on a phone", () => {
     expect(overflow).toBe(0);
 
     await cards.filter({ hasText: "vrchat1.png" }).click();
-    await expect(page.getByRole("heading", { name: "Edit #2" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "#2 を編集" }),
+    ).toBeVisible();
   });
 });
 
@@ -113,7 +113,7 @@ test("thumbnails: when off, placeholders and no image requests", async ({
 
   await page.goto("/media/2/");
   await expect(page.getByTestId("thumb-placeholder")).toHaveCount(1);
-  await expect(page.getByText("Preview off")).toBeVisible();
+  await expect(page.getByText("プレビューなし")).toBeVisible();
   expect(imageRequests).toEqual([]);
 });
 

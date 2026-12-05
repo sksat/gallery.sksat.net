@@ -366,7 +366,7 @@ export const useBulkVisibility = routeAction$(
       db = getDB(platform);
     } catch (err) {
       console.error("/media bulk action: getDB failed:", err);
-      return fail(500, { message: "D1 binding unavailable" });
+      return fail(500, { message: "データベースに接続できません" });
     }
     const { changed, previous } = await setVisibility(db, v.ids, v.visibility);
     await contentChanged(db);
@@ -418,14 +418,14 @@ export const useRestoreVisibility = routeAction$(
     if (!v.ok) return fail(400, { message: v.error });
     // The visibility the bulk change set: only rows still at it go back.
     if (!isVisibility(data.from)) {
-      return fail(400, { message: "invalid from" });
+      return fail(400, { message: "元の公開範囲が正しくありません" });
     }
     let db: D1Database;
     try {
       db = getDB(platform);
     } catch (err) {
       console.error("/media restore action: getDB failed:", err);
-      return fail(500, { message: "D1 binding unavailable" });
+      return fail(500, { message: "データベースに接続できません" });
     }
     const changed = await restoreVisibility(db, data.from, v.groups);
     await contentChanged(db);
@@ -601,7 +601,7 @@ export const useRenameItem = routeAction$(
         { kind: "photo", id: data.photo, to: joinFolder(dirOf(from), name) },
       ];
     } else {
-      return fail(400, { message: "nothing to rename" });
+      return fail(400, { message: "名前を変える項目がありません" });
     }
     const r = await moveItems(db, moves);
     if (!r.ok) return fail(409, { message: r.error });
@@ -1227,7 +1227,7 @@ export default component$(() => {
                     ? a.cameraName
                       ? `${cameras.length} 枚のカメラを「${a.cameraName}」にしました。`
                       : `${cameras.length} 枚のカメラを外しました。`
-                    : `${total} selected, ${changed} changed to ${VISIBILITY_LABELS[a.visibility]}.`;
+                    : `${total} 枚中 ${changed} 枚を${VISIBILITY_LABELS[a.visibility]}にしました。`;
         toast.value = error
           ? {
               tone: "error",
@@ -1466,7 +1466,7 @@ export default component$(() => {
     if (v.failed) {
       toast.value = {
         tone: "error",
-        message: v.message ?? "Bulk change failed",
+        message: v.message ?? "変更できませんでした",
       };
       return;
     }
@@ -1480,7 +1480,7 @@ export default component$(() => {
     lastTagValues.value = null;
     toast.value = {
       tone: "success",
-      message: `${v.selected} selected, ${v.changed} changed to ${VISIBILITY_LABELS[v.visibility]}.`,
+      message: `${v.selected} 枚中 ${v.changed} 枚を${VISIBILITY_LABELS[v.visibility]}にしました。`,
       actionLabel: v.previous.length > 0 ? "元に戻す" : undefined,
     };
   });
@@ -1766,12 +1766,12 @@ export default component$(() => {
   const viewTabs: { view: MediaView; label: string; href: string }[] = [
     {
       view: "list",
-      label: "List",
+      label: "一覧",
       href: mediaListHref({ platform, visibility, q, date }),
     },
     {
       view: "files",
-      label: "Files",
+      label: "ファイル",
       href: mediaListHref({
         view: "files",
         dir,
@@ -1787,16 +1787,16 @@ export default component$(() => {
     <div class="space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
-          Media <span class={["font-normal", muted]}>({total})</span>
+          写真 <span class={["font-normal", muted]}>({total})</span>
         </h1>
         <div class="flex flex-wrap items-center gap-3">
           <p class={["text-sm", muted]}>
             {view === "files"
-              ? "Open a photo to edit its metadata."
-              : "Open a photo to edit its metadata. Times are JST."}
+              ? "写真を開くと編集できます。"
+              : "写真を開くと編集できます。時刻は日本時間です。"}
           </p>
           <nav
-            aria-label="View"
+            aria-label="表示"
             class="inline-flex rounded-lg border border-zinc-300 bg-white p-0.5 text-sm shadow-sm dark:border-zinc-700 dark:bg-zinc-900"
           >
             {viewTabs.map((t) => (
@@ -1931,7 +1931,7 @@ export default component$(() => {
           method="get"
           action="/media/"
           role="search"
-          aria-label="Filter"
+          aria-label="絞り込み"
           // With JS: apply in place (no full reload) and close the sheet.
           preventdefault:submit
           onSubmit$={(_, form) => applyFilter(form, true)}
@@ -1974,7 +1974,7 @@ export default component$(() => {
               class={field}
             >
               <option value="" selected={platform === null}>
-                (any)
+                すべて
               </option>
               {platformList.value.map((p) => (
                 <option key={p.key} value={p.key} selected={platform === p.key}>
@@ -1985,7 +1985,7 @@ export default component$(() => {
           </div>
           <div>
             <label for="filter-visibility" class={label}>
-              Visibility
+              公開範囲
             </label>
             <select
               id="filter-visibility"
@@ -1994,7 +1994,7 @@ export default component$(() => {
               class={field}
             >
               <option value="" selected={visibility === null}>
-                (any)
+                すべて
               </option>
               {VISIBILITIES.map((v) => (
                 <option key={v} value={v} selected={visibility === v}>
@@ -2005,14 +2005,14 @@ export default component$(() => {
           </div>
           <div>
             <label for="filter-q" class={label}>
-              File contains
+              ファイル名に含む文字
             </label>
             <input
               id="filter-q"
               type="search"
               name="q"
               value={q}
-              placeholder="e.g. 2023-12"
+              placeholder="例: 2023-12"
               autoCapitalize="off"
               autoCorrect="off"
               spellcheck={false}
@@ -2022,7 +2022,7 @@ export default component$(() => {
           </div>
           <div class="flex gap-2">
             <button type="submit" class={buttonPrimary}>
-              Filter
+              絞り込む
             </button>
             {filtered && (
               <Link
@@ -2031,7 +2031,7 @@ export default component$(() => {
                 href={mediaListHref({ view, dir })}
                 class={buttonSecondary}
               >
-                Reset
+                クリア
               </Link>
             )}
           </div>
@@ -2045,45 +2045,30 @@ export default component$(() => {
           <StatePanel
             tone="empty"
             level={2}
-            title="No media match these filters"
+            title="条件に合う写真はありません"
             action={{
               href: mediaListHref({ view, dir }),
-              label: "Clear filters",
+              label: "絞り込みをクリア",
             }}
-          >
-            <p>
-              Nothing in D1 matches
-              {[
-                platform && ` platform “${platform}”`,
-                visibility && ` visibility “${VISIBILITY_LABELS[visibility]}”`,
-                q && ` a file path containing “${q}”`,
-                date && ` taken on “${date}”`,
-              ]
-                .filter(Boolean)
-                .join(" and")}
-              .
-            </p>
-          </StatePanel>
+          />
         ) : (
           <StatePanel
             tone="empty"
             level={2}
-            title="No media yet"
-            action={{ href: "/", label: "Back to dashboard" }}
-          >
-            <p>
-              The D1 database has no rows. Import the existing index with{" "}
-              <code>pnpm import-media</code> and <code>pnpm db.seed.local</code>{" "}
-              (see the admin README).
-            </p>
-          </StatePanel>
+            title="写真はまだありません"
+            action={{
+              href: mediaListHref({ view: "files", dir: "/" }),
+              label: "ファイルを開く",
+            }}
+          />
         )
       ) : view === "files" && files ? (
         <>
           {files.truncated && (
             <p role="status" class="text-sm text-amber-700 dark:text-amber-400">
-              More than {FILES_LIMIT} files match: only the first {FILES_LIMIT}{" "}
-              by path are in the tree. Narrow the filter to see the rest.
+              条件に合うファイルが {FILES_LIMIT} 件を超えるため、パス順で最初の{" "}
+              {FILES_LIMIT}{" "}
+              件だけを表示しています。絞り込むと残りも表示できます。
             </p>
           )}
           {/* Drops upload into the open folder (when uploads are on). */}
@@ -2179,7 +2164,7 @@ export default component$(() => {
             ]}
           >
             <label for="bulk-visibility" class="font-medium">
-              Set visibility of selected to
+              選択した写真の公開範囲
             </label>
             <div class="w-36">
               <select
@@ -2201,7 +2186,7 @@ export default component$(() => {
               pendingLabel="適用中…"
               class={buttonSecondary}
             >
-              Apply
+              適用
             </SubmitButton>
           </div>
 
@@ -2213,7 +2198,7 @@ export default component$(() => {
                   <th scope="col" class="w-10 py-2.5 pl-4">
                     <input
                       type="checkbox"
-                      aria-label="Select all on this page"
+                      aria-label="このページをすべて選択"
                       data-testid="select-all"
                       onChange$={(_, el) => selectAll(el, "table")}
                     />
@@ -2222,28 +2207,28 @@ export default component$(() => {
                     ID
                   </th>
                   <th scope="col" class="w-[8.5rem] px-4 py-2.5 font-medium">
-                    <span class="sr-only">Thumbnail</span>
+                    <span class="sr-only">サムネイル</span>
                   </th>
                   <th scope="col" class="px-4 py-2.5 font-medium">
-                    File
+                    ファイル
                   </th>
                   <th scope="col" class="w-28 px-4 py-2.5 font-medium">
-                    Status
+                    状態
                   </th>
                   <th scope="col" class="w-40 px-4 py-2.5 font-medium">
-                    Taken
+                    撮影日時
                   </th>
                   <th
                     scope="col"
                     class="hidden w-32 px-4 py-2.5 font-medium md:table-cell"
                   >
-                    Tags
+                    タグ
                   </th>
                   <th
                     scope="col"
                     class="hidden w-36 px-4 py-2.5 font-medium lg:table-cell"
                   >
-                    Updated
+                    更新日時
                   </th>
                 </tr>
               </thead>
@@ -2261,7 +2246,7 @@ export default component$(() => {
                         name="ids[]"
                         data-layout="table"
                         value={String(row.id)}
-                        aria-label={`Select #${row.id}`}
+                        aria-label={`#${row.id} を選択`}
                         class="relative z-10"
                       />
                     </td>
@@ -2361,7 +2346,7 @@ export default component$(() => {
                     name="ids[]"
                     data-layout="phone"
                     value={String(row.id)}
-                    aria-label={`Select #${row.id}`}
+                    aria-label={`#${row.id} を選択`}
                     class="size-5 accent-sky-600"
                   />
                 </label>
@@ -2454,11 +2439,11 @@ export default component$(() => {
 
       {total > 0 && view === "list" && (
         <nav
-          aria-label="Pagination"
+          aria-label="ページ"
           class="flex flex-wrap items-center justify-between gap-3 text-sm"
         >
           <p class={muted}>
-            {from}–{to} of {total} · Page {page} / {pageCount}
+            {total} 件中 {from}–{to} 件 · {page} / {pageCount} ページ
           </p>
           <div class="flex gap-2">
             {page > 1 && (
@@ -2468,7 +2453,7 @@ export default component$(() => {
                 href={pageUrl(page - 1)}
                 class={buttonSecondary}
               >
-                ← Prev
+                ← 前へ
               </Link>
             )}
             {page < pageCount && (
@@ -2478,7 +2463,7 @@ export default component$(() => {
                 href={pageUrl(page + 1)}
                 class={buttonSecondary}
               >
-                Next →
+                次へ →
               </Link>
             )}
           </div>
@@ -2490,5 +2475,5 @@ export default component$(() => {
 });
 
 export const head: DocumentHead = {
-  title: "Media — Admin",
+  title: "写真 — Admin",
 };

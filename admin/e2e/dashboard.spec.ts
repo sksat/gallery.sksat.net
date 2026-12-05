@@ -109,7 +109,7 @@ test("dashboard: access summary", async ({ page }) => {
   // before.
   await expect(card).toContainText("過去 24 時間");
   await expect(card).toContainText("ページビュー250▲ +25% 前の 24 時間比");
-  await expect(card).toContainText("訪問140▼ −30% 前の 24 時間比");
+  await expect(card).toContainText("訪問数140▼ −30% 前の 24 時間比");
   await expect(card.getByText("概数")).toBeVisible();
 
   // The six most viewed photos (forms of a photo's URL added up); an
@@ -129,7 +129,7 @@ test("dashboard: access summary", async ({ page }) => {
   // The chart's numbers are in its table, and on hover; its hours are
   // labelled, and the newest one is still filling.
   const chart = card.getByTestId("column-chart");
-  await expect(card.locator("table")).toContainText("時間ページビュー訪問");
+  await expect(card.locator("table")).toContainText("時間ページビュー訪問数");
   await expect(card.locator("tbody tr")).toHaveCount(24);
   await expect(card.getByTestId("chart-ticks")).toContainText("12時");
   await chart.scrollIntoViewIfNeeded();
@@ -316,7 +316,7 @@ test("analytics page: ranges, photos, pages, referrers", async ({ page }) => {
   await expect(page).toHaveURL(/\/analytics\/\?range=7d$/);
   await expect(d7).toHaveAttribute("aria-current", "page");
   await expect(page.locator("table").first()).toContainText(
-    "日ページビュー訪問",
+    "日ページビュー訪問数",
   );
   await expect(page.getByRole("main")).toContainText("前の 7 日比");
   // Days: every date labelled, no day row; today is still filling.
@@ -357,7 +357,7 @@ test("media edit page: the photo's access, loaded when shown", async ({
   // Its viewer and detail pages, together and apart; the change against
   // the 7 days before.
   await expect(card).toContainText("ページビュー30▼ −50% 前の 7 日比");
-  await expect(card).toContainText("訪問9±0% 前の 7 日比");
+  await expect(card).toContainText("訪問数9±0% 前の 7 日比");
   await expect(card).toContainText("ビューア27");
   await expect(card).toContainText("詳細ページ3");
   await expect(card).toContainText("bsky.app");

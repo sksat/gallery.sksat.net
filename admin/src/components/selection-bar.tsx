@@ -641,9 +641,9 @@ export const SelectionBar = component$<Props>(
                         checked={dest.value === node.path}
                         onChange$={() => (dest.value = node.path)}
                       />
-                      <span class="truncate">{node.name || "All files"}</span>
+                      <span class="truncate">{node.name || "ファイル"}</span>
                       {node.path === dir && (
-                        <span class={["text-xs", muted]}>(いまの場所)</span>
+                        <span class={["text-xs", muted]}>(現在の場所)</span>
                       )}
                     </label>
                   </li>

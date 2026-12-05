@@ -10,10 +10,10 @@ import { expect, test, type Page } from "@playwright/test";
 const newCamera = async (page: Page, name: string) => {
   const slug = `e2e-photo-pic-${Date.now().toString(36)}`;
   await page.goto("/camera/new/");
-  await page.getByLabel("Name").fill(name);
-  await page.getByLabel("Slug").fill(slug);
-  await page.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByText("Camera created.")).toBeVisible();
+  await page.getByLabel("名前", { exact: true }).fill(name);
+  await page.getByLabel("スラッグ (URL)").fill(slug);
+  await page.getByRole("button", { name: "追加", exact: true }).click();
+  await expect(page.getByText("カメラを追加しました。")).toBeVisible();
   return slug;
 };
 
@@ -106,18 +106,18 @@ test("a picture whose photo is made unlisted says the public site does not show 
   const camera = page.url();
   try {
     await page.goto("/media/1/");
-    await page.getByRole("radio", { name: /Unlisted/ }).check();
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByText(/^Saved at /)).toBeVisible();
+    await page.getByRole("radio", { name: /^限定公開/ }).check();
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(page.getByText(/ に保存しました。/)).toBeVisible();
     await page.goto(camera);
     await expect(images(page).getByTestId("picture-hidden")).toHaveText(
       "写真が限定公開なので、公開サイトには出ません",
     );
   } finally {
     await page.goto("/media/1/");
-    await page.getByRole("radio", { name: /Public/ }).check();
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByText(/^Saved at /)).toBeVisible();
+    await page.getByRole("radio", { name: /^公開/ }).check();
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(page.getByText(/ に保存しました。/)).toBeVisible();
   }
 });
 

@@ -472,7 +472,7 @@ export const PhotoPreview = component$<Props>((props) => {
           the controls closes it, as there. */}
       <dialog
         ref={dialog}
-        aria-label={`Preview of ${props.file}`}
+        aria-label={`${props.file} のプレビュー`}
         data-testid="fullscreen"
         onClick$={() => dialog.value?.close()}
         onClose$={() => {

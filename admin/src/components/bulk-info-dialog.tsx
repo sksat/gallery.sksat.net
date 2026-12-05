@@ -54,7 +54,7 @@ import { validateTagName } from "~/lib/tag-rename";
 // (0021): 表示 / 非表示 for all of them; while they differ neither is
 // picked, nothing changes unless one is, and how many show it is said
 // (「3 枚中 2 枚で表示」); a private tag is never shown (非公開タグ). Values (the time taken, the world, the
-// position, the shooting settings) start at what the photos share, or empty with そのまま（写真ごと） when
+// position, the shooting settings) start at what the photos share, or empty with 変更しない when
 // they differ; × clears one. Only what was touched is applied, through the
 // same checks as the edit page. A sheet along the bottom on phones, a
 // centred dialog from sm up.
@@ -98,7 +98,7 @@ function toMinutes(o: string) {
   return sign * (Number(o.slice(1, 3)) * 60 + Number(o.slice(4, 6)));
 }
 
-const MIXED = "そのまま（写真ごと）";
+const MIXED = "変更しない";
 
 const changedRing =
   "data-changed:border-sky-500 data-changed:bg-sky-50 data-changed:ring-1 data-changed:ring-sky-500 dark:data-changed:bg-sky-950/40";
@@ -179,8 +179,8 @@ const ValueField = component$<ValueProps>(
           {clearable && (
             <button
               type="button"
-              aria-label={`${text}を消す`}
-              title="消す"
+              aria-label={`${text}を削除`}
+              title="削除"
               onClick$={(_, btn) => {
                 const el = btn.previousElementSibling as HTMLInputElement;
                 el.value = "";

@@ -6,8 +6,8 @@ import { addTags, setTags, tagChip as chip } from "./tag-editor-helpers";
 // puts the fixture back.
 
 const save = async (page: Page) => {
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByText(/ に保存しました。/)).toBeVisible();
 };
 
 test("a photo's own level, over the site default", async ({ page }) => {
@@ -35,7 +35,7 @@ test("each field's level sits beside the field", async ({ page }) => {
   await page.goto("/media/1/");
   const group = (name: string) =>
     page.getByRole("group", { name, exact: true });
-  await expect(group("Camera").getByTestId("metadata-camera")).toBeVisible();
+  await expect(group("カメラ").getByTestId("metadata-camera")).toBeVisible();
   await expect(group("日時").getByTestId("metadata-taken_at")).toBeVisible();
   // No scan here: no スキャン日時 to set.
   await expect(page.getByTestId("metadata-digitized_at")).toHaveCount(0);
@@ -70,7 +70,9 @@ test("each field's level sits beside the field", async ({ page }) => {
     await expect(fileName).toHaveValue("name");
   } finally {
     await page.goto("/media/1/");
-    await expect(page.getByRole("heading", { name: "Edit #1" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "#1 を編集" }),
+    ).toBeVisible();
     if (await page.getByText(/ゴミ箱にあります/).isVisible()) {
       await page.getByRole("button", { name: "元に戻す" }).click();
       await expect(fileName).toBeVisible();
@@ -249,7 +251,7 @@ test("tags: a new tag is private; publish it on /tag/, and undo", async ({
   await page.goto("/media/2/");
   try {
     await setTags(page, "VRChat, e2e-new");
-    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("button", { name: "保存", exact: true }).click();
     await expect(
       page.getByText(/新しいタグ『e2e-new』は非公開です。/),
     ).toBeVisible();

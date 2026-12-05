@@ -144,7 +144,7 @@ export default component$(() => {
         </div>
         <div class="max-w-xs">
           <label for="setting-resize-maker" class={label}>
-            縮小版の作成
+            縮小画像の作成
           </label>
           <select id="setting-resize-maker" name="resize_maker" class={field}>
             <option value="worker" selected={maker === "worker"}>

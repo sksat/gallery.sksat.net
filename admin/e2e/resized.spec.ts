@@ -5,7 +5,7 @@ import { dropZoneOf, newFolder } from "./files-helpers";
 // Resized copies made in the browser, the alternative to the image
 // Worker's Image Transformations (src/lib/resized.ts,
 // src/components/resize-maker.tsx; the E2E fixture sets /setting/'s
-// 縮小版の作成 to the browser, as the E2E server has no image Worker) and
+// 縮小画像の作成 to the browser, as the E2E server has no image Worker) and
 // stored in the local R2 bucket (MEDIA_CACHE, kept on disk by wrangler
 // pages dev): for a photo just
 // uploaded, from the file in hand, and by the background maker for a
@@ -61,7 +61,7 @@ const thumb = (page: Page, preset: string, file: string) =>
 
 test("the site says which maker makes the copies", async ({ page }) => {
   await page.goto("/setting/");
-  const select = page.getByLabel("縮小版の作成");
+  const select = page.getByLabel("縮小画像の作成");
   await expect(select).toHaveValue("browser");
   await expect(select.locator("option")).toHaveText([
     "Cloudflare で作る",
