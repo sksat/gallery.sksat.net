@@ -11,14 +11,14 @@ test("cameras: the list shows each camera with its photo count", async ({
 }) => {
   await page.goto("/camera/");
   await expect(
-    page.getByRole("heading", { name: /^Cameras/, level: 1 }),
+    page.getByRole("heading", { name: /^カメラ/, level: 1 }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Cameras", exact: true }),
+    page.getByRole("link", { name: "カメラ", exact: true }),
   ).toHaveAttribute("aria-current", "page");
   await expect(row(page, "VirtualLens2")).toContainText("virtuallens2");
-  await expect(row(page, "VirtualLens2")).toContainText("1 photo");
-  await expect(row(page, "PENTAX SP")).toContainText("0 photos");
+  await expect(row(page, "VirtualLens2")).toContainText("1 枚");
+  await expect(row(page, "PENTAX SP")).toContainText("0 枚");
 });
 
 test("cameras: create, then edit the new camera", async ({ page }) => {
@@ -27,41 +27,45 @@ test("cameras: create, then edit the new camera", async ({ page }) => {
   const slug = `e2e-${Date.now().toString(36)}`;
 
   await page.goto("/camera/");
-  await page.getByRole("link", { name: "New camera" }).click();
-  await expect(page.getByRole("heading", { name: "New camera" })).toBeVisible();
+  await page.getByRole("link", { name: "カメラを追加" }).click();
+  await expect(
+    page.getByRole("heading", { name: "カメラを追加" }),
+  ).toBeVisible();
 
-  await page.getByLabel("Name").fill("E2E Phone");
-  await page.getByLabel("Slug").fill(slug);
-  await page.getByLabel("Kind").selectOption("phone");
+  await page.getByLabel("名前", { exact: true }).fill("E2E Phone");
+  await page.getByLabel("スラッグ (URL)").fill(slug);
+  await page.getByLabel("種類", { exact: true }).selectOption("phone");
   await page.getByLabel("メーカー", { exact: true }).fill("Google");
   await page
     .getByLabel("メーカーの Web サイト")
     .fill("https://store.google.com/");
-  await page.getByLabel("Model").fill("Pixel 9");
-  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByLabel("機種", { exact: true }).fill("Pixel 9");
+  await page.getByRole("button", { name: "追加", exact: true }).click();
 
   await expect(page).toHaveURL(/\/camera\/\d+\/\?created=1$/);
-  await expect(page.getByText("Camera created.")).toBeVisible();
-  await expect(page.getByLabel("Slug")).toHaveValue(slug);
-  await expect(page.getByLabel("Kind")).toHaveValue("phone");
+  await expect(page.getByText("カメラを追加しました。")).toBeVisible();
+  await expect(page.getByLabel("スラッグ (URL)")).toHaveValue(slug);
+  await expect(page.getByLabel("種類", { exact: true })).toHaveValue("phone");
   await expect(page.getByLabel("メーカーの Web サイト")).toHaveValue(
     "https://store.google.com/",
   );
 
-  await page.getByLabel("Description").fill("Edited by E2E");
+  await page.getByLabel("説明", { exact: true }).fill("Edited by E2E");
   await page.getByLabel("製品ページ").fill("https://example.com/pixel");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByText(/ に保存しました。$/)).toBeVisible();
 
   await page.reload();
-  await expect(page.getByLabel("Description")).toHaveValue("Edited by E2E");
+  await expect(page.getByLabel("説明", { exact: true })).toHaveValue(
+    "Edited by E2E",
+  );
   await expect(page.getByLabel("製品ページ")).toHaveValue(
     "https://example.com/pixel",
   );
 
   await page.goto("/camera/");
   await expect(row(page, "E2E Phone")).toContainText(slug);
-  await expect(row(page, "E2E Phone")).toContainText("Phone");
+  await expect(row(page, "E2E Phone")).toContainText("スマートフォン");
 });
 
 const caption = (page: import("@playwright/test").Page, n: number) =>
@@ -117,10 +121,10 @@ test("cameras: the camera's photos, and taking it off some (undo)", async ({
 test("cameras: add, reorder, caption and remove images", async ({ page }) => {
   const slug = `e2e-img-${Date.now().toString(36)}`;
   await page.goto("/camera/new/");
-  await page.getByLabel("Name").fill("E2E Images");
-  await page.getByLabel("Slug").fill(slug);
-  await page.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByText("Camera created.")).toBeVisible();
+  await page.getByLabel("名前", { exact: true }).fill("E2E Images");
+  await page.getByLabel("スラッグ (URL)").fill(slug);
+  await page.getByRole("button", { name: "追加", exact: true }).click();
+  await expect(page.getByText("カメラを追加しました。")).toBeVisible();
 
   const images = page.getByTestId("camera-image");
   const path = page.getByLabel("パス", { exact: true });
@@ -164,7 +168,9 @@ test("cameras: add, reorder, caption and remove images", async ({ page }) => {
 
   // Duplicate and unsafe paths are refused.
   await add("/camera/e2e/b.jpg");
-  await expect(page.getByRole("alert")).toContainText("already added");
+  await expect(page.getByRole("alert")).toContainText(
+    "はもう追加されています",
+  );
   await add("/camera/../secret.png");
   await expect(page.getByRole("alert")).toContainText("file must be a path");
   await expect(images).toHaveCount(2);
@@ -214,11 +220,11 @@ test("cameras: a too long image path is caught before submitting", async ({
 
 test("cameras: a taken slug is rejected with a message", async ({ page }) => {
   await page.goto("/camera/new/");
-  await page.getByLabel("Name").fill("Duplicate");
-  await page.getByLabel("Slug").fill("virtuallens2");
-  await page.getByRole("button", { name: "Create" }).click();
+  await page.getByLabel("名前", { exact: true }).fill("Duplicate");
+  await page.getByLabel("スラッグ (URL)").fill("virtuallens2");
+  await page.getByRole("button", { name: "追加", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
-    "slug “virtuallens2” is taken",
+    "スラッグ「virtuallens2」はほかのカメラが使っています",
   );
   await expect(page).toHaveURL(/\/camera\/new\/$/);
 });
@@ -227,11 +233,13 @@ test("cameras: an invalid slug is rejected by the server", async ({ page }) => {
   // The input's `pattern` stops a browser submit; drop it to prove
   // validateCamera runs server-side too.
   await page.goto("/camera/new/");
-  await page.getByLabel("Slug").evaluate((el) => el.removeAttribute("pattern"));
-  await page.getByLabel("Name").fill("Bad slug");
-  await page.getByLabel("Slug").fill("Bad Slug");
-  await page.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByRole("alert")).toContainText("slug must be");
+  await page
+    .getByLabel("スラッグ (URL)")
+    .evaluate((el) => el.removeAttribute("pattern"));
+  await page.getByLabel("名前", { exact: true }).fill("Bad slug");
+  await page.getByLabel("スラッグ (URL)").fill("Bad Slug");
+  await page.getByRole("button", { name: "追加", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("スラッグに使えるのは");
 });
 
 test("media edit: a photo can be linked to a camera and back to none", async ({
@@ -239,23 +247,23 @@ test("media edit: a photo can be linked to a camera and back to none", async ({
 }) => {
   try {
     await page.goto("/media/3/");
-    const select = page.getByLabel("Camera", { exact: true });
+    const select = page.getByLabel("カメラ", { exact: true });
     await expect(select).toHaveValue("");
     await select.selectOption({ label: "PENTAX SP" });
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByText(/^Saved at /)).toBeVisible();
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(page.getByText(/ に保存しました。/)).toBeVisible();
 
     await page.reload();
-    await expect(page.getByLabel("Camera", { exact: true })).toHaveValue("2");
+    await expect(page.getByLabel("カメラ", { exact: true })).toHaveValue("2");
 
     await page.goto("/camera/");
-    await expect(row(page, "PENTAX SP")).toContainText("1 photo");
+    await expect(row(page, "PENTAX SP")).toContainText("1 枚");
   } finally {
     // Restore so other specs on the same server see the fixture as-is.
     await page.goto("/media/3/");
-    await page.getByLabel("Camera", { exact: true }).selectOption("");
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByText(/^Saved at /)).toBeVisible();
+    await page.getByLabel("カメラ", { exact: true }).selectOption("");
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(page.getByText(/ に保存しました。/)).toBeVisible();
   }
 });
 
@@ -276,5 +284,5 @@ test("media edit: the camera select preselects the row's camera", async ({
   page,
 }) => {
   await page.goto("/media/2/");
-  await expect(page.getByLabel("Camera", { exact: true })).toHaveValue("1");
+  await expect(page.getByLabel("カメラ", { exact: true })).toHaveValue("1");
 });

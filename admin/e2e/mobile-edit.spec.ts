@@ -13,7 +13,7 @@ test.use({
 
 test("save from the bar fixed to the bottom", async ({ page }) => {
   await page.goto("/media/2/");
-  const save = page.getByRole("button", { name: "Save" });
+  const save = page.getByRole("button", { name: "保存", exact: true });
   // Without scrolling down to the end of the form.
   await expect(save).toBeInViewport();
 
@@ -22,13 +22,13 @@ test("save from the bar fixed to the bottom", async ({ page }) => {
     await addTags(page, "mobile");
     await expect(page.getByTestId("dirty")).toHaveText("未保存");
     await save.tap();
-    await expect(page.getByText(/^Saved at /)).toBeVisible();
+    await expect(page.getByText(/ に保存しました。/)).toBeVisible();
     await expect(page.getByTestId("dirty")).toHaveCount(0);
   } finally {
     await page.goto("/media/2/");
     await setTags(page, before);
-    await page.getByRole("button", { name: "Save" }).tap();
-    await expect(page.getByText(/^Saved at /)).toBeVisible();
+    await page.getByRole("button", { name: "保存", exact: true }).tap();
+    await expect(page.getByText(/ に保存しました。/)).toBeVisible();
   }
 });
 
@@ -39,24 +39,24 @@ test("prev / next step through the filtered list", async ({ page }) => {
     .filter({ hasText: "vrchat3.png" })
     .getByText("vrchat3.png")
     .tap();
-  await expect(page.getByRole("heading", { name: "Edit #5" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#5 を編集" })).toBeVisible();
   await expect(page.getByTestId("position")).toHaveText("1 / 3");
   await expect(page.getByRole("link", { name: "‹ 前へ" })).toHaveCount(0);
 
   await page.getByRole("link", { name: "次へ ›" }).tap();
-  await expect(page.getByRole("heading", { name: "Edit #4" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#4 を編集" })).toBeVisible();
   await expect(page.getByTestId("position")).toHaveText("2 / 3");
   await page.getByRole("link", { name: "次へ ›" }).tap();
-  await expect(page.getByRole("heading", { name: "Edit #2" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#2 を編集" })).toBeVisible();
   // The form shows this photo, not the one before.
   await expect(page.locator('select[name="platform"]')).toHaveValue("VRChat");
   await expect(page.getByRole("link", { name: "次へ ›" })).toHaveCount(0);
 
   await page.getByRole("link", { name: "‹ 前へ" }).tap();
-  await expect(page.getByRole("heading", { name: "Edit #4" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#4 を編集" })).toBeVisible();
 
   // Still the same list to go back to.
-  await page.getByRole("link", { name: "← Media" }).tap();
+  await page.getByRole("link", { name: "← 写真" }).tap();
   await expect(page).toHaveURL(/\/media\/\?platform=VRChat#m-4$/);
 });
 
@@ -67,20 +67,20 @@ test("unsaved changes ask before leaving", async ({ page }) => {
     .filter({ hasText: "vrchat3.png" })
     .getByText("vrchat3.png")
     .tap();
-  await expect(page.getByRole("heading", { name: "Edit #5" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#5 を編集" })).toBeVisible();
   await page.getByLabel("タグを追加").fill("not saved");
   await expect(page.getByTestId("dirty")).toBeVisible();
 
   // Cancel: stay, with the edit.
   page.once("dialog", (d) => d.dismiss());
   await page.getByRole("link", { name: "次へ ›" }).tap();
-  await expect(page.getByRole("heading", { name: "Edit #5" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#5 を編集" })).toBeVisible();
   await expect(page.getByLabel("タグを追加")).toHaveValue("not saved");
 
   // OK: leave without saving.
   page.once("dialog", (d) => d.accept());
   await page.getByRole("link", { name: "次へ ›" }).tap();
-  await expect(page.getByRole("heading", { name: "Edit #4" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#4 を編集" })).toBeVisible();
   await expect(page.getByTestId("dirty")).toHaveCount(0);
   await page.goto("/media/5/");
   await expect(page.getByLabel("タグを追加")).not.toHaveValue("not saved");
@@ -128,36 +128,36 @@ test("swipe the photo to step, like ←/→", async ({ page }) => {
     .filter({ hasText: "vrchat3.png" })
     .getByText("vrchat3.png")
     .tap();
-  await expect(page.getByRole("heading", { name: "Edit #5" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#5 を編集" })).toBeVisible();
 
   // To the left: the next photo; to the right: back.
   await swipeOn(page, photo, -120);
-  await expect(page.getByRole("heading", { name: "Edit #4" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#4 を編集" })).toBeVisible();
   await expect(page.getByTestId("position")).toHaveText("2 / 3");
   await swipeOn(page, photo, 120);
-  await expect(page.getByRole("heading", { name: "Edit #5" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#5 を編集" })).toBeVisible();
 
   // A mostly vertical move is a scroll, and the form is not a swipe area.
   await swipeOn(page, photo, -60, 120);
   await swipeOn(page, "form[aria-busy]", -120);
   await page.waitForTimeout(300);
-  await expect(page.getByRole("heading", { name: "Edit #5" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#5 を編集" })).toBeVisible();
 
   // Unsaved edits ask first, as with the keys; cancel stays.
   await page.getByLabel("タグを追加").fill("not saved");
   page.once("dialog", (d) => d.dismiss());
   await swipeOn(page, photo, -120);
   await page.waitForTimeout(300);
-  await expect(page.getByRole("heading", { name: "Edit #5" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#5 を編集" })).toBeVisible();
   await expect(page.getByLabel("タグを追加")).toHaveValue("not saved");
 });
 
 test("swipe on the page loaded as it is (a reload)", async ({ page }) => {
   // Not from the list: nothing of the page's code is loaded before.
   await page.goto("/media/5/?back=%2Fmedia%2F%3Fplatform%3DVRChat");
-  await expect(page.getByRole("heading", { name: "Edit #5" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#5 を編集" })).toBeVisible();
   await swipeOn(page, photo, -120);
-  await expect(page.getByRole("heading", { name: "Edit #4" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#4 を編集" })).toBeVisible();
 });
 
 test("no swipe while a save is running", async ({ page }) => {
@@ -167,7 +167,7 @@ test("no swipe while a save is running", async ({ page }) => {
     .filter({ hasText: "vrchat2.png" })
     .getByText("vrchat2.png")
     .tap();
-  await expect(page.getByRole("heading", { name: "Edit #4" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#4 を編集" })).toBeVisible();
   let release!: () => void;
   const released = new Promise<void>((r) => (release = r));
   await page.route(/qaction=/, async (route) => {
@@ -175,30 +175,30 @@ test("no swipe while a save is running", async ({ page }) => {
     await route.continue();
   });
   // A save (even without changes) is running: the photo stays.
-  await page.getByRole("button", { name: "Save" }).tap();
+  await page.getByRole("button", { name: "保存", exact: true }).tap();
   await expect(page.locator('form[aria-busy="true"]')).toHaveCount(1);
   await swipeOn(page, photo, -120);
   await page.waitForTimeout(300);
-  await expect(page.getByRole("heading", { name: "Edit #4" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#4 を編集" })).toBeVisible();
   release();
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await expect(page.getByText(/ に保存しました。/)).toBeVisible();
   // Once saved it steps again.
   await swipeOn(page, photo, -120);
-  await expect(page.getByRole("heading", { name: "Edit #2" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#2 を編集" })).toBeVisible();
 });
 
 test("a choice survives the page re-rendering around the form", async ({
   page,
 }) => {
   await page.goto("/media/3/");
-  const unlisted = page.getByRole("radio", { name: /Unlisted/ });
+  const unlisted = page.getByRole("radio", { name: /^限定公開/ });
   await unlisted.check();
   // The unsaved mark and unfolding the details re-render the page; the
   // radios must keep what was picked, not the saved value.
   await expect(page.getByTestId("dirty")).toBeVisible();
-  await page.getByRole("button", { name: "ファイル・更新日時" }).tap();
+  await page.getByRole("button", { name: "詳細を表示" }).tap();
   await expect(unlisted).toBeChecked();
-  await expect(page.getByRole("radio", { name: /Public/ })).not.toBeChecked();
+  await expect(page.getByRole("radio", { name: /^公開/ })).not.toBeChecked();
 });
 
 test("file and last updated are folded away", async ({ page }) => {
@@ -208,7 +208,7 @@ test("file and last updated are folded away", async ({ page }) => {
     .getByText("vrchat1.png", { exact: true });
   await expect(file).toBeHidden();
   await expect(page.getByTestId("public-url")).toBeVisible();
-  await page.getByRole("button", { name: "ファイル・更新日時" }).tap();
+  await page.getByRole("button", { name: "詳細を表示" }).tap();
   await expect(file).toBeVisible();
   await page.getByRole("button", { name: "詳細を閉じる" }).tap();
   await expect(file).toBeHidden();

@@ -7,7 +7,9 @@ test("media edit: invalid id renders the bad-request UI, not 'Not found'", async
   // /media/abc/ should distinguish "you typed a bad URL" from "row gone".
   const response = await page.goto("/media/abc/");
   expect(response?.status()).toBe(400);
-  await expect(page.getByRole("heading", { name: "Invalid id" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "URL の ID が正しくありません" }),
+  ).toBeVisible();
 });
 
 test("media edit: platform select shows the row's current value as preselected", async ({
@@ -24,11 +26,11 @@ test("media edit: tags can be saved and reflected on the list", async ({
   page,
 }) => {
   await page.goto("/media/3/");
-  await expect(page.getByRole("heading", { name: "Edit #3" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#3 を編集" })).toBeVisible();
 
   await setTags(page, "alpha, beta");
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByText(/ に保存しました。/)).toBeVisible();
 
   await page.goto("/media/?q=real2");
   await expect(page.locator("table tbody tr")).toHaveCount(1);
@@ -46,8 +48,8 @@ test("media edit: platform can be changed", async ({ page }) => {
   try {
     await page.goto("/media/1/");
     await page.locator('select[name="platform"]').selectOption("VRChat");
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByText(/^Saved at /)).toBeVisible();
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(page.getByText(/ に保存しました。/)).toBeVisible();
 
     await page.goto("/media/?platform=VRChat");
     await expect(page.locator("table tbody")).toContainText("/mock/real1.png");
@@ -58,7 +60,7 @@ test("media edit: platform can be changed", async ({ page }) => {
     // test can race the in-flight UPDATE and observe the stale value.
     await page.goto("/media/1/");
     await page.locator('select[name="platform"]').selectOption("Real");
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByText(/^Saved at /)).toBeVisible();
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(page.getByText(/ に保存しました。/)).toBeVisible();
   }
 });

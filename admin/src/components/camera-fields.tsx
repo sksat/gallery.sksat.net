@@ -10,11 +10,11 @@ import {
 import { field, label, muted, textarea } from "./ui";
 
 export const CAMERA_KIND_LABELS: Record<CameraKind, string> = {
-  digital: "Digital",
-  film: "Film",
-  phone: "Phone",
-  virtual: "Virtual (in-game)",
-  scanner: "Scanner",
+  digital: "デジタルカメラ",
+  film: "フィルムカメラ",
+  phone: "スマートフォン",
+  virtual: "バーチャルカメラ",
+  scanner: "スキャナー",
 };
 
 /**
@@ -65,11 +65,11 @@ export const CameraFields = component$<{ values?: CameraFieldValues }>(
   ({ values }) => (
     <>
       <fieldset class="space-y-3">
-        <legend class={legend}>Identity</legend>
+        <legend class={legend}>基本</legend>
         <div class="grid gap-3 sm:grid-cols-2">
           <div>
             <label for="camera-name" class={label}>
-              Name
+              名前
             </label>
             <input
               id="camera-name"
@@ -77,14 +77,14 @@ export const CameraFields = component$<{ values?: CameraFieldValues }>(
               name="name"
               required
               value={values?.name ?? ""}
-              placeholder="e.g. VirtualLens2"
+              placeholder="例: VirtualLens2"
               maxLength={MAX_CAMERA_FIELD_LEN}
               class={field}
             />
           </div>
           <div>
             <label for="camera-slug" class={label}>
-              Slug
+              スラッグ (URL)
             </label>
             <input
               id="camera-slug"
@@ -92,7 +92,7 @@ export const CameraFields = component$<{ values?: CameraFieldValues }>(
               name="slug"
               required
               value={values?.slug ?? ""}
-              placeholder="e.g. virtuallens2"
+              placeholder="例: virtuallens2"
               maxLength={MAX_CAMERA_SLUG_LEN}
               pattern="[a-z0-9]+(-[a-z0-9]+)*"
               autoCapitalize="off"
@@ -102,18 +102,18 @@ export const CameraFields = component$<{ values?: CameraFieldValues }>(
               class={field}
             />
             <p id="camera-slug-help" class={["mt-1 text-xs", muted]}>
-              Public URL: <code>/camera/&lt;slug&gt;/</code>. Lowercase letters,
-              digits and hyphens. Changing it breaks existing links.
+              公開サイトの URL は <code>/camera/&lt;スラッグ&gt;/</code>{" "}
+              です。英小文字・数字・ハイフンが使えます。変えると今までのリンクは開けなくなります。
             </p>
           </div>
         </div>
         <div class="max-w-xs">
           <label for="camera-kind" class={label}>
-            Kind
+            種類
           </label>
           <select id="camera-kind" name="kind" class={field}>
             <option value="" selected={!values?.kind}>
-              (unspecified)
+              (指定なし)
             </option>
             {CAMERA_KINDS.map((k) => (
               <option key={k} value={k} selected={values?.kind === k}>
@@ -125,7 +125,7 @@ export const CameraFields = component$<{ values?: CameraFieldValues }>(
       </fieldset>
 
       <fieldset class="space-y-3">
-        <legend class={legend}>Manufacturer and model</legend>
+        <legend class={legend}>メーカーと機種</legend>
         <div class="grid gap-3 sm:grid-cols-2">
           <div>
             <label for="camera-manufacturer" class={label}>
@@ -136,7 +136,7 @@ export const CameraFields = component$<{ values?: CameraFieldValues }>(
               type="text"
               name="manufacturer"
               value={values?.manufacturer ?? ""}
-              placeholder="e.g. logilabo"
+              placeholder="例: logilabo"
               maxLength={MAX_CAMERA_FIELD_LEN}
               class={field}
             />
@@ -157,14 +157,14 @@ export const CameraFields = component$<{ values?: CameraFieldValues }>(
           </div>
           <div>
             <label for="camera-model" class={label}>
-              Model
+              機種
             </label>
             <input
               id="camera-model"
               type="text"
               name="model"
               value={values?.model ?? ""}
-              placeholder="e.g. VirtualLens2"
+              placeholder="例: VirtualLens2"
               maxLength={MAX_CAMERA_FIELD_LEN}
               class={field}
             />
@@ -173,7 +173,7 @@ export const CameraFields = component$<{ values?: CameraFieldValues }>(
       </fieldset>
 
       <fieldset class="space-y-3">
-        <legend class={legend}>Details</legend>
+        <legend class={legend}>詳細</legend>
         <div>
           <label for="camera-product-url" class={label}>
             製品ページ
@@ -190,7 +190,7 @@ export const CameraFields = component$<{ values?: CameraFieldValues }>(
         </div>
         <div>
           <label for="camera-description" class={label}>
-            Description
+            説明
           </label>
           <textarea
             id="camera-description"

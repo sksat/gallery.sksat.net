@@ -381,7 +381,7 @@ export const validateUploadInit = (
     const d = validateDisplayInit(o.display);
     if (!d.ok) return d;
     if (!needsDisplayCopy(original)) {
-      return { ok: false, error: "この画像には縮小版は要りません" };
+      return { ok: false, error: "この画像には縮小画像は要りません" };
     }
     display = d.display;
   } else {
@@ -443,7 +443,7 @@ const validateDisplayInit = (
 ): { ok: true; display: DisplayInit } | { ok: false; error: string } => {
   const bad = {
     ok: false as const,
-    error: "縮小版の値が正しくありません",
+    error: "縮小画像の値が正しくありません",
   };
   if (!input || typeof input !== "object" || Array.isArray(input)) return bad;
   const o = input as Record<string, unknown>;
@@ -458,7 +458,7 @@ const validateDisplayInit = (
     width: o.width,
     height: o.height,
   });
-  if (problem) return { ok: false, error: `縮小版の${problem}` };
+  if (problem) return { ok: false, error: `縮小した${problem}` };
   return {
     ok: true,
     display: {

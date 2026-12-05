@@ -23,7 +23,7 @@ import { muted } from "./ui";
 // turned, copiesWaiting; uploads are made either way). Apart
 // from that, at most every 5 minutes a page view looks for the `og` cards
 // the image Worker asked for and draws them. While it works the header
-// shows a spinner and 縮小版を作成中 with the count.
+// shows a spinner and 縮小画像を作成中 with the count.
 
 // One maker per tab across client-side navigations (an object: Qwik moves
 // the task into a module of its own).
@@ -154,8 +154,8 @@ export const ResizeMaker = component$(() => {
 
   const label =
     made.value > 0
-      ? `縮小版を作成中（${made.value} 枚完了）`
-      : "縮小版を作成中";
+      ? `縮小画像を作成中（${made.value} 枚完了）`
+      : "縮小画像を作成中";
   return (
     <span class="flex items-center" data-testid="resize-maker">
       {making.value && (

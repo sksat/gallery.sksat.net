@@ -97,29 +97,29 @@ test.describe("selection in the Files view", () => {
     await expect(confirm).toHaveCount(0);
     await expect(
       tiles(page).getByTestId("visibility-badge").first(),
-    ).toHaveText("Private");
+    ).toHaveText("非公開");
 
     await levelButton(page, "公開").click();
     await confirm.getByRole("button", { name: "2 枚を公開" }).click();
-    await expect(page.getByText(/changed to Public/)).toBeVisible();
+    await expect(page.getByText(/枚を公開にしました/)).toBeVisible();
     await expect(tiles(page).getByTestId("visibility-badge")).toHaveText([
-      "Public",
-      "Public",
+      "公開",
+      "公開",
     ]);
     await expect(bar(page)).toHaveCount(0);
 
     // Back to private: nothing to look at, so no confirm.
     await page.keyboard.press("ControlOrMeta+a");
     await levelButton(page, "非公開").click();
-    await expect(page.getByText(/changed to Private/)).toBeVisible();
+    await expect(page.getByText(/枚を非公開にしました/)).toBeVisible();
     await expect(tiles(page).getByTestId("visibility-badge")).toHaveText([
-      "Private",
-      "Private",
+      "非公開",
+      "非公開",
     ]);
     await page.getByRole("button", { name: "元に戻す" }).click();
     await expect(tiles(page).getByTestId("visibility-badge")).toHaveText([
-      "Public",
-      "Public",
+      "公開",
+      "公開",
     ]);
   });
 
@@ -192,14 +192,16 @@ test("more photos than one request takes go in chunks, and undo all", async ({
   );
   await confirm.getByRole("button", { name: "105 枚を公開" }).click();
   await expect(
-    page.getByText("105 selected, 105 changed to Public."),
+    page.getByText("105 枚中 105 枚を公開にしました。"),
   ).toBeVisible();
   await expect(
-    tiles(page).getByTestId("visibility-badge").filter({ hasText: "Public" }),
+    tiles(page).getByTestId("visibility-badge").filter({ hasText: /^公開$/ }),
   ).toHaveCount(105);
   await page.getByRole("button", { name: "元に戻す" }).click();
   await expect(
-    tiles(page).getByTestId("visibility-badge").filter({ hasText: "Private" }),
+    tiles(page)
+      .getByTestId("visibility-badge")
+      .filter({ hasText: /^非公開$/ }),
   ).toHaveCount(105);
 
   await page.keyboard.press("ControlOrMeta+a");
@@ -240,7 +242,7 @@ test("the look before making many photos public keeps its button on screen", asy
     expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
     await apply.click();
     await expect(
-      page.getByText("150 selected, 150 changed to Public."),
+      page.getByText("150 枚中 150 枚を公開にしました。"),
     ).toBeVisible();
     await page.getByRole("button", { name: "元に戻す" }).click();
     await expect(page.getByText("元に戻しました。").last()).toBeVisible();
@@ -284,7 +286,7 @@ test("a camera for the selection, and undo", async ({ page }) => {
   await page.keyboard.press("ControlOrMeta+a");
   await open();
   // Mixed: そのまま is offered, and no camera is pressed.
-  await expect(choice("そのまま（写真ごと）")).toBeVisible();
+  await expect(choice("変更しない")).toBeVisible();
   await expect(picker.locator("[aria-pressed=true]")).toHaveCount(0);
   await choice("なし").click();
   await expect(page.getByText("1 枚のカメラを外しました。")).toBeVisible();
@@ -316,7 +318,7 @@ test("a platform for the selection, and undo", async ({ page }) => {
   await expect(page.getByText("1 枚を VRChat にしました。")).toBeVisible();
   await page.keyboard.press("ControlOrMeta+a");
   await info(page, "プラットフォーム…");
-  await expect(choice("そのまま（写真ごと）")).toBeVisible();
+  await expect(choice("変更しない")).toBeVisible();
   await expect(picker.locator("[aria-pressed=true]")).toHaveCount(0);
 });
 
@@ -374,13 +376,13 @@ test("tags and shooting data for the selection, and undo", async ({ page }) => {
   await expect(tagItem("roll-a").getByRole("radio")).toHaveCount(0);
   const iso = sheet.getByLabel("ISO", { exact: true });
   await expect(iso).toHaveValue("");
-  await expect(iso).toHaveAttribute("placeholder", "そのまま（写真ごと）");
+  await expect(iso).toHaveAttribute("placeholder", "変更しない");
   await chip("roll-a").click();
   await expect(chip("roll-a")).toHaveAttribute("aria-checked", "true");
   await expect(chip("roll-a")).toContainText("2/2");
   // The dates differ: a new one keeps each photo's own time (none for b).
   const date = sheet.getByLabel("日付", { exact: true });
-  await expect(date).toHaveAttribute("placeholder", "そのまま（写真ごと）");
+  await expect(date).toHaveAttribute("placeholder", "変更しない");
   await date.click();
   await date.fill("1999-08-01");
   await sheet.getByLabel("レンズ", { exact: true }).fill("50mm");
@@ -394,8 +396,8 @@ test("tags and shooting data for the selection, and undo", async ({ page }) => {
   await sheet.getByLabel("経度", { exact: true }).fill("10");
   await sheet.getByRole("button", { name: "適用" }).click();
   await expect(sheet.getByRole("alert")).toContainText("緯度は -90〜90");
-  await sheet.getByRole("button", { name: "緯度を消す" }).click();
-  await sheet.getByRole("button", { name: "経度を消す" }).click();
+  await sheet.getByRole("button", { name: "緯度を削除" }).click();
+  await sheet.getByRole("button", { name: "経度を削除" }).click();
   await sheet.getByRole("button", { name: "適用" }).click();
   await expect(
     page.getByText("2 枚のタグと撮影データを変えました。"),
@@ -409,11 +411,11 @@ test("tags and shooting data for the selection, and undo", async ({ page }) => {
   );
   await expect(sheet.getByLabel("時刻", { exact: true })).toHaveAttribute(
     "placeholder",
-    "そのまま（写真ごと）",
+    "変更しない",
   );
   await expect(sheet.getByLabel("レンズ", { exact: true })).toHaveValue("50mm");
   await expect(sheet.getByLabel("緯度", { exact: true })).toHaveValue("");
-  await expect(iso).toHaveAttribute("placeholder", "そのまま（写真ごと）");
+  await expect(iso).toHaveAttribute("placeholder", "変更しない");
   await sheet.getByRole("button", { name: "キャンセル" }).click();
 
   // Undo: each photo as it was.
@@ -425,7 +427,7 @@ test("tags and shooting data for the selection, and undo", async ({ page }) => {
   await expect(sheet.getByLabel("レンズ", { exact: true })).toHaveValue("");
   await expect(sheet.getByLabel("緯度", { exact: true })).toHaveAttribute(
     "placeholder",
-    "そのまま（写真ごと）",
+    "変更しない",
   );
   await sheet.getByRole("button", { name: "キャンセル" }).click();
 
@@ -496,8 +498,8 @@ test("tags shown or hidden on the selected photos, and undo", async ({
   // a.png shown again there: then the two differ.
   await eye.click();
   await expect(eye).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByText(/ に保存しました。/)).toBeVisible();
   await page.goBack();
   await expect(tile(page, "a.png")).toBeVisible();
   await open();
@@ -559,7 +561,10 @@ test("a reload that lacks a selected item for a while keeps it selected", async 
     await expect(
       page.getByTestId("upload-panel").getByRole("heading"),
     ).toHaveText("1 件アップロードしました");
-    await page.getByRole("button", { name: "閉じる" }).click();
+    await page
+      .getByTestId("upload-panel")
+      .getByRole("button", { name: "閉じる" })
+      .click();
     await expect(tile(page, `r${uploads}.png`)).toHaveCount(1);
   };
 
@@ -683,7 +688,7 @@ test.describe("keyboard, menu and drag in the Files view", () => {
     await confirm.getByRole("button", { name: "1 枚を公開" }).click();
     await expect(
       tile(page, "b.png").getByTestId("visibility-badge"),
-    ).toHaveText("Public");
+    ).toHaveText("公開");
 
     // Keyboard: the menu key, then ゴミ箱へ.
     await tile(page, "a.png").focus();
@@ -717,7 +722,10 @@ test.describe("keyboard, menu and drag in the Files view", () => {
     await expect(tiles(page)).toHaveCount(3);
 
     // An unselected tile drags alone; the tree's folders take drops too.
-    const tree = page.getByRole("navigation", { name: "Folders" });
+    const tree = page.getByRole("navigation", {
+      name: "フォルダ",
+      exact: true,
+    });
     await tile(page, "c.png").dragTo(tree.getByRole("link", { name: /^mock/ }));
     await expect(page.getByText("1 件を /mock に移動しました。")).toBeVisible();
     await expect(tiles(page)).toHaveCount(2);
@@ -760,7 +768,9 @@ test.describe("keyboard, menu and drag in the Files view", () => {
 });
 
 test.describe("a rectangle dragged over the items", () => {
-  test.use({ viewport: { width: 1280, height: 800 } });
+  // Tall enough that the selection bar at the bottom stays clear of the
+  // empty cells the rectangles start from.
+  test.use({ viewport: { width: 1280, height: 960 } });
 
   const center = async (page: Page, name: string) => {
     const b = (await tile(page, name).boundingBox())!;
@@ -955,8 +965,8 @@ test.describe("selection on a phone", () => {
     await expect(confirm.getByRole("listitem")).toHaveCount(2);
     await confirm.getByRole("button", { name: "2 枚を限定公開" }).tap();
     await expect(tiles(page).getByTestId("visibility-badge")).toHaveText([
-      "Unlisted",
-      "Unlisted",
+      "限定公開",
+      "限定公開",
     ]);
 
     await tick(page, "a.png").tap();

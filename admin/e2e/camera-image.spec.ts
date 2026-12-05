@@ -33,10 +33,10 @@ const uploadedKeys = async (page: Page): Promise<string[]> => {
 const newCamera = async (page: Page, name: string) => {
   const slug = `e2e-pic-${Date.now().toString(36)}`;
   await page.goto("/camera/new/");
-  await page.getByLabel("Name").fill(name);
-  await page.getByLabel("Slug").fill(slug);
-  await page.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByText("Camera created.")).toBeVisible();
+  await page.getByLabel("名前", { exact: true }).fill(name);
+  await page.getByLabel("スラッグ (URL)").fill(slug);
+  await page.getByRole("button", { name: "追加", exact: true }).click();
+  await expect(page.getByText("カメラを追加しました。")).toBeVisible();
   return slug;
 };
 
@@ -77,7 +77,10 @@ test("upload pictures, make one the default, reorder, take off and delete", asyn
   ).toHaveCount(0);
 
   // The same name again: numbered, not overwritten.
-  await page.getByRole("button", { name: "閉じる" }).click();
+  await page
+    .getByTestId("upload-panel")
+    .getByRole("button", { name: "閉じる" })
+    .click();
   await expect(rows).toHaveCount(0);
   await page.getByTestId("upload-input").setInputFiles([jpeg("back.jpg", "c")]);
   await expect(rows).toHaveAttribute("data-status", "done");

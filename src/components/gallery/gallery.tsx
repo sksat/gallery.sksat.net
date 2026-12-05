@@ -504,8 +504,8 @@ export default component$<GalleryProps>((props) => {
                         <button
                           type="button"
                           data-testid="reshuffle"
-                          aria-label="再シャッフル"
-                          title="再シャッフル"
+                          aria-label="シャッフル"
+                          title="シャッフル"
                           class="rounded p-1 opacity-80 hover:opacity-100"
                           onClick$={() =>
                             setSort({ kind: "random", seed: newSeed() })

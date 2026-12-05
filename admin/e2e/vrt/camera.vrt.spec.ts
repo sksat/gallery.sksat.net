@@ -6,7 +6,7 @@ test.describe("desktop", () => {
   test("admin: camera list", async ({ page }) => {
     await page.goto("/camera/");
     await expect(
-      page.getByRole("heading", { name: /^Cameras \(\d+\)/ }),
+      page.getByRole("heading", { name: /^カメラ \(\d+\)/ }),
     ).toBeVisible();
     await expect(page).toHaveScreenshot("admin-camera-list.png", {
       fullPage: true,
@@ -16,7 +16,7 @@ test.describe("desktop", () => {
   test("admin: camera edit form", async ({ page }) => {
     await page.goto("/camera/1/");
     await expect(
-      page.getByRole("heading", { name: "Edit camera" }),
+      page.getByRole("heading", { name: "カメラを編集" }),
     ).toBeVisible();
     await expect(page).toHaveScreenshot("admin-camera-edit.png", {
       fullPage: true,
@@ -30,7 +30,7 @@ test.describe("phone", () => {
   test("admin: camera edit form (phone)", async ({ page }) => {
     await page.goto("/camera/1/");
     await expect(
-      page.getByRole("heading", { name: "Edit camera" }),
+      page.getByRole("heading", { name: "カメラを編集" }),
     ).toBeVisible();
     await expect(page).toHaveScreenshot("admin-camera-edit-phone.png", {
       fullPage: true,

@@ -118,7 +118,7 @@ const retryableStatus = (status: number) =>
  * 500, the Origin check, an Access page that is not JSON).
  */
 export const apiProblem = (status: number, error?: string): string => {
-  if (status === 403) return "権限がありません（ログインし直してください）";
+  if (status === 403) return "権限がありません。ログインし直してください";
   if (error && error !== "internal server error") return error;
   return status >= 500
     ? `サーバーでエラーが起きました（HTTP ${status}）`

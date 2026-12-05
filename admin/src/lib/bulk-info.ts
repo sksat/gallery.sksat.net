@@ -541,7 +541,7 @@ export const validateInfoRestore = (
   maxRows: number,
 ): { ok: true; rows: InfoUndoRow[] } | Invalid => {
   if (!Array.isArray(v) || v.length > maxRows) {
-    return { ok: false, error: `at most ${maxRows} photos at a time` };
+    return { ok: false, error: `一度に ${maxRows} 枚までです` };
   }
   const rows: InfoUndoRow[] = [];
   const seen = new Set<number>();

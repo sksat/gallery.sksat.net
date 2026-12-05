@@ -18,18 +18,18 @@ const toDay = async (page: Page) => {
 test("calendar: a day opens /media filtered to it", async ({ page }) => {
   await page.goto("/");
   await page
-    .getByRole("navigation", { name: "Main" })
+    .getByRole("navigation", { name: "メイン" })
     .first()
-    .getByRole("link", { name: "Calendar" })
+    .getByRole("link", { name: "カレンダー", exact: true })
     .click();
   await expect(page).toHaveURL(/\/calendar\/$/);
   await toDay(page);
   await expect(page.locator("tbody tr")).toHaveCount(1);
   await expect(page.locator("tbody tr")).toHaveAttribute("data-media-id", "4");
-  await expect(page.getByRole("heading", { name: "Media (1)" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "写真 (1)" })).toBeVisible();
 
-  // The Files view keeps the date; its chip drops it.
-  await page.getByRole("link", { name: "Files" }).click();
+  // The ファイル view keeps the date; its chip drops it.
+  await page.getByRole("link", { name: "ファイル", exact: true }).click();
   await expect(page).toHaveURL(/view=files&date=2023-12-04/);
   await page
     .getByRole("link", { name: "2023年12月4日 の絞り込みを外す" })
@@ -85,11 +85,11 @@ test.describe("on a phone", () => {
   test("calendar from the menu, a day to /media", async ({ page }) => {
     await page.goto("/");
     await page
-      .getByRole("button", { name: "Menu" })
-      .or(page.locator("summary[aria-label=Menu]"))
+      .getByRole("button", { name: "メニュー" })
+      .or(page.locator('summary[aria-label="メニュー"]'))
       .first()
       .tap();
-    await page.getByRole("link", { name: "Calendar" }).tap();
+    await page.getByRole("link", { name: "カレンダー", exact: true }).tap();
     await expect(page).toHaveURL(/\/calendar\/$/);
     await toDay(page);
     await expect(page.getByTestId("media-card")).toHaveCount(1);

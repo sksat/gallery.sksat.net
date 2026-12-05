@@ -25,7 +25,7 @@ import { buttonPrimary, buttonSecondary, card, field, muted } from "./ui";
 
 // タグの項目 of the selected photos: the fields of their tags (migration
 // 0010), grouped by tag, each starting at the value the photos with that
-// tag share, or empty with そのまま（写真ごと） when they differ; × clears
+// tag share, or empty with 変更しない when they differ; × clears
 // one for all of them. A value goes only to the photos that have its tag.
 // Only what was touched is applied (the server checks every value against
 // its field). A sheet along the bottom on phones, a centred dialog from
@@ -44,7 +44,7 @@ const loadValues = server$(async function (
   return listTagValueInfo(getDB(this.platform), ids as number[]);
 });
 
-const MIXED = "そのまま（写真ごと）";
+const MIXED = "変更しない";
 
 type Props = {
   /** The selected photos' ids. */
@@ -222,8 +222,8 @@ export const BulkTagFieldDialog = component$<Props>(
                           {s.value !== "" && (
                             <button
                               type="button"
-                              aria-label={`${f.label}を消す`}
-                              title="消す"
+                              aria-label={`${f.label}を削除`}
+                              title="削除"
                               onClick$={(_, el) => {
                                 const input =
                                   el.parentElement?.querySelector<HTMLInputElement>(

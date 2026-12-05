@@ -193,7 +193,7 @@ export default component$(() => {
     <div class="space-y-6">
       <div>
         <Link prefetch="js" href="/media/?view=files" class={backLink}>
-          ← Files
+          ← ファイル
         </Link>
         <div class="mt-2 flex flex-wrap items-baseline justify-between gap-3">
           <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
@@ -207,7 +207,7 @@ export default component$(() => {
 
       {rows.length === 0 ? (
         <StatePanel tone="empty" level={2} title="ゴミ箱は空です">
-          <p>Files で消した写真はここに入り、元に戻せます。</p>
+          <p>「ファイル」でゴミ箱に入れた写真はここに入り、元に戻せます。</p>
         </StatePanel>
       ) : (
         <Form

@@ -429,8 +429,8 @@ export default component$(() => {
           既存の写真に適用
         </h2>
         <p class={["text-xs", muted]}>
-          空の項目だけ埋めます (Platform は Real
-          のときだけ、公開範囲は変えません)
+          空の項目だけ埋めます。プラットフォームは Real
+          のときだけ変え、公開範囲は変えません。
         </p>
         <form
           preventdefault:submit

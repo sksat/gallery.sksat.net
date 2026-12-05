@@ -133,7 +133,7 @@ test.describe("folders in the selection", () => {
     await expect(confirm.getByRole("listitem")).toHaveCount(4);
     await confirm.getByRole("button", { name: "4 枚を限定公開" }).click();
     await expect(
-      page.getByText("4 selected, 4 changed to Unlisted."),
+      page.getByText("4 枚中 4 枚を限定公開にしました。"),
     ).toBeVisible();
     await page.getByRole("button", { name: "元に戻す" }).click();
     await expect(page.getByText("元に戻しました。")).toBeVisible();
@@ -153,7 +153,9 @@ test.describe("folders in the selection", () => {
 
     // A folder of the tree (here the open one): its menu, and the bar
     // for that folder alone.
-    const tree = page.getByRole("navigation", { name: "Folders" }).first();
+    const tree = page
+      .getByRole("navigation", { name: "フォルダ", exact: true })
+      .first();
     await tree
       .getByRole("link", { name: /^fsel-mixed/ })
       .click({ button: "right" });

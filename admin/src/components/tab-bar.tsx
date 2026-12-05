@@ -16,7 +16,7 @@ const icon = {
  */
 export const TabBar = component$<{ items: TabItem[] }>(({ items }) => (
   <nav
-    aria-label="Main"
+    aria-label="メイン"
     data-tab-bar
     class="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-zinc-200 bg-white/95 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur sm:hidden dark:border-zinc-800 dark:bg-zinc-900/95"
   >

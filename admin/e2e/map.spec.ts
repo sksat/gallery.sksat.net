@@ -9,9 +9,9 @@ test("map: every photo with a position, private ones too", async ({ page }) => {
   const external = await stubMaps(page);
   await page.goto("/");
   await page
-    .getByRole("navigation", { name: "Main" })
+    .getByRole("navigation", { name: "メイン", exact: true })
     .first()
-    .getByRole("link", { name: "Map" })
+    .getByRole("link", { name: "地図", exact: true })
     .click();
   await expect(page).toHaveURL(/\/map\/$/);
   await mapLoaded(page.getByTestId("admin-map"));
@@ -37,7 +37,7 @@ test("edit page: set, move and clear the position on the map", async ({
   const external = await stubMaps(page);
   // Photo 2 is a VRChat one: no real-world place, no map.
   await page.goto("/media/2/");
-  await expect(page.getByRole("heading", { name: "Edit #2" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#2 を編集" })).toBeVisible();
   await expect(page.getByTestId("location-map")).toHaveCount(0);
 
   // Photo 3 (Real) has no position yet.
@@ -47,7 +47,7 @@ test("edit page: set, move and clear the position on the map", async ({
   const lat = page.getByLabel("緯度");
   const lng = page.getByLabel("経度");
   await expect(lat).toHaveValue("");
-  await expect(page.getByRole("button", { name: "位置を消す" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "位置を削除" })).toHaveCount(0);
 
   // Arrow keys on the map move the map, not to the next photo.
   await map.locator("canvas").focus();
@@ -78,18 +78,18 @@ test("edit page: set, move and clear the position on the map", async ({
     .poll(async () => [await lat.inputValue(), await lng.inputValue()])
     .not.toEqual(first);
 
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByText(/ に保存しました。/)).toBeVisible();
   await page.reload();
   const data = page.getByTestId("photo-data-location");
   await expect(data.getByTestId("manual-location")).toContainText("手入力");
 
-  // 位置を消す → no position once saved.
-  await page.getByRole("button", { name: "位置を消す" }).click();
+  // 位置を削除 → no position once saved.
+  await page.getByRole("button", { name: "位置を削除" }).click();
   await expect(lat).toHaveValue("");
   await expect(lng).toHaveValue("");
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByText(/ に保存しました。/)).toBeVisible();
   await page.reload();
   await expect(data.getByTestId("location-link")).toHaveCount(0);
   expect(external).toEqual([]);
@@ -115,7 +115,7 @@ test("edit page: edits made while the map is loading are kept", async ({
   });
   // Photo 1 has a position.
   await page.goto("/media/1/");
-  const clear = page.getByRole("button", { name: "位置を消す" });
+  const clear = page.getByRole("button", { name: "位置を削除" });
   await expect(clear).toBeVisible();
   const map = page.getByTestId("location-map");
   await map.scrollIntoViewIfNeeded();
@@ -156,8 +156,8 @@ test.describe("on a phone", () => {
   test("map from the menu", async ({ page }) => {
     await stubMaps(page);
     await page.goto("/");
-    await page.locator("summary[aria-label=Menu]").tap();
-    await page.getByRole("link", { name: "Map" }).tap();
+    await page.locator('summary[aria-label="メニュー"]').tap();
+    await page.getByRole("link", { name: "地図", exact: true }).tap();
     await expect(page).toHaveURL(/\/map\/$/);
     await mapLoaded(page.getByTestId("admin-map"));
     await expect(page.getByTestId("map-list-place")).toHaveCount(2);

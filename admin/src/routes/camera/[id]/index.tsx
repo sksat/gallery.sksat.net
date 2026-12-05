@@ -190,7 +190,7 @@ export const useCamera = routeLoader$<CameraLoaderResult>(
 export const useRemoveCameraPhotos = routeAction$(
   async (data, { platform, params, fail }) => {
     const id = parseId(params.id);
-    if (id === null) return fail(400, { message: "invalid id" });
+    if (id === null) return fail(400, { message: "ID が正しくありません" });
     return {
       ok: true as const,
       previous: await removeCameraFrom(getDB(platform), id, data.ids),
@@ -227,13 +227,14 @@ export const useRestoreCameraPhotos = routeAction$(
 export const useCameraTagOp = routeAction$(
   async (data, { platform, params, fail }) => {
     const id = parseId(params.id);
-    if (id === null) return fail(400, { message: "invalid id" });
+    if (id === null) return fail(400, { message: "ID が正しくありません" });
     const db = getDB(platform);
     // The same checks as every place a tag is typed (tag-rename.ts).
     const name = validateTagName(data.tag);
     if (!name.ok) return fail(400, { message: name.error });
     const tag = name.value;
-    if (!(await getCamera(db, id))) return fail(404, { message: "not found" });
+    if (!(await getCamera(db, id)))
+      return fail(404, { message: "カメラが見つかりません" });
     switch (data.op) {
       case "add":
       case "restore": {
@@ -273,16 +274,16 @@ export const useCameraTagOp = routeAction$(
 export const useAddCameraImage = routeAction$(
   async (data, { platform, params, fail }) => {
     const id = parseId(params.id);
-    if (id === null) return fail(400, { message: "invalid id" });
+    if (id === null) return fail(400, { message: "ID が正しくありません" });
     let db: D1Database;
     try {
       db = getDB(platform);
     } catch (err) {
       console.error("/camera/[id]add image: getDB failed:", err);
-      return fail(500, { message: "D1 binding unavailable" });
+      return fail(500, { message: "データベースに接続できません" });
     }
     const camera = await getCamera(db, id);
-    if (!camera) return fail(404, { message: "not found" });
+    if (!camera) return fail(404, { message: "カメラが見つかりません" });
     // A bare file name is in the camera's own folder (and counts it in its
     // length).
     const tooLong = cameraImagePathLengthError(data.file, camera.slug);
@@ -296,7 +297,7 @@ export const useAddCameraImage = routeAction$(
       await addCameraImage(db, id, v.image);
     } catch (err) {
       if (err instanceof DuplicateImageError) {
-        return fail(409, { message: `${v.image.file} is already added` });
+        return fail(409, { message: `${v.image.file} はもう追加されています` });
       }
       if (err instanceof PathBusyError) {
         return fail(409, {
@@ -330,9 +331,10 @@ export const useAddCameraImage = routeAction$(
 export const useAddPhotoPictures = routeAction$(
   async (data, { platform, params, fail }) => {
     const id = parseId(params.id);
-    if (id === null) return fail(400, { message: "invalid id" });
+    if (id === null) return fail(400, { message: "ID が正しくありません" });
     const db = getDB(platform);
-    if (!(await getCamera(db, id))) return fail(404, { message: "not found" });
+    if (!(await getCamera(db, id)))
+      return fail(404, { message: "カメラが見つかりません" });
     const added = await addPhotoPictures(db, id, data.ids);
     return {
       ok: true as const,
@@ -349,7 +351,7 @@ export const useAddPhotoPictures = routeAction$(
 export const useRemovePhotoPictures = routeAction$(
   async (data, { platform, params, fail }) => {
     const id = parseId(params.id);
-    if (id === null) return fail(400, { message: "invalid id" });
+    if (id === null) return fail(400, { message: "ID が正しくありません" });
     await removePhotoPictures(getDB(platform), id, data.ids);
     return { ok: true as const };
   },
@@ -365,7 +367,7 @@ export const useRemovePhotoPictures = routeAction$(
 export const useCameraImageOrder = routeAction$(
   async (data, { platform, params, fail }) => {
     const id = parseId(params.id);
-    if (id === null) return fail(400, { message: "invalid id" });
+    if (id === null) return fail(400, { message: "ID が正しくありません" });
     const r = await setCameraImageOrder(getDB(platform), id, data.order);
     if (r.kind === "stale") {
       return fail(409, {
@@ -388,14 +390,14 @@ export const useCameraImageOp = routeAction$(
     const id = parseId(params.id);
     const imageId = parseId(data.image_id);
     if (id === null || imageId === null) {
-      return fail(400, { message: "invalid id" });
+      return fail(400, { message: "ID が正しくありません" });
     }
     let db: D1Database;
     try {
       db = getDB(platform);
     } catch (err) {
       console.error("/camera/[id]image op: getDB failed:", err);
-      return fail(500, { message: "D1 binding unavailable" });
+      return fail(500, { message: "データベースに接続できません" });
     }
     let done: boolean;
     if (data.op === "caption") {
@@ -404,7 +406,7 @@ export const useCameraImageOp = routeAction$(
       done = await updateCameraImageCaption(db, id, imageId, v.image.caption);
     } else if (data.op === "remove") {
       const removed = await removeCameraImage(db, id, imageId);
-      if (!removed) return fail(404, { message: "image not found" });
+      if (!removed) return fail(404, { message: "画像が見つかりません" });
       await contentChanged(db);
       // What 「元に戻す」 puts back.
       return { ok: true, op: data.op, removed };
@@ -416,7 +418,7 @@ export const useCameraImageOp = routeAction$(
         return fail(503, { message: "削除が設定されていません" });
       }
       const first = await getCameraImage(db, id, imageId);
-      if (!first) return fail(404, { message: "image not found" });
+      if (!first) return fail(404, { message: "画像が見つかりません" });
       if (first.file === null) {
         return fail(409, { message: "写真から選んだ画像は外してください" });
       }
@@ -452,7 +454,7 @@ export const useCameraImageOp = routeAction$(
       await deleteCameraImageRow(db, id, imageId, first.file, new Date());
       return { ok: true, op: data.op };
     }
-    if (!done) return fail(404, { message: "image not found" });
+    if (!done) return fail(404, { message: "画像が見つかりません" });
     await contentChanged(db);
     return { ok: true, op: data.op };
   },
@@ -470,7 +472,7 @@ export const useCameraImageOp = routeAction$(
 export const useRestoreCameraImage = routeAction$(
   async (data, { platform, params, fail }) => {
     const id = parseId(params.id);
-    if (id === null) return fail(400, { message: "invalid id" });
+    if (id === null) return fail(400, { message: "ID が正しくありません" });
     // Its own file (checked as when added), or a photo.
     const v = validateCameraImage({
       file: data.file ?? "/x.png",
@@ -478,7 +480,7 @@ export const useRestoreCameraImage = routeAction$(
     });
     if (!v.ok) return fail(400, { message: v.error });
     if ((data.file === null) === (data.media_id === null)) {
-      return fail(400, { message: "file or media_id" });
+      return fail(400, { message: "戻す画像が正しくありません" });
     }
     const image: PictureRef = {
       file: data.file === null ? null : v.image.file,
@@ -491,9 +493,10 @@ export const useRestoreCameraImage = routeAction$(
       db = getDB(platform);
     } catch (err) {
       console.error("/camera/[id]restore image: getDB failed:", err);
-      return fail(500, { message: "D1 binding unavailable" });
+      return fail(500, { message: "データベースに接続できません" });
     }
-    if (!(await getCamera(db, id))) return fail(404, { message: "not found" });
+    if (!(await getCamera(db, id)))
+      return fail(404, { message: "カメラが見つかりません" });
     try {
       await restoreCameraImage(db, id, image, data.index);
     } catch (err) {
@@ -586,7 +589,7 @@ export const useUpdateCamera = routeAction$(
   async (data, { platform, params, fail }) => {
     const id = parseId(params.id);
     if (id === null) {
-      return fail(400, { message: "invalid id" });
+      return fail(400, { message: "ID が正しくありません" });
     }
     const v = validateCamera(data);
     if (!v.ok) {
@@ -597,19 +600,21 @@ export const useUpdateCamera = routeAction$(
       db = getDB(platform);
     } catch (err) {
       console.error("/camera/[id]action: getDB failed:", err);
-      return fail(500, { message: "D1 binding unavailable" });
+      return fail(500, { message: "データベースに接続できません" });
     }
     let updated: CameraRow | null;
     try {
       updated = await updateCamera(db, id, v.camera);
     } catch (err) {
       if (err instanceof SlugConflictError) {
-        return fail(409, { message: `slug “${v.camera.slug}” is taken` });
+        return fail(409, {
+          message: `スラッグ「${v.camera.slug}」はほかのカメラが使っています`,
+        });
       }
       throw err;
     }
     if (!updated) {
-      return fail(404, { message: "not found" });
+      return fail(404, { message: "カメラが見つかりません" });
     }
     await contentChanged(db);
     return { ok: true, updated_at: updated.updated_at };
@@ -629,7 +634,7 @@ export default component$(() => {
   // Fresh from /camera/new/.
   const toast = useSignal<ToastState | null>(
     loc.url.searchParams.has("created")
-      ? { tone: "success", message: "Camera created." }
+      ? { tone: "success", message: "カメラを追加しました。" }
       : null,
   );
   // Each action reports through the one toast, so an old failure never
@@ -640,11 +645,13 @@ export default component$(() => {
     toast.value = v.failed
       ? {
           tone: "error",
-          message: `Save failed: ${v.message ?? "unknown error"}`,
+          message: v.message
+            ? `保存できませんでした: ${v.message}`
+            : "保存できませんでした",
         }
       : {
           tone: "success",
-          message: `Saved at ${formatJst(v.updated_at)} JST.`,
+          message: `${formatJst(v.updated_at)} に保存しました。`,
         };
   });
   useTask$(({ track }) => {
@@ -653,7 +660,9 @@ export default component$(() => {
     toast.value = v.failed
       ? {
           tone: "error",
-          message: `追加できませんでした: ${v.message ?? "unknown error"}`,
+          message: v.message
+            ? `追加できませんでした: ${v.message}`
+            : "追加できませんでした",
         }
       : { tone: "success", message: "追加しました。" };
   });
@@ -720,7 +729,9 @@ export default component$(() => {
     if (v.failed) {
       toast.value = {
         tone: "error",
-        message: `変更できませんでした: ${v.message ?? "unknown error"}`,
+        message: v.message
+          ? `変更できませんでした: ${v.message}`
+          : "変更できませんでした",
       };
       return;
     }
@@ -748,7 +759,9 @@ export default component$(() => {
     toast.value = v.failed
       ? {
           tone: "error",
-          message: `Undo failed: ${v.message ?? "unknown error"}`,
+          message: v.message
+            ? `元に戻せませんでした: ${v.message}`
+            : "元に戻せませんでした",
         }
       : { tone: "success", message: "元に戻しました。" };
   });
@@ -848,12 +861,10 @@ export default component$(() => {
   const addPicked = $(async (ids: number[]): Promise<boolean> => {
     const r = await addPhotos.submit({ ids }).catch(() => null);
     if (!r || r.value.failed) {
+      const why = r && "message" in r.value ? String(r.value.message) : "";
       toast.value = {
         tone: "error",
-        message: `追加できませんでした: ${
-          (r && "message" in r.value ? String(r.value.message) : "") ||
-          "unknown error"
-        }`,
+        message: why ? `追加できませんでした: ${why}` : "追加できませんでした",
       };
       return false;
     }
@@ -937,12 +948,11 @@ export default component$(() => {
     return (
       <StatePanel
         tone="error"
-        title="Invalid id"
-        action={{ href: "/camera/", label: "← Back to cameras" }}
+        title="URL の ID が正しくありません"
+        action={{ href: "/camera/", label: "← カメラ一覧へ" }}
       >
         <p>
-          The id in the URL must be a positive integer, like{" "}
-          <code>/camera/1/</code>.
+          ID は <code>/camera/1/</code> のような正の整数です。
         </p>
       </StatePanel>
     );
@@ -951,10 +961,10 @@ export default component$(() => {
     return (
       <StatePanel
         tone="error"
-        title="Not found"
-        action={{ href: "/camera/", label: "← Back to cameras" }}
+        title="カメラが見つかりません"
+        action={{ href: "/camera/", label: "← カメラ一覧へ" }}
       >
-        <p>No camera has this id.</p>
+        <p>この ID のカメラはありません。</p>
       </StatePanel>
     );
   }
@@ -976,20 +986,19 @@ export default component$(() => {
   return (
     <div class="mx-auto max-w-3xl space-y-6">
       <div>
-        <nav aria-label="Breadcrumb" class="text-sm">
+        <nav aria-label="パンくずリスト" class="text-sm">
           <Link prefetch="js" href="/camera/" class={backLink}>
-            ← Cameras
+            ← カメラ
           </Link>
         </nav>
         <h1 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-          Edit camera
+          カメラを編集
         </h1>
         <p class={["mt-1 text-sm", muted]}>
-          Last updated{" "}
+          最終更新{" "}
           <span class="tabular-nums" title={camera.updated_at}>
             {formatJst(camera.updated_at)}
-          </span>{" "}
-          JST
+          </span>
         </p>
       </div>
 
@@ -1005,7 +1014,7 @@ export default component$(() => {
             pendingLabel="保存中…"
             class={buttonPrimary}
           >
-            Save
+            保存
           </SubmitButton>
         </div>
       </Form>
@@ -1551,13 +1560,13 @@ export default component$(() => {
 export const head: DocumentHead = ({ resolveValue }) => {
   const result = resolveValue(useCamera);
   if (result.kind === "ok") {
-    return { title: `Edit ${result.camera.name} — Admin` };
+    return { title: `${result.camera.name} を編集 — Admin` };
   }
   if (result.kind === "missing-binding") {
-    return { title: "Configuration error — Admin" };
+    return { title: "データベースに接続できません — Admin" };
   }
   if (result.kind === "bad-request") {
-    return { title: "Invalid id — Admin" };
+    return { title: "URL の ID が正しくありません — Admin" };
   }
-  return { title: "Not found — Admin" };
+  return { title: "カメラが見つかりません — Admin" };
 };

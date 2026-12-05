@@ -215,7 +215,7 @@ const loadPhotosUnder = server$(async function (
   };
 });
 
-const ROOT_LABEL = "All files";
+const ROOT_LABEL = "ファイル";
 /** How long a touch must be held to start selecting. */
 const LONG_PRESS_MS = 450;
 
@@ -1647,7 +1647,7 @@ export const FileBrowser = component$<Props>(
       >
         {/* sm and up: always-visible sidebar. */}
         <nav
-          aria-label="Folders"
+          aria-label="フォルダ"
           class={[card, "hidden p-2 sm:sticky sm:top-4 sm:block"]}
           onContextMenu$={[noNativeTreeMenu, treeMenu]}
         >
@@ -1658,7 +1658,7 @@ export const FileBrowser = component$<Props>(
         <details key={dir} class={[card, "group sm:hidden"]}>
           <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
             <FolderIcon />
-            Folders
+            フォルダ
             <span class={["truncate font-normal", muted]}>{dir}</span>
             <span
               aria-hidden="true"
@@ -1671,7 +1671,7 @@ export const FileBrowser = component$<Props>(
             </span>
           </summary>
           <nav
-            aria-label="Folders"
+            aria-label="フォルダ"
             class="border-t border-zinc-200 p-2 dark:border-zinc-800"
             onContextMenu$={[noNativeTreeMenu, treeMenu]}
           >
@@ -1679,9 +1679,9 @@ export const FileBrowser = component$<Props>(
           </nav>
         </details>
 
-        <section aria-label="Folder contents" class="min-w-0 space-y-4">
+        <section aria-label="フォルダの中身" class="min-w-0 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <nav aria-label="Folder path" class="text-sm">
+            <nav aria-label="フォルダの場所" class="text-sm">
               <ol class="flex flex-wrap items-center gap-1">
                 {crumbs.map((c, i) => (
                   <li key={c.path} class="flex items-center gap-1">
@@ -1796,18 +1796,18 @@ export const FileBrowser = component$<Props>(
             <StatePanel
               tone="empty"
               level={2}
-              title="No such folder"
+              title="フォルダが見つかりません"
               action={{ href: href("/"), label: ROOT_LABEL }}
             >
               <p>
-                No {platform || q ? "matching " : ""}media lives under{" "}
-                <code>{dir}</code>.
+                <code>{dir}</code> には
+                {platform || q ? "条件に合う" : ""}写真がありません。
               </p>
             </StatePanel>
           ) : shownFolders.length === 0 && shownFiles.length === 0 ? (
-            <StatePanel tone="empty" level={2} title="This folder is empty">
+            <StatePanel tone="empty" level={2} title="このフォルダは空です">
               <p>
-                <code>{dir}</code> has no photos or folders yet.
+                <code>{dir}</code> にはまだ写真もフォルダもありません。
               </p>
             </StatePanel>
           ) : (

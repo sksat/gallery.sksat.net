@@ -326,7 +326,7 @@ export const purgeItems = async (
       if (copies) await removeResized(db, copies, r.id);
       else if (r.resized_at !== null) {
         // It may have copies (made, or being made) we cannot remove.
-        throw new Error("縮小版の置き場が設定されていないので削除できません");
+        throw new Error("縮小画像の保存先が設定されていないので削除できません");
       }
       for (const o of mine) await removeObject(o);
       await db

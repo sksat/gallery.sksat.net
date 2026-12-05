@@ -680,7 +680,7 @@ describe("deleting a photo for good", () => {
     expect(await purgeItems(db, [4], remove)).toEqual({
       deleted: [],
       failed: [
-        { id: 4, error: "縮小版の置き場が設定されていないので削除できません" },
+        { id: 4, error: "縮小画像の保存先が設定されていないので削除できません" },
       ],
     });
     expect(remove).not.toHaveBeenCalled();

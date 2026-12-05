@@ -139,7 +139,7 @@ describe("validateRestoreVisibility", () => {
         ],
         1,
       ),
-    ).toEqual({ ok: false, error: "at most 1 photos at a time" });
+    ).toEqual({ ok: false, error: "一度に 1 枚までです" });
   });
 });
 

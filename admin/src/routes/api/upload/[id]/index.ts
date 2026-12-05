@@ -57,7 +57,9 @@ export const onPost: RequestHandler = withErrorHandler(
     } catch (err) {
       if (!(err instanceof StatError)) throw err;
       console.error("POST /api/upload/[id]: stat failed:", err);
-      json(503, { error: "確認できませんでした（時間をおいて再読み込み）" });
+      json(503, {
+        error: "確認できませんでした。時間をおいて再読み込みしてください",
+      });
       return;
     }
     switch (outcome.kind) {
@@ -82,7 +84,9 @@ export const onPost: RequestHandler = withErrorHandler(
         return;
       }
       case "not-found":
-        json(404, { error: "このアップロードはもうありません（再読み込み）" });
+        json(404, {
+          error: "このアップロードはもうありません。再読み込みしてください",
+        });
         return;
       case "missing":
         json(409, { error: "B2 にファイルがありません" });
