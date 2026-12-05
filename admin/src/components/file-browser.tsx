@@ -290,7 +290,7 @@ const FolderIcon = ({ class: cls = "size-4" }: { class?: string }) => (
 const Count = ({ n }: { n: number }) => (
   <span class={["ml-auto pl-2 text-xs tabular-nums", muted]}>
     {n}
-    <span class="sr-only"> files</span>
+    <span class="sr-only"> 枚</span>
   </span>
 );
 

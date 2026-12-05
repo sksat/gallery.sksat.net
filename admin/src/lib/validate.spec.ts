@@ -72,7 +72,7 @@ describe("cameraImagePathLengthError", () => {
     const fits = "a".repeat(MAX_IMAGE_FILE_LEN - prefix - 4) + ".png";
     expect(cameraImagePathLengthError(fits, "vl2")).toBeNull();
     expect(cameraImagePathLengthError(`x${fits}`, "vl2")).toBe(
-      `With /camera/vl2/ in front, the path is ${MAX_IMAGE_FILE_LEN + 1} characters; at most ${MAX_IMAGE_FILE_LEN}.`,
+      `前に /camera/vl2/ を付けるとパスが ${MAX_IMAGE_FILE_LEN + 1} 文字になります。${MAX_IMAGE_FILE_LEN} 文字までです。`,
     );
   });
 
@@ -80,7 +80,7 @@ describe("cameraImagePathLengthError", () => {
     const path = "/" + "a".repeat(MAX_IMAGE_FILE_LEN - 5) + ".png";
     expect(cameraImagePathLengthError(path, "vl2")).toBeNull();
     expect(cameraImagePathLengthError(`/a${path}`, "vl2")).toBe(
-      `The path is ${MAX_IMAGE_FILE_LEN + 2} characters; at most ${MAX_IMAGE_FILE_LEN}.`,
+      `パスが ${MAX_IMAGE_FILE_LEN + 2} 文字あります。${MAX_IMAGE_FILE_LEN} 文字までです。`,
     );
   });
 });

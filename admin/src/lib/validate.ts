@@ -611,8 +611,8 @@ export const cameraImagePathLengthError = (
   const resolved = resolveCameraImagePath(s, slug);
   if (resolved.length <= MAX_IMAGE_FILE_LEN) return null;
   return s.startsWith("/")
-    ? `The path is ${resolved.length} characters; at most ${MAX_IMAGE_FILE_LEN}.`
-    : `With ${cameraImageDir(slug)} in front, the path is ${resolved.length} characters; at most ${MAX_IMAGE_FILE_LEN}.`;
+    ? `パスが ${resolved.length} 文字あります。${MAX_IMAGE_FILE_LEN} 文字までです。`
+    : `前に ${cameraImageDir(slug)} を付けるとパスが ${resolved.length} 文字になります。${MAX_IMAGE_FILE_LEN} 文字までです。`;
 };
 
 /**
@@ -626,11 +626,11 @@ export const validateImageFile = (
   input: unknown,
 ): { ok: true; file: string } | { ok: false; error: string } => {
   if (typeof input !== "string") {
-    return { ok: false, error: "file is required" };
+    return { ok: false, error: "パスを入力してください" };
   }
   const file = input.trim();
   if (file.length > MAX_IMAGE_FILE_LEN) {
-    return { ok: false, error: `file exceeds ${MAX_IMAGE_FILE_LEN} chars` };
+    return { ok: false, error: `パスは ${MAX_IMAGE_FILE_LEN} 文字までです` };
   }
   const segments = file.split("/");
   if (
@@ -642,11 +642,11 @@ export const validateImageFile = (
     return {
       ok: false,
       error:
-        'file must be a path like /camera/<slug>/front.png (leading "/", letters, digits, ".", "_", "-")',
+        "パスは /camera/<スラッグ>/front.png のように、/ で始めて英数字と . _ - で書いてください",
     };
   }
   if (!IMAGE_EXT_RE.test(file)) {
-    return { ok: false, error: "file must be a .png, .jpg or .jpeg image" };
+    return { ok: false, error: "PNG / JPEG ではありません" };
   }
   return { ok: true, file };
 };

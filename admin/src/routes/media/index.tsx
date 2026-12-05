@@ -2060,9 +2060,7 @@ export default component$(() => {
               href: mediaListHref({ view: "files", dir: "/" }),
               label: "ファイルを開く",
             }}
-          >
-            <p>「ファイル」からアップロードできます。</p>
-          </StatePanel>
+          />
         )
       ) : view === "files" && files ? (
         <>

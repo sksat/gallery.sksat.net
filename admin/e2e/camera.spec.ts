@@ -172,7 +172,9 @@ test("cameras: add, reorder, caption and remove images", async ({ page }) => {
     "はもう追加されています",
   );
   await add("/camera/../secret.png");
-  await expect(page.getByRole("alert")).toContainText("file must be a path");
+  await expect(page.getByRole("alert")).toContainText(
+    "パスは /camera/<スラッグ>/front.png のように",
+  );
   await expect(images).toHaveCount(2);
   // A rejected path stays in the field to be fixed.
   await expect(path).toHaveValue("/camera/../secret.png");
@@ -206,7 +208,7 @@ test("cameras: a too long image path is caught before submitting", async ({
   const path = page.getByLabel("パス", { exact: true });
   await path.fill(name);
   await expect(page.getByTestId("image-path-error")).toHaveText(
-    "With /camera/virtuallens2/ in front, the path is 511 characters; at most 500.",
+    "前に /camera/virtuallens2/ を付けるとパスが 511 文字になります。500 文字までです。",
   );
   await page.getByRole("button", { name: "追加", exact: true }).click();
   await page.waitForTimeout(300);
