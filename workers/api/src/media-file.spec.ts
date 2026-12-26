@@ -57,6 +57,36 @@ describe("the pixel size (0016)", () => {
   });
 });
 
+describe("the rotation (0022) while an edit is shown", () => {
+  it("stays the photo's: the edit is turned as the original was", async () => {
+    const { raw, db } = setup();
+    raw.exec(
+      "UPDATE media SET width = 3000, height = 4000, rotation = 90 WHERE id = 1",
+    );
+    expect((await listPublicMedia(db))[0]).toMatchObject({
+      width: 4000,
+      height: 3000,
+      rotation: 90,
+    });
+    raw.exec("UPDATE media SET active_file_id = 11 WHERE id = 1");
+    // Its size is unknown (the edit may be cropped), its rotation is not.
+    expect((await listPublicMedia(db))[0]).toMatchObject({
+      width: null,
+      height: null,
+      rotation: 90,
+    });
+    expect(await getPhotoForImage(db, "aaaaaaaaa2")).toMatchObject({
+      rotation: 90,
+      source: { storage: "b2", key: "/a_ON1.png" },
+    });
+    raw.exec("UPDATE media SET active_file_id = NULL WHERE id = 1");
+    expect(await getPhotoForImage(db, "aaaaaaaaa2")).toMatchObject({
+      rotation: 90,
+      source: { key: "/a.d.jpg" },
+    });
+  });
+});
+
 describe("the file to resize", () => {
   it("is the original, or its display copy, while the photo shows it", async () => {
     const { raw, db } = setup();

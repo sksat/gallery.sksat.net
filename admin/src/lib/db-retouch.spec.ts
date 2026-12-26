@@ -79,6 +79,27 @@ describe("listPhotoFiles", () => {
 });
 
 describe("setShownFile", () => {
+  it("keeps the photo's rotation (0022) and has its copies made again", async () => {
+    const { raw, db } = setup();
+    raw.exec(
+      "UPDATE media SET rotation = 90 WHERE id = 1; UPDATE media SET resized_at = '2026-01-03T00:00:00.000Z' WHERE id = 1",
+    );
+    const state = () =>
+      raw
+        .prepare("SELECT rotation, resized_at FROM media WHERE id = 1")
+        .get();
+    const original = (await listPhotoFiles(db, 1))[0].id;
+    await setShownFile(db, 1, 10);
+    // The retouched image is shown turned as the original was; its copies
+    // (under its own key, resizedKey) are made again.
+    expect(state()).toEqual({ rotation: 90, resized_at: null });
+    raw.exec(
+      "UPDATE media SET resized_at = '2026-01-04T00:00:00.000Z' WHERE id = 1",
+    );
+    await setShownFile(db, 1, original);
+    expect(state()).toEqual({ rotation: 90, resized_at: null });
+  });
+
   it("shows an edit, bumps the content version, and goes back to the original as NULL", async () => {
     const { raw, db } = setup();
     const original = (await listPhotoFiles(db, 1))[0].id;
