@@ -32,6 +32,14 @@ export type PresetName = (typeof PRESETS)[number];
 export const THUMB_EXACT = "exact";
 
 /**
+ * The /thumb query parameter that asks for one file of a photo (its
+ * original, a retouched image or the display copy of one) as itself,
+ * turned by that image's own rotation (0023, read by the route;
+ * media-file.ts fileSource): the files card on the edit page.
+ */
+export const THUMB_FILE = "file";
+
+/**
  * `<base>/<preset><file>`; `file` starts with "/" like media rows do. A
  * photo turned for display (`rotation`, 0022) adds `?r=<degrees>`: the
  * route turns it by the rotation it reads itself, and the parameter keeps
@@ -44,7 +52,7 @@ export const imageUrl = (
   preset: PresetName,
   rotation: number = 0,
 ): string =>
-  `${imageBase}/${preset}${file.startsWith("/") ? "" : "/"}${file}${rotation ? `?r=${rotation}` : ""}`;
+  `${imageBase}/${preset}${file.startsWith("/") ? "" : "/"}${file}${rotation ? `${file.includes("?") ? "&" : "?"}r=${rotation}` : ""}`;
 
 /** `srcset` from (preset, descriptor) pairs, e.g. [["h240", "1x"]]. */
 export const srcSet = (

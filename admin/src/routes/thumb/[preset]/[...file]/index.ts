@@ -7,8 +7,8 @@ import {
 } from "@shared/resized/resized";
 import type { Rotation } from "@shared/resized/rotation";
 import { getAdminImages, getDB, getMediaCache, getImageBase } from "~/lib/env";
-import { THUMB_EXACT } from "~/lib/images";
-import { imageSource, type ImageSource } from "~/lib/media-file";
+import { THUMB_EXACT, THUMB_FILE } from "~/lib/images";
+import { fileSource, imageSource, type ImageSource } from "~/lib/media-file";
 import { thumbHeaders } from "~/lib/thumb-response";
 
 // GET /thumb/<preset>/<file…>: a resized thumbnail of any photo or camera
@@ -39,11 +39,15 @@ export const onGet: RequestHandler = async ({
   try {
     // A photo's image is resized from the file it shows (or that file's
     // display copy), whose key the pages do not link: one indexed lookup.
-    // ?exact: a camera picture, resized as it is.
+    // ?exact: a camera picture, resized as it is. ?file: one file of a
+    // photo as itself, turned its own way (its copies, when it was the
+    // shown one, are under the same keys).
     const file = `/${params.file}`;
     const source: ImageSource = url.searchParams.has(THUMB_EXACT)
       ? { storage: "b2", key: file, publicId: null, rotation: 0 }
-      : await imageSource(getDB(platform), file);
+      : url.searchParams.has(THUMB_FILE)
+        ? await fileSource(getDB(platform), file)
+        : await imageSource(getDB(platform), file);
     // Turned for display (0022) by the rotation read here; the page's `?r`
     // only keeps the browser's copy from before a turn from being shown.
     stored =

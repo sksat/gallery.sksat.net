@@ -142,3 +142,167 @@ test("the selection's photos and a folder's are turned, with 元に戻す", asyn
   await page.getByRole("menuitem", { name: "右に回転" }).click();
   await expect(page.getByText("2 枚を右に回転しました。")).toBeVisible();
 });
+
+// Each image of a photo has its own rotation (0023): a retouched one
+// follows the original's until it is turned itself. What /thumb serves
+// for the photo is the shown image, at its rotation: the original here is
+// 2:1 (480x240 upright, 120x240 turned), the retouch 3:1 (720x240, 80x240).
+
+/** A new folder under /mock with drawn photos, uploaded. */
+const drawnFolder = async (
+  page: Page,
+  name: string,
+  files: [name: string, w: number, h: number][],
+) => {
+  await page.goto("/media/?view=files&dir=/mock");
+  await newFolder(page, "/mock", name);
+  await dropZoneOf(page, `/mock/${name}`);
+  const inputs = [];
+  for (const [f, w, h] of files) {
+    inputs.push({
+      name: f,
+      mimeType: "image/png",
+      buffer: await drawnPng(page, w, h),
+    });
+  }
+  await page.getByTestId("upload-input").setInputFiles(inputs);
+  await expect(
+    page.getByTestId("upload-panel").getByRole("heading"),
+  ).toHaveText(`${files.length} 件アップロードしました`);
+  await page.getByRole("button", { name: "閉じる" }).click();
+  await page.waitForLoadState("networkidle");
+};
+
+const openPhoto = async (page: Page, dir: string, name: string) => {
+  await page.goto(`/media/?view=files&dir=${dir}`, {
+    waitUntil: "networkidle",
+  });
+  await tile(page, name).dblclick();
+  await expect(page).toHaveURL(/\/media\/\d+\//);
+  await expect(page.getByTestId("photo-files")).toBeVisible();
+  await expect(page.getByTestId("drop-zone")).toHaveAttribute(
+    "data-ready",
+    "",
+  );
+};
+
+/** What /thumb serves for the photo whose original is `file`, once made. */
+const shownAs = (page: Page, file: string, size: string) =>
+  expect
+    .poll(() => thumbSize(page, `/thumb/h240${file}`), { timeout: 15_000 })
+    .toBe(size);
+
+test("a retouched image is turned on its own, and switching turns nothing", async ({
+  page,
+}) => {
+  // (Sizes of their own: the same bytes as another photo's are refused.)
+  await drawnFolder(page, "turn-rt", [["p.png", 1800, 900]]);
+  const file = "/mock/turn-rt/p.png";
+  await openPhoto(page, "/mock/turn-rt", "p.png");
+  const toast = page.getByTestId("toast");
+  const turns = page.getByRole("group", { name: "写真の向き" });
+  await turns.getByRole("button", { name: "右に回転" }).click();
+  await expect(page.getByText("右に回転しました。")).toBeVisible();
+  await shownAs(page, file, "120x240");
+
+  // Added, not shown; then shown, turned as the original is.
+  await page.getByTestId("edit-upload-input").setInputFiles([
+    {
+      name: "p-Edit.png",
+      mimeType: "image/png",
+      buffer: await drawnPng(page, 2700, 900),
+    },
+  ]);
+  await expect(page.getByTestId("upload-row")).toHaveAttribute(
+    "data-status",
+    "done",
+  );
+  const files = page.getByTestId("photo-file");
+  await expect(files).toHaveCount(2);
+  await expect(files.first()).toHaveAttribute("data-shown", "");
+  await page
+    .getByRole("radio", { name: "p-Edit.png を公開サイトに表示" })
+    .check();
+  await expect(toast).toContainText("公開サイトに表示する画像を変えました。");
+  await shownAs(page, file, "80x240");
+
+  // Its first turn undone: it follows the original again.
+  await turns.getByRole("button", { name: "左に回転" }).click();
+  await expect(toast).toContainText("左に回転しました。");
+  await shownAs(page, file, "720x240");
+  await toast.getByRole("button", { name: "元に戻す" }).click();
+  await expect(toast).toContainText("元に戻しました。");
+  await shownAs(page, file, "80x240");
+
+  // Turned on its own; the original keeps its rotation.
+  await turns.getByRole("button", { name: "左に回転" }).click();
+  await expect(toast).toContainText("左に回転しました。");
+  await shownAs(page, file, "720x240");
+  await page.getByRole("radio", { name: "p.png を公開サイトに表示" }).check();
+  await expect(toast).toContainText("公開サイトに表示する画像を変えました。");
+  await shownAs(page, file, "120x240");
+  // Back to the retouch: as it was turned, nothing turned again.
+  await page
+    .getByRole("radio", { name: "p-Edit.png を公開サイトに表示" })
+    .check();
+  await expect(toast).toContainText("公開サイトに表示する画像を変えました。");
+  await shownAs(page, file, "720x240");
+  // The switch undone: the original, at its own rotation.
+  await toast.getByRole("button", { name: "元に戻す" }).click();
+  await expect(toast).toContainText("元に戻しました。");
+  await expect(files.first()).toHaveAttribute("data-shown", "");
+  await shownAs(page, file, "120x240");
+});
+
+test("a photo merged in keeps the rotation it was seen at, and both come back on undo", async ({
+  page,
+}) => {
+  await drawnFolder(page, "turn-merge", [
+    ["m.png", 2200, 1100],
+    ["m-Edit.png", 3300, 1100],
+  ]);
+  const original = "/mock/turn-merge/m.png";
+  const retouch = "/mock/turn-merge/m-Edit.png";
+  await openPhoto(page, "/mock/turn-merge", "m.png");
+  await page
+    .getByRole("group", { name: "写真の向き" })
+    .getByRole("button", { name: "右に回転" })
+    .click();
+  await expect(page.getByText("右に回転しました。")).toBeVisible();
+  await shownAs(page, original, "120x240");
+  await shownAs(page, retouch, "720x240");
+
+  const merge = async () => {
+    await page.goto("/media/retouch/");
+    await page
+      .getByTestId("merge-candidate")
+      .filter({ hasText: "m-Edit.png" })
+      .getByRole("checkbox", { name: "m-Edit.png を m.png に統合する" })
+      .check();
+    await page.getByRole("button", { name: "統合", exact: true }).click();
+    await expect(page.getByTestId("toast")).toContainText(
+      "1 組を統合しました。",
+    );
+  };
+  await merge();
+  await page
+    .getByTestId("toast")
+    .getByRole("button", { name: "元に戻す" })
+    .click();
+  await expect(page.getByTestId("toast")).toContainText("元に戻しました。");
+  await shownAs(page, original, "120x240");
+  await shownAs(page, retouch, "720x240");
+
+  // Merged for good: the retouch, shown, is upright (its own 0).
+  await merge();
+  await openPhoto(page, "/mock/turn-merge", "m.png");
+  await page
+    .getByRole("radio", { name: "m-Edit.png を公開サイトに表示" })
+    .check();
+  await expect(page.getByTestId("toast")).toContainText(
+    "公開サイトに表示する画像を変えました。",
+  );
+  await shownAs(page, original, "720x240");
+  await page.getByRole("radio", { name: "m.png を公開サイトに表示" }).check();
+  await shownAs(page, original, "120x240");
+});

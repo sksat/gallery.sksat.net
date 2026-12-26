@@ -59,6 +59,10 @@ describe("imageUrl", () => {
       `${BASE}/h240/a.png?r=90`,
     );
     expect(imageUrl(BASE, "/a.png", "h240", 0)).toBe(`${BASE}/h240/a.png`);
+    // After another parameter (one file of a photo, as itself).
+    expect(imageUrl(BASE, "/a.png?file", "h240", 90)).toBe(
+      `${BASE}/h240/a.png?file&r=90`,
+    );
     expect(srcSet(BASE, "/a.png", LIST_CANDIDATES, 270)).toBe(
       `${BASE}/h240/a.png?r=270 1x, ${BASE}/h480/a.png?r=270 2x`,
     );

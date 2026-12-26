@@ -5,10 +5,12 @@ import {
   CAMERA_IMAGE_SQL,
   getPathAccess,
   getPhotoForImage,
+  IMAGE_BY_ALIAS_SQL,
   IMAGE_BY_ID_SQL,
   IMAGE_BY_PATH_SQL,
   LIST_SQL,
   listPublicMedia,
+  MEDIA_BY_ALIAS_SQL,
   MEDIA_BY_ID_SQL,
   PHOTO_PICTURE_SQL,
 } from "./query";
@@ -51,6 +53,49 @@ describe("the pixel size (0016)", () => {
     expect((await listPublicMedia(db))[0]).toMatchObject({
       width: null,
       height: null,
+    });
+  });
+});
+
+describe("the rotation (0022) while an edit is shown", () => {
+  it("is the shown image's (0023): the original's until the edit has its own", async () => {
+    const { raw, db } = setup();
+    raw.exec(
+      "UPDATE media SET width = 3000, height = 4000, rotation = 90 WHERE id = 1",
+    );
+    expect((await listPublicMedia(db))[0]).toMatchObject({
+      width: 4000,
+      height: 3000,
+      rotation: 90,
+    });
+    raw.exec("UPDATE media SET active_file_id = 11 WHERE id = 1");
+    // Its size is unknown (the edit may be cropped); it follows the
+    // original's rotation.
+    expect((await listPublicMedia(db))[0]).toMatchObject({
+      width: null,
+      height: null,
+      rotation: 90,
+    });
+    expect(await getPhotoForImage(db, "aaaaaaaaa2")).toMatchObject({
+      rotation: 90,
+      source: { storage: "b2", key: "/a_ON1.png" },
+    });
+    // Turned while shown: its own; the original keeps its.
+    raw.exec("UPDATE media SET rotation = 0 WHERE id = 1");
+    expect(await getPhotoForImage(db, "aaaaaaaaa2")).toMatchObject({
+      rotation: 0,
+      source: { key: "/a_ON1.png" },
+    });
+    raw.exec("UPDATE media SET active_file_id = NULL WHERE id = 1");
+    expect(await getPhotoForImage(db, "aaaaaaaaa2")).toMatchObject({
+      rotation: 90,
+      source: { key: "/a.d.jpg" },
+    });
+    // Another edit, following the original.
+    raw.exec("UPDATE media SET active_file_id = 10 WHERE id = 1");
+    expect(await getPhotoForImage(db, "aaaaaaaaa2")).toMatchObject({
+      rotation: 90,
+      source: { key: "/a_lightroom.d2.jpg" },
     });
   });
 });
@@ -151,6 +196,18 @@ describe("query plans", () => {
     expect(plan(MEDIA_BY_ID_SQL, "aaaaaaaaa2").join("\n")).not.toMatch(
       /media_file/,
     );
+    expect(plan(MEDIA_BY_ALIAS_SQL, "aaaaaaaaa2").join("\n")).not.toMatch(
+      /media_file/,
+    );
+  });
+
+  it("finds a merged photo's alias by its key", () => {
+    for (const sql of [MEDIA_BY_ALIAS_SQL, IMAGE_BY_ALIAS_SQL]) {
+      const text = plan(sql, "aaaaaaaaa2").join("\n");
+      expect(text).toMatch(/SEARCH a USING INDEX sqlite_autoindex_media_alias_1/);
+      expect(text).toMatch(/SEARCH m USING INTEGER PRIMARY KEY/);
+      expect(text).not.toMatch(/\bSCAN\b|TEMP B-TREE/);
+    }
   });
 
   it("finds a photo's file in a few index steps", () => {

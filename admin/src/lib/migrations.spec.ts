@@ -1898,3 +1898,195 @@ describe("0021_tag_visibility.sql", () => {
     }
   });
 });
+
+describe("0023_retouch.sql: each image's rotation", () => {
+  const dir = resolve(__dirname, "../../migrations");
+  const names = readdirSync(dir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
+  /** Every migration before 0023, then `rows`, then the rest. */
+  const migrate23 = (rows: string) => {
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON");
+    for (const f of names.filter((f) => f < "0023")) db.exec(migration(f));
+    db.exec(rows);
+    for (const f of names.filter((f) => f >= "0023")) db.exec(migration(f));
+    return db;
+  };
+  // Photo 1 turned (0022) with an edit, photo 2 not turned.
+  const ROWS = `
+    INSERT INTO media (id, file, platform) VALUES
+      (1, '/r/p.png', 'Real'), (2, '/r/q.png', 'Real');
+    UPDATE media SET rotation = 90 WHERE id = 1;
+    INSERT INTO media_file (id, media_id, role, object_key, source_file_id, status)
+      SELECT 100, 1, 'edit', '/r/p_edit.jpg', id, 'ready' FROM media_file
+      WHERE media_id = 1 AND role = 'original';`;
+
+  type Db = ReturnType<typeof migrate23>;
+  const files = (db: Db) =>
+    db
+      .prepare(
+        "SELECT id, role, rotation FROM media_file ORDER BY media_id, id",
+      )
+      .all() as { id: number; role: string; rotation: number | null }[];
+  const shownRotation = (db: Db, id: number) =>
+    (
+      db.prepare("SELECT rotation FROM media WHERE id = ?").get(id) as {
+        rotation: number;
+      }
+    ).rotation;
+  /** media.rotation is the shown image's own, else the original's. */
+  const drift = (db: Db) =>
+    db
+      .prepare(
+        `SELECT m.id FROM media m
+         JOIN media_file o ON o.media_id = m.id AND o.role = 'original'
+         LEFT JOIN media_file s ON s.id = m.active_file_id
+         WHERE m.rotation IS NOT COALESCE(s.rotation, o.rotation, 0)`,
+      )
+      .all();
+
+  it("comes after 0022, whose column it reads, on a fresh D1 as on production", () => {
+    // A fresh D1 applies the files in name order; production has 0022.
+    expect(names.indexOf("0023_retouch.sql")).toBeGreaterThan(
+      names.indexOf("0022_media_rotation.sql"),
+    );
+    expect(names.some((f) => f.startsWith("0020"))).toBe(false);
+  });
+
+  it("gives each original its photo's rotation; edits follow it (NULL)", () => {
+    const db = migrate23(ROWS);
+    expect(files(db)).toEqual([
+      { id: expect.any(Number), role: "original", rotation: 90 },
+      { id: 100, role: "edit", rotation: null },
+      { id: expect.any(Number), role: "original", rotation: 0 },
+    ]);
+    expect(drift(db)).toEqual([]);
+  });
+
+  it("gives a new photo's original its rotation", () => {
+    const db = migrate23(ROWS);
+    db.exec(
+      "INSERT INTO media (id, file, platform) VALUES (3, '/r/s.png', 'Real')",
+    );
+    expect(files(db).at(-1)).toMatchObject({ role: "original", rotation: 0 });
+  });
+
+  it("keeps media.rotation the shown image's, whichever is written", () => {
+    const db = migrate23(ROWS);
+    const originalOf1 = files(db)[0].id;
+    // A turn (media.rotation, as the admin from before 0023 writes it)
+    // turns the original, which is shown.
+    db.exec("UPDATE media SET rotation = 180 WHERE id = 1");
+    expect(files(db)[0].rotation).toBe(180);
+    expect(files(db)[1].rotation).toBeNull();
+    // The edit shown: it follows the original.
+    db.exec("UPDATE media SET active_file_id = 100 WHERE id = 1");
+    expect(shownRotation(db, 1)).toBe(180);
+    // Turned while shown: its own, the original keeps its.
+    db.exec("UPDATE media SET rotation = 270 WHERE id = 1");
+    expect(
+      files(db)
+        .slice(0, 2)
+        .map((f) => f.rotation),
+    ).toEqual([180, 270]);
+    // The original shown again: at its own rotation.
+    db.exec("UPDATE media SET active_file_id = NULL WHERE id = 1");
+    expect(shownRotation(db, 1)).toBe(180);
+    // Back to the edit: no turning again.
+    db.exec("UPDATE media SET active_file_id = 100 WHERE id = 1");
+    expect(shownRotation(db, 1)).toBe(270);
+    // The edit follows the original again (NULL): the photo with it.
+    db.exec("UPDATE media_file SET rotation = NULL WHERE id = 100");
+    expect(shownRotation(db, 1)).toBe(180);
+    // The original turned while the edit (following it) is shown.
+    db.exec(`UPDATE media_file SET rotation = 0 WHERE id = ${originalOf1}`);
+    expect(shownRotation(db, 1)).toBe(0);
+    expect(files(db)[1].rotation).toBeNull();
+    // A file not shown changes nothing shown.
+    db.exec("UPDATE media SET active_file_id = NULL WHERE id = 1");
+    db.exec("UPDATE media_file SET rotation = 90 WHERE id = 100");
+    expect(shownRotation(db, 1)).toBe(0);
+    expect(drift(db)).toEqual([]);
+  });
+
+  it("has the copies made again when the shown image's rotation changes", () => {
+    const db = migrate23(ROWS);
+    const made = "2100-01-01T00:00:00.000Z";
+    db.exec("UPDATE media SET active_file_id = 100 WHERE id = 1");
+    db.exec(`UPDATE media SET resized_at = '${made}'`);
+    const resized = () =>
+      (
+        db.prepare("SELECT resized_at FROM media WHERE id = 1").get() as {
+          resized_at: string | null;
+        }
+      ).resized_at;
+    // The original turned under the edit that follows it.
+    db.exec(
+      "UPDATE media_file SET rotation = 270 WHERE media_id = 1 AND role = 'original'",
+    );
+    expect(resized()).toBeNull();
+    db.exec(`UPDATE media SET resized_at = '${made}'`);
+    // An image not shown: the copies stay.
+    db.exec("UPDATE media SET active_file_id = NULL WHERE id = 1");
+    db.exec(`UPDATE media SET resized_at = '${made}'`);
+    db.exec("UPDATE media_file SET rotation = 90 WHERE id = 100");
+    expect(resized()).toBe(made);
+  });
+
+  it.each(["OFF", "ON"])(
+    "stays in step over any order of writes (recursive triggers %s)",
+    (recursive) => {
+      const db = migrate23(ROWS);
+      db.exec(`PRAGMA recursive_triggers = ${recursive}`);
+      const originalOf1 = files(db)[0].id;
+      // A fixed pseudo-random walk (no Math.random in tests).
+      let seed = 7;
+      const next = (n: number) => {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed % n;
+      };
+      const values = ["0", "90", "180", "270"];
+      for (let i = 0; i < 300; i++) {
+        const v = values[next(4)];
+        switch (next(5)) {
+          case 0:
+            db.exec(`UPDATE media SET rotation = ${v} WHERE id = 1`);
+            break;
+          case 1:
+            db.exec(
+              `UPDATE media SET rotation = (rotation + ${v}) % 360 WHERE id = 1`,
+            );
+            break;
+          case 2:
+            db.exec(
+              `UPDATE media SET active_file_id = ${next(2) ? 100 : "NULL"} WHERE id = 1`,
+            );
+            break;
+          case 3:
+            db.exec(
+              `UPDATE media_file SET rotation = ${next(2) ? v : "NULL"} WHERE id = 100`,
+            );
+            break;
+          default:
+            db.exec(
+              `UPDATE media_file SET rotation = ${v} WHERE id = ${originalOf1}`,
+            );
+        }
+        expect(drift(db), `step ${i}`).toEqual([]);
+      }
+    },
+  );
+
+  it("takes only quarter turns, and none on a display copy", () => {
+    const db = migrate23(ROWS);
+    expect(() =>
+      db.exec("UPDATE media_file SET rotation = 45 WHERE id = 100"),
+    ).toThrow(/CHECK/);
+    db.exec(`INSERT INTO media_file (id, media_id, role, object_key, source_file_id, status)
+      VALUES (101, 1, 'display', '/r/p_edit.webp', 100, 'ready')`);
+    expect(() =>
+      db.exec("UPDATE media_file SET rotation = 90 WHERE id = 101"),
+    ).toThrow(/CHECK/);
+  });
+});

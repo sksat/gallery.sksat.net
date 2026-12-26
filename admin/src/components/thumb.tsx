@@ -6,6 +6,7 @@ import {
   imageUrl,
   srcSet,
   THUMB_EXACT,
+  THUMB_FILE,
 } from "~/lib/images";
 import { platformOf } from "~/lib/platform";
 import type { MediaPlatform } from "~/lib/types";
@@ -34,6 +35,12 @@ type Props = {
    */
   exact?: boolean;
   /**
+   * `file` is one file of a photo (an original, a retouched image or its
+   * display copy), shown as itself and turned by `rotation`, that image's
+   * own (the route reads it too). List variant only.
+   */
+  photoFile?: boolean;
+  /**
    * The w1200 preset instead of h240/h480 (list variant): when the resize
    * fails, it comes back as the file itself (the camera page's few
    * pictures, still shown while transformations are used up).
@@ -56,6 +63,7 @@ export const Thumb = component$<Props>(
     imageBase,
     variant,
     exact,
+    photoFile,
     large,
     class: boxClass,
     rotation = 0,
@@ -111,8 +119,13 @@ export const Thumb = component$<Props>(
       );
     }
     // A photo's thumbnail is of the file it shows (the route resolves it);
-    // a camera picture's is of its own object.
-    const objectFile = exact ? `${file}?${THUMB_EXACT}` : file;
+    // a camera picture's is of its own object, and so is one file's of a
+    // photo (turned its own way).
+    const objectFile = exact
+      ? `${file}?${THUMB_EXACT}`
+      : photoFile
+        ? `${file}?${THUMB_FILE}`
+        : file;
     return (
       // If the image fails (resizing refused, e.g. the monthly
       // transformations used up; Worker error, offline), it hides itself
