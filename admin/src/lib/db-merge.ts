@@ -425,6 +425,12 @@ export const mergePhotos = async (
            AND id IN (SELECT album_id FROM album_media WHERE media_id = ?2)`,
       )
       .bind(opts.from, opts.into),
+    db
+      .prepare(
+        `UPDATE album SET updated_at = ${NOW}
+         WHERE id IN (SELECT album_id FROM album_media WHERE media_id = ?1)`,
+      )
+      .bind(opts.from),
     // The retouch photo, with its files (ON DELETE CASCADE); what was
     // merged into it earlier now leads to the merged photo.
     db
@@ -663,37 +669,50 @@ export const unmergePhoto = async (
          WHERE public_id IN (SELECT value FROM json_each(?2)) AND media_id = ?3`,
       )
       .bind(String(snap.photo.public_id), JSON.stringify(snap.aliases), into),
-    // Its places in the albums there still are; the photo it went into
-    // leaves the ones it only had from it.
+    // Its places in the albums there still are. One the photo it went into
+    // took goes back only while that photo still has it (added_at: moving
+    // it keeps that, taking it out and adding it again does not).
     ...(snap.albums ?? []).flatMap((p) => [
+      p.moved
+        ? db
+            .prepare(
+              `INSERT INTO album_media (album_id, media_id, position, added_at)
+               SELECT am.album_id, m.id, am.position, am.added_at
+               FROM album_media am CROSS JOIN media m
+               WHERE am.album_id = ?2 AND am.media_id = ?3
+                 AND am.added_at = ?4 AND m.public_id = ?1
+               ON CONFLICT DO NOTHING`,
+            )
+            .bind(String(snap.photo.public_id), p.album, into, p.addedAt)
+        : db
+            .prepare(
+              `INSERT INTO album_media (album_id, media_id, position, added_at)
+               SELECT a.id, m.id, ?3, ?4 FROM album a CROSS JOIN media m
+               WHERE a.id = ?2 AND m.public_id = ?1
+               ON CONFLICT DO NOTHING`,
+            )
+            .bind(String(snap.photo.public_id), p.album, p.position, p.addedAt),
+      // (Not over a cover chosen since.)
       db
         .prepare(
-          `INSERT INTO album_media (album_id, media_id, position, added_at)
-           SELECT a.id, m.id, ?3, ?4 FROM album a CROSS JOIN media m
-           WHERE a.id = ?2 AND m.public_id = ?1
-           ON CONFLICT DO NOTHING`,
+          `UPDATE album SET updated_at = ${NOW},
+             cover_media_id = CASE
+               WHEN ?4 AND (cover_media_id IS NULL OR cover_media_id = ?3)
+                 THEN COALESCE((SELECT m.id FROM media m CROSS JOIN album_media am
+                   ON am.media_id = m.id AND am.album_id = ?2
+                   WHERE m.public_id = ?1), cover_media_id)
+               ELSE cover_media_id END
+           WHERE id = ?2`,
         )
-        .bind(String(snap.photo.public_id), p.album, p.position, p.addedAt),
-      ...(p.cover
-        ? [
-            // (Not over a cover chosen since.)
-            db
-              .prepare(
-                `UPDATE album SET cover_media_id =
-                   (SELECT id FROM media WHERE public_id = ?1)
-                 WHERE id = ?2
-                   AND (cover_media_id IS NULL OR cover_media_id = ?3)`,
-              )
-              .bind(String(snap.photo.public_id), p.album, into),
-          ]
-        : []),
+        .bind(String(snap.photo.public_id), p.album, into, p.cover ? 1 : 0),
       ...(p.moved
         ? [
             db
               .prepare(
-                "DELETE FROM album_media WHERE album_id = ?1 AND media_id = ?2",
+                `DELETE FROM album_media
+                 WHERE album_id = ?1 AND media_id = ?2 AND added_at = ?3`,
               )
-              .bind(p.album, into),
+              .bind(p.album, into, p.addedAt),
           ]
         : []),
     ]),

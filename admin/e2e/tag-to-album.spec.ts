@@ -22,7 +22,8 @@ const names = (page: Page) =>
 test("add to a new album, reorder, set the cover, take out and delete, with undo", async ({
   page,
 }) => {
-  await folderWith(page, "alb", ["a.png", "b.png", "c.png"]);
+  const folder = `alb${test.info().repeatEachIndex}`;
+  await folderWith(page, folder, ["a.png", "b.png", "c.png"]);
   for (const n of ["a.png", "b.png", "c.png"]) await tick(page, n).click();
   await page.getByRole("button", { name: "アルバム…" }).click();
   const picker = page.getByTestId("album-picker");
@@ -67,6 +68,10 @@ test("add to a new album, reorder, set the cover, take out and delete, with undo
   await expect.poll(() => names(page)).toEqual(["a.png", "b.png", "c.png"]);
 
   // Dragging a tile does the same, and does not open the photo.
+  // (Away from the screen's edges, where a drag scrolls the page.)
+  await page
+    .getByTestId("album-photos")
+    .evaluate((el) => el.scrollIntoView({ block: "center" }));
   const first = (await page.getByTestId("album-photo").first().boundingBox())!;
   const third = (await page.getByTestId("album-photo").nth(2).boundingBox())!;
   await page.mouse.move(third.x + 40, third.y + 40);
@@ -111,7 +116,7 @@ test("add to a new album, reorder, set the cover, take out and delete, with undo
     page.getByRole("heading", { name: "アルバムがありません" }),
   ).toBeVisible();
   // The photos stay.
-  await page.goto("/media/?view=files&dir=/mock/alb");
+  await page.goto(`/media/?view=files&dir=/mock/${folder}`);
   await expect(page.getByTestId("file-tile")).toHaveCount(3);
 });
 

@@ -403,6 +403,55 @@ describe("mergePhotos", () => {
       expect(state(raw)).toEqual(before);
     });
 
+    it("keeps what was done to the album after the merge when it is undone", async () => {
+      const album1 = "SELECT media_id FROM album_media WHERE album_id = 1";
+      // Taken out: the retouch does not come back into it.
+      const out = withAlbums();
+      const m1 = await mergePhotos(out.db, { into: 1, from: 2 });
+      out.raw.exec(
+        "DELETE FROM album_media WHERE album_id = 1 AND media_id = 1",
+      );
+      await unmergePhoto(out.db, m1.alias);
+      expect(out.raw.prepare(album1).all()).toEqual([{ media_id: 3 }]);
+      // Taken out and added again: that one stays.
+      const again = withAlbums();
+      const m2 = await mergePhotos(again.db, { into: 1, from: 2 });
+      again.raw.exec(
+        "UPDATE album_media SET added_at = 't9' WHERE album_id = 1 AND media_id = 1",
+      );
+      await unmergePhoto(again.db, m2.alias);
+      expect(again.raw.prepare(album1).all()).toEqual([
+        { media_id: 1 },
+        { media_id: 3 },
+      ]);
+      // Moved: the retouch takes the place it has now.
+      const moved = withAlbums();
+      const m3 = await mergePhotos(moved.db, { into: 1, from: 2 });
+      moved.raw.exec(
+        "UPDATE album_media SET position = 5 WHERE album_id = 1 AND media_id = 1",
+      );
+      await unmergePhoto(moved.db, m3.alias);
+      expect(
+        moved.raw
+          .prepare(
+            "SELECT position FROM album_media WHERE media_id = 2 AND album_id = 1",
+          )
+          .get(),
+      ).toEqual({ position: 5 });
+    });
+
+    it("counts as a change of the albums, for their own undo", async () => {
+      const { raw, db } = withAlbums();
+      raw.exec("UPDATE album SET updated_at = 'before'");
+      const { alias } = await mergePhotos(db, { into: 1, from: 2 });
+      const at = () =>
+        raw.prepare("SELECT DISTINCT updated_at AS at FROM album").all();
+      expect(at()).not.toContainEqual({ at: "before" });
+      raw.exec("UPDATE album SET updated_at = 'before'");
+      await unmergePhoto(db, alias);
+      expect(at()).not.toContainEqual({ at: "before" });
+    });
+
     it("leaves an album deleted since the merge alone when it is undone", async () => {
       const { raw, db } = withAlbums();
       const { alias } = await mergePhotos(db, { into: 1, from: 2 });
