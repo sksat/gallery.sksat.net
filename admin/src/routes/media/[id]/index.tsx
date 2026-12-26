@@ -1313,6 +1313,8 @@ export default component$(() => {
       });
       return;
     }
+    // Its copies are made again, of the image it shows now.
+    copiesWaiting();
     await fileToast(
       {
         tone: "success",
@@ -1363,6 +1365,7 @@ export default component$(() => {
               fileId: change.undo.fileId,
               restore: true,
             });
+      if (!value.failed && change.undo.kind === "show") copiesWaiting();
       toast.value = value.failed
         ? {
             tone: "error",

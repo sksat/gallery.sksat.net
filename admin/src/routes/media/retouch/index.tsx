@@ -10,6 +10,7 @@ import {
 import { MissingBindingError } from "~/components/missing-binding-error";
 import { StatePanel } from "~/components/state-panel";
 import { Thumb } from "~/components/thumb";
+import { copiesWaiting } from "~/lib/resize-client";
 import { Toast, type ToastState } from "~/components/toast";
 import {
   backLink,
@@ -194,6 +195,8 @@ export default component$(() => {
       toast.value = { tone: "error", message: "統合できませんでした" };
       return;
     }
+    // Photos that show their retouch now get their copies made again.
+    if (value.aliases.length > 0) copiesWaiting();
     picked.value = [];
     choices.value = {};
     lastAliases.value = value.aliases;
@@ -218,6 +221,7 @@ export default component$(() => {
     if (aliases.length === 0) return;
     const { value } = await unmerge.submit({ aliases });
     const failed = value.failed ? [""] : value.problems;
+    if (!value.failed) copiesWaiting();
     toast.value =
       failed.length > 0
         ? { tone: "error", message: `元に戻せませんでした: ${failed[0]}` }

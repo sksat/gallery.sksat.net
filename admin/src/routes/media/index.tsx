@@ -1421,6 +1421,8 @@ export default component$(() => {
     const id = item.mediaId;
     try {
       const { alias } = await mergeRequest(item.similar.id, id);
+      // The photo may show the retouch now: its copies are made again.
+      copiesWaiting();
       mergedUploads.value = [...mergedUploads.value, id];
       const name = item.similar.path.slice(
         item.similar.path.lastIndexOf("/") + 1,
@@ -1573,6 +1575,7 @@ export default component$(() => {
     if (merge) {
       try {
         await unmergeRequest(merge.alias);
+        copiesWaiting();
         mergedUploads.value = mergedUploads.value.filter((x) => x !== merge.id);
         toast.value = { tone: "success", message: "元に戻しました。" };
         await uploader.refresh();
