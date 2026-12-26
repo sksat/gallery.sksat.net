@@ -416,6 +416,9 @@ export const PhotoPreview = component$<Props>((props) => {
 
   const { base } = splitPath(props.file);
   const n = props.neighbors;
+  // Made here, not in the JSX: there Qwik (1.20) stops updating it once this
+  // has rendered again with the same position (a choice was marked).
+  const position = n && `${n.pos} / ${n.total}`;
   const marked = pending.value[props.id]?.to;
   const shown = chosen.value ?? marked ?? props.visibility;
   const control =
@@ -501,7 +504,7 @@ export const PhotoPreview = component$<Props>((props) => {
                 data-end={n.next ? undefined : ""}
                 class="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 tabular-nums data-end:bg-white data-end:text-zinc-900"
               >
-                {n.pos} / {n.total}
+                {position}
                 {!n.next && (
                   <svg
                     viewBox="0 0 20 20"

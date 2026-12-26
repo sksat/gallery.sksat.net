@@ -2524,7 +2524,10 @@ export default component$(() => {
           class="flex flex-wrap items-center justify-between gap-3 text-sm"
         >
           <p class={muted}>
-            {total} 件中 {from}–{to} 件 · {page} / {pageCount} ページ
+            {/* One string: as texts of their own, Qwik (1.20) stops updating
+                total and page once the page has rendered again with the same
+                ones (a photo was ticked). */}
+            {`${total} 件中 ${from}–${to} 件 · ${page} / ${pageCount} ページ`}
           </p>
           <div class="flex gap-2">
             {page > 1 && (

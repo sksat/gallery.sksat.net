@@ -60,6 +60,27 @@ test("selection mode, select all and done", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "#2 を編集" })).toBeVisible();
 });
 
+test("the total follows a filter chosen after ticking photos", async ({
+  page,
+}) => {
+  await page.goto("/media/");
+  const pages = page.getByRole("navigation", { name: "ページ" });
+  await expect(pages).toContainText("5 件中 1–5 件 · 1 / 1 ページ");
+  // Each tick renders the page again with the same total.
+  await page.getByRole("checkbox", { name: "#1 を選択", exact: true }).tap();
+  await expect(bar(page)).toContainText("1 件選択");
+  await page.getByRole("checkbox", { name: "#2 を選択", exact: true }).tap();
+  await expect(bar(page)).toContainText("2 件選択");
+
+  await page.getByRole("button", { name: "絞り込み", exact: true }).tap();
+  await page
+    .getByRole("dialog", { name: "絞り込み", exact: true })
+    .getByLabel("プラットフォーム")
+    .selectOption("VRChat");
+  await expect(page.getByTestId("media-card")).toHaveCount(3);
+  await expect(pages).toContainText("3 件中 1–3 件 · 1 / 1 ページ");
+});
+
 test("apply from the bottom bar, then undo", async ({
   page,
   request,
