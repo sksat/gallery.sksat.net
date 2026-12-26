@@ -53,48 +53,41 @@ export const TopLine = component$(() => (
  * Quiet links to the site's other places, for the right end of a page's
  * first line (next to its back link, or the gallery's count and sort).
  * The section the page belongs to is left out (`section`, else the
- * path's), so it is never a tab bar. `compact`: icons only on phones
- * (where the line is shared with more than a short back link).
+ * path's), so it is never a tab bar. Icons only on phones, where the
+ * words of all of them do not fit next to a back link.
  */
-export const SiteNav = component$<{ section?: string; compact?: boolean }>(
-  ({ section, compact }) => {
-    const path = useLocation().url.pathname;
-    const here = section ?? path;
-    return (
-      <nav aria-label="サイト" class="ml-auto flex shrink-0 justify-end">
-        {/* Plain <a>s: see the note in components/layout/header.tsx. */}
-        {NAV.filter(({ href }) => !here.startsWith(href)).map(
-          ({ href, label, icon }) => (
-            <a
-              key={href}
-              href={href}
-              title={compact ? label : undefined}
-              class={[
-                "inline-flex min-h-11 items-center gap-1 rounded text-sm whitespace-nowrap opacity-80 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-white sm:min-h-8 sm:px-2",
-                // (Four of them fit next to the count and the sort at 390 px.)
-                compact ? "min-w-9 justify-center" : "px-2",
-              ]}
+export const SiteNav = component$<{ section?: string }>(({ section }) => {
+  const path = useLocation().url.pathname;
+  const here = section ?? path;
+  return (
+    <nav aria-label="サイト" class="ml-auto flex shrink-0 justify-end">
+      {/* Plain <a>s: see the note in components/layout/header.tsx. */}
+      {NAV.filter(({ href }) => !here.startsWith(href)).map(
+        ({ href, label, icon }) => (
+          <a
+            key={href}
+            href={href}
+            title={label}
+            // (Four of them fit next to the count and the sort at 390 px.)
+            class="inline-flex min-h-11 min-w-9 items-center justify-center gap-1 rounded text-sm whitespace-nowrap opacity-80 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-white sm:min-h-8 sm:px-2"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
             >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                width="14"
-                height="14"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d={icon} />
-              </svg>
-              <span class={compact ? "max-sm:sr-only" : undefined}>
-                {label}
-              </span>
-            </a>
-          ),
-        )}
-      </nav>
-    );
-  },
-);
+              <path d={icon} />
+            </svg>
+            <span class="max-sm:sr-only">{label}</span>
+          </a>
+        ),
+      )}
+    </nav>
+  );
+});

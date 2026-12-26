@@ -618,7 +618,7 @@ export default component$<GalleryProps>((props) => {
                     )}
                     {/* The site's other places, at the right of the first
                     line (on a date's or an album's page, in its header's). */}
-                    {state.date === null && !album && <SiteNav compact />}
+                    {state.date === null && !album && <SiteNav />}
                   </div>
                   {/* The filters: the camera, then the tags. */}
                   <div class="flex flex-wrap items-center gap-2">

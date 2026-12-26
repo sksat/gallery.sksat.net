@@ -222,7 +222,7 @@ export const PhotoDetail = component$<{
           <span class="truncate">{backLabel}</span>
         </a>
         <span class="ml-auto flex shrink-0 items-center gap-1">
-          <SiteNav compact />
+          <SiteNav />
           <ShareButton photoId={photo.id} variant="inline" />
         </span>
       </div>

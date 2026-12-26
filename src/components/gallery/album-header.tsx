@@ -22,7 +22,7 @@ export const AlbumHeader = component$<{ album: AlbumSummary }>(({ album }) => (
           すべての写真
         </a>
       </nav>
-      <SiteNav section={ALBUM_LIST_HREF} compact />
+      <SiteNav section={ALBUM_LIST_HREF} />
     </div>
     <h1
       data-testid="album-title"
