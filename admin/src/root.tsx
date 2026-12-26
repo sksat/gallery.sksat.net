@@ -5,6 +5,7 @@ import {
   ServiceWorkerRegister,
 } from "@builder.io/qwik-city";
 
+import { folderPickerInitScript } from "./lib/folder-picker";
 import { themeInitScript } from "./lib/theme";
 
 import "./global.css";
@@ -20,6 +21,7 @@ export default component$(() => {
         />
         {/* Runs before <body> is parsed, so a stored theme never flashes. */}
         <script dangerouslySetInnerHTML={themeInitScript} />
+        <script dangerouslySetInnerHTML={folderPickerInitScript} />
         <link rel="manifest" href="/manifest.json" />
         <title>Gallery Admin</title>
       </head>

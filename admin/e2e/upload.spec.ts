@@ -1192,10 +1192,7 @@ test.describe("on an iPhone", () => {
   }) => {
     await page.goto("/media/?view=files&dir=/mock");
     await expect(page.locator("label", { hasText: /^アップロード$/ })).toBeVisible();
-    // The support check has run, and left it hidden.
-    const folder = page.getByTestId("upload-folder");
-    await expect(folder).toHaveAttribute("data-checked", "");
-    await expect(folder).toBeHidden();
+    await expect(page.getByTestId("upload-folder")).toBeHidden();
   });
 });
 
