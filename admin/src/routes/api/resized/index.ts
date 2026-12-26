@@ -3,7 +3,7 @@ import { withErrorHandler } from "~/lib/api";
 import { getCaptionOf } from "~/lib/card-caption";
 import { MAX_BULK_IDS } from "~/lib/db";
 import { getDB, getMediaCache } from "~/lib/env";
-import { claimResized } from "~/lib/resized";
+import { claimResized, releaseCopies } from "~/lib/resized";
 
 /**
  * Claim photos whose resized copies the browser makes next
@@ -11,8 +11,11 @@ import { claimResized } from "~/lib/resized";
  * the photos it just uploaded (it has their files), or `{}` any waiting.
  * One indexed, LIMIT-ed claim per call: no count of what is left.
  *
- * 200 { photos: ClaimedPhoto[], more } — call again while `more`.
- * 400 bad ids; 503 no bucket to store the copies in (previews).
+ * With `{ ids, release: <claim> }` it gives up that claim instead: the page
+ * is being left before their copies were made.
+ *
+ * 200 { photos: ClaimedPhoto[], more } — call again while `more`; or
+ * { ok: true } (released). 400 bad ids or claim; 503 no bucket to store the copies in (previews).
  */
 export const onPost: RequestHandler = withErrorHandler(
   "POST /api/resized",
@@ -41,6 +44,20 @@ export const onPost: RequestHandler = withErrorHandler(
         return;
       }
       ids = raw as number[];
+    }
+    const release = (body as { release?: unknown } | null)?.release;
+    if (release !== undefined) {
+      if (
+        !ids ||
+        typeof release !== "string" ||
+        !release.startsWith("making:")
+      ) {
+        json(400, { error: "invalid release" });
+        return;
+      }
+      await releaseCopies(getDB(platform), ids, release);
+      json(200, { ok: true });
+      return;
     }
     // Each photo's `og` caption, asked of the image Worker (card-caption.ts);
     // without it only the badge-only card is made.

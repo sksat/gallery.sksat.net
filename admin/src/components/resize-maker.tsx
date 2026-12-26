@@ -1,12 +1,14 @@
 import { component$, useSignal, useVisibleTask$ } from "@builder.io/qwik";
 import { useLocation } from "@builder.io/qwik-city";
-import { RESIZED_DATE } from "~/lib/resized";
 import {
   browserCardDeps,
   browserResizeDeps,
+  clearDone,
+  isDone,
   pendingUploads,
+  releaseHeld,
   RESIZE_QUEUED_EVENT,
-  RESIZED_DONE_KEY,
+  setDone,
 } from "~/lib/resize-client";
 import { runCards, runResize } from "~/lib/resize-job";
 import { Spinner } from "./submit-button";
@@ -18,9 +20,10 @@ import { muted } from "./ui";
 // (each one's file fetched, decoded and scaled here), one photo at a time,
 // only while the tab is visible and the browser idle. It stops at the
 // first error (a later page view tries again, at most once a minute) or
-// when nothing is left, which the tab remembers in sessionStorage per
-// RESIZED_DATE (a new tab asks again, and so does this one once photos are
-// turned, copiesWaiting; uploads are made either way). Apart
+// when nothing is left, which the tab remembers in sessionStorage for a
+// while (isDone; a new tab asks again, and so does this one once photos
+// are uploaded or turned, copiesWaiting). A page left (closed, reloaded)
+// before its claimed photos are made gives them up for the next one. Apart
 // from that, at most every 5 minutes a page view looks for the `og` cards
 // the image Worker asked for and draws them. While it works the header
 // shows a spinner and 縮小画像を作成中 with the count.
@@ -31,31 +34,6 @@ const maker = { active: false, again: false, failedAt: 0, cardsAt: 0 };
 const RETRY_AFTER_ERROR_MS = 60_000;
 /** How often a tab looks for cards the image Worker asked for (one R2 list). */
 const CARDS_EVERY_MS = 5 * 60_000;
-const DONE_KEY = RESIZED_DONE_KEY;
-
-const isDone = () => {
-  try {
-    return sessionStorage.getItem(DONE_KEY) === RESIZED_DATE;
-  } catch {
-    return false;
-  }
-};
-
-const clearDone = () => {
-  try {
-    sessionStorage.removeItem(DONE_KEY);
-  } catch {
-    // Storage blocked: nothing was remembered.
-  }
-};
-
-const setDone = () => {
-  try {
-    sessionStorage.setItem(DONE_KEY, RESIZED_DATE);
-  } catch {
-    // Storage blocked: it just asks again next time.
-  }
-};
 
 const whenVisible = () =>
   document.visibilityState === "visible"
@@ -112,7 +90,9 @@ export const ResizeMaker = component$(() => {
             },
           );
           await runResize(deps, pendingUploads, { waiting });
-          if (waiting) setDone();
+          // (Not when more came while it ran: the page may be left before
+          // the next run.)
+          if (waiting && !maker.again) setDone();
           // Then the `og` cards the image Worker asked for (their caption
           // changed since they were made).
           if (cards) {
@@ -146,7 +126,11 @@ export const ResizeMaker = component$(() => {
         else void run();
       };
       window.addEventListener(RESIZE_QUEUED_EVENT, onQueued);
-      cleanup(() => window.removeEventListener(RESIZE_QUEUED_EVENT, onQueued));
+      window.addEventListener("pagehide", releaseHeld);
+      cleanup(() => {
+        window.removeEventListener(RESIZE_QUEUED_EVENT, onQueued);
+        window.removeEventListener("pagehide", releaseHeld);
+      });
     },
     // Not tied to this (usually empty) span being on screen.
     { strategy: "document-idle" },

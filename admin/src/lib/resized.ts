@@ -58,6 +58,7 @@ export {
   FAILED_RETRY_MS,
   RESIZE_MAKER_KEY,
   RESIZED_DATE,
+  releaseCopies,
   resizeMaker,
   waitingArgs,
 } from "@shared/resized/claim";

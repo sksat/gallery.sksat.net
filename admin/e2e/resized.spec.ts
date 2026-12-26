@@ -191,6 +191,67 @@ test("an og card the image Worker asks for is drawn again with its caption", asy
   }
 });
 
+// A page load (not the app's own navigation) ends the maker with the
+// uploads in hand: the next page makes what it left, from the bucket.
+test.describe("uploads whose page is left before their copies are made", () => {
+  for (const [left, held] of [
+    ["while the first is stored", /\/api\/resized\/\d+$/],
+    ["before they are claimed", /\/api\/resized$/],
+  ] as const) {
+    test(left, async ({ page }, testInfo) => {
+      // Of its own per run: the same bytes as another photo's are refused.
+      const n = testInfo.repeatEachIndex * 2 + (left.startsWith("w") ? 0 : 1);
+      const dir = `left-${n}`;
+      await page.goto("/media/?view=files&dir=/mock");
+      await newFolder(page, "/mock", dir);
+      await dropZoneOf(page, `/mock/${dir}`);
+      // The tab has found nothing waiting, and remembers it.
+      await expect
+        .poll(() =>
+          page.evaluate(() => sessionStorage.getItem("admin-resized-done")),
+        )
+        .not.toBeNull();
+      // This page's requests to `held` never get an answer (nor leave it).
+      await page.evaluate((source) => {
+        const held = new RegExp(source);
+        const real = window.fetch;
+        window.fetch = (input, init) => {
+          if (!held.test(String(input))) return real(input, init);
+          document.documentElement.dataset.held = "";
+          return new Promise(() => {});
+        };
+      }, held.source);
+      await page.getByTestId("upload-input").setInputFiles([
+        {
+          name: "one.png",
+          mimeType: "image/png",
+          buffer: await drawnPng(page, 1200 + n, 600),
+        },
+        {
+          name: "two.png",
+          mimeType: "image/png",
+          buffer: await drawnPng(page, 600, 1200 + n),
+        },
+      ]);
+      await expect(
+        page.getByTestId("upload-panel").getByRole("heading"),
+      ).toHaveText("2 件アップロードしました");
+      await expect(page.locator("html[data-held]")).toBeAttached();
+
+      await page.goto("/media/");
+      for (const name of ["one.png", "two.png"]) {
+        await expect
+          .poll(
+            async () =>
+              (await thumb(page, "h240", `/mock/${dir}/${name}`)).status,
+            { timeout: 15_000 },
+          )
+          .toBe(200);
+      }
+    });
+  }
+});
+
 test.describe("a photo waiting for its copies", () => {
   // Fixture photo 2 (/mock/vrchat1.png) gets a real file in the fake
   // bucket while this runs, and loses it after.

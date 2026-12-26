@@ -15,6 +15,7 @@ import {
   countWaitingResized,
   failResized,
   FAILED_RETRY_MS,
+  releaseCopies,
   RESIZED_DATE,
   storeCard,
   storeResized,
@@ -233,6 +234,34 @@ describe("the claim", () => {
     expect(await countWaitingResized(db, NOW + 1000)).toBe(0);
     expect(await countWaitingResized(db, NOW + CLAIM_STALE_MS + 1)).toBe(1);
     expect(await countWaitingResized(db, NOW + FAILED_RETRY_MS + 1)).toBe(2);
+  });
+
+  it("is given up by a page being left, for the next page at once", async () => {
+    const { raw, db } = await setup();
+    const ids = [1, 2, 3];
+    const { photos } = await claimResized(db, { ids, limit: 3, nowMs: NOW });
+    const { claim } = photos[0];
+    // 1 is made, 2 is claimed again since: only 3 is given up.
+    await finishCopies(db, 1, claim, "made", NOW);
+    raw.exec("UPDATE media SET resized_at = 'making:other' WHERE id = 2");
+    const [made, other] = [stateOf(raw, 1), stateOf(raw, 2)];
+    await releaseCopies(db, ids, claim, NOW);
+    expect([stateOf(raw, 1), stateOf(raw, 2)]).toEqual([made, other]);
+    const next = await claimResized(db, { ids, limit: 3, nowMs: NOW + 1 });
+    expect(next.photos.map((p) => p.id)).toEqual([3]);
+  });
+
+  it("is given up to the browser again while the Worker makes the copies", async () => {
+    const { raw, db } = await setup("worker");
+    raw.exec(
+      "UPDATE media SET resized_at = 'browser:2026-01-01T00:00:00.000Z' WHERE id = 2",
+    );
+    const [p] = (await claimResized(db, { nowMs: NOW })).photos;
+    await releaseCopies(db, [p.id], p.claim, NOW);
+    // Not the Worker's: Image Transformations refused it before.
+    expect(await countWaitingResized(db, NOW)).toBe(3);
+    const { photos } = await claimResized(db, { nowMs: NOW + 1 });
+    expect(photos.map((p) => p.id)).toEqual([2]);
   });
 
   it("leaves photos in the trash and unfinished uploads alone", async () => {
