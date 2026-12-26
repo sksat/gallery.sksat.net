@@ -156,7 +156,7 @@ export const setShownFile = async (
     ]);
   } catch (err) {
     if (err instanceof Error && /active_file_id must be/.test(err.message)) {
-      throw new FileChangeError("このファイルは表示できません（再読み込み）");
+      throw new FileChangeError("この画像は表示できません。再読み込みしてください");
     }
     throw err;
   }
@@ -455,7 +455,7 @@ export const initEditUpload = async (
   if ((photo.results ?? []).length === 0) {
     return {
       kind: "conflict",
-      message: "この写真はもうありません（再読み込み）",
+      message: "この写真はもうありません。再読み込みしてください",
       retry: false,
     };
   }
@@ -478,7 +478,7 @@ export const initEditUpload = async (
     if (same.role !== "edit") {
       return {
         kind: "conflict",
-        message: "この写真の縮小版と同じファイルです",
+        message: "この写真の縮小画像と同じファイルです",
         retry: false,
       };
     }

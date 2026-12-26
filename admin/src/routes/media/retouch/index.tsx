@@ -241,7 +241,7 @@ export default component$(() => {
     <div class="mx-auto max-w-4xl space-y-6">
       <div>
         <Link prefetch="js" href="/media/?view=files" class={backLink}>
-          ← Files
+          ← ファイル
         </Link>
         <h1 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
           レタッチした画像の候補{" "}

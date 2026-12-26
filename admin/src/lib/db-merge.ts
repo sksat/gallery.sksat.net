@@ -204,7 +204,7 @@ export const mergePhotos = async (
   const into = (photos.results ?? []).find((r) => r.id === opts.into);
   const from = (photos.results ?? []).find((r) => r.id === opts.from);
   if (!into || !from)
-    throw new MergeError("写真がもうありません（再読み込み）");
+    throw new MergeError("写真がもうありません。再読み込みしてください");
   if ((pictures.results ?? []).length > 0) {
     throw new MergeError(
       `${from.path} はカメラの写真に使われています。先にカメラのページで外してください`,
