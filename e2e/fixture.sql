@@ -129,3 +129,22 @@ UPDATE media SET width = 64, height = 36 WHERE id IN (2, 4);
 -- migration 0023): its public id redirects there.
 INSERT INTO media_alias (public_id, media_id)
   SELECT 'mrgxxxxxxa', id FROM media WHERE public_id = 'vrcxxxxxxb';
+-- Albums (admin migration 0023; e2e/album.spec.ts). Their ids: ab…, the
+-- last letter which one.
+-- - abxxxxxxxa, public, by time taken: it also has the unlisted and the
+--   private photo, which it must not show. It took the place of the tag
+--   「2023-12 旅行」, which is on no photo now.
+-- - abxxxxxxxb, public, in the owner's order, with a chosen cover.
+-- - abxxxxxxxc, unlisted: shows the unlisted photo too, but not the
+--   private one; named nowhere.
+-- - abxxxxxxxd, private.
+INSERT INTO album (id, public_id, title, description, visibility, sort, cover_media_id, replaced_tag) VALUES
+  (1, 'abxxxxxxxa', '2023-12 旅行', '冬の旅行の写真です。' || char(10) || 'フィルムでも撮りました。', 'public', 'taken', NULL, '2023-12 旅行'),
+  (2, 'abxxxxxxxb', 'ワールドめぐり', NULL, 'public', 'manual', 4, NULL),
+  (3, 'abxxxxxxxc', '友だちに見せる写真', '限定公開のアルバムです。', 'unlisted', 'taken', 6, NULL),
+  (4, 'abxxxxxxxd', '下書き', NULL, 'private', 'taken', NULL, NULL);
+INSERT INTO album_media (album_id, media_id, position) VALUES
+  (1, 1, NULL), (1, 2, NULL), (1, 3, NULL), (1, 6, NULL), (1, 7, NULL),
+  (2, 2, 1), (2, 4, 0), (2, 5, 2),
+  (3, 3, NULL), (3, 5, NULL), (3, 6, NULL), (3, 7, NULL),
+  (4, 1, NULL);

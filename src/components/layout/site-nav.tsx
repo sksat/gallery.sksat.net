@@ -1,12 +1,19 @@
 import { component$ } from "@builder.io/qwik";
 import { useLocation } from "@builder.io/qwik-city";
 
+import { ALBUM_LIST_HREF } from "~/components/gallery/albums";
 import { CALENDAR_HREF } from "~/components/gallery/calendar";
 import { CAMERA_LIST_HREF } from "~/components/gallery/cameras";
 import { MAP_HREF } from "~/components/map/places";
 
 /** The site's other places, with 24×24 stroke icons. */
 const NAV = [
+  {
+    href: ALBUM_LIST_HREF,
+    label: "アルバム",
+    // A photo in front of another.
+    icon: "M4 8h13v12H4zM8 8V4h12v12h-3M4 17l4-4 3 3 2-2 4 4",
+  },
   {
     href: CALENDAR_HREF,
     label: "カレンダー",

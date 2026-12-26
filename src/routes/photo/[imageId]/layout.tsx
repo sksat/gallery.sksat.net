@@ -5,9 +5,15 @@ import type {
   DocumentHeadValue,
 } from "@builder.io/qwik-city";
 
+import { albumParam, type Album } from "~/components/gallery/albums";
 import { PUBLIC_ID_RE, type MediaInfoJSON } from "~/components/gallery/types";
 import { ogpHead, photoOgp, type Ogp } from "~/components/ogp";
-import { loadPhoto, UNAVAILABLE } from "~/lib/api";
+import {
+  loadAlbum,
+  loadPhoto,
+  replacedTagRedirect,
+  UNAVAILABLE,
+} from "~/lib/api";
 import { useGalleryIndex } from "../../layout";
 
 type PhotoPage = {
@@ -50,6 +56,8 @@ export const usePhotoPage = routeLoader$<PhotoPage>(async (event) => {
     );
   }
   const { media } = await event.resolveValue(useGalleryIndex);
+  const to = await replacedTagRedirect(event, media);
+  if (to !== null) throw event.redirect(302, to);
   return {
     photo,
     unlisted: !media.some((m) => m.id === photo.id),
@@ -61,6 +69,29 @@ export const usePhotoPage = routeLoader$<PhotoPage>(async (event) => {
       photo,
     ),
   };
+});
+
+/**
+ * The album the photo is open over (`?album=`): only a public one that
+ * shows the photo. For any other id the page is the photo's own, whether
+ * the album is unlisted, private or does not exist.
+ */
+export const usePhotoAlbum = routeLoader$<Album | null>(async (event) => {
+  const id = albumParam(event.query);
+  if (id === null) return null;
+  let album: Album | null;
+  try {
+    album = await loadAlbum(event, id);
+  } catch (error) {
+    // The photo is still worth showing.
+    console.error("Failed to load the photo's album:", error);
+    return null;
+  }
+  return album !== null &&
+    !album.unlisted &&
+    album.photos.some((p) => p.id === event.params.imageId)
+    ? album
+    : null;
 });
 
 /**

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { photoContext } from "./detail";
+import { parseAlbum } from "./albums";
+import { albumPhotoContext, photoContext } from "./detail";
 import { sortMedia } from "./sort";
 import { transformMediaInfo, type MediaInfoJSON } from "./types";
 
@@ -94,6 +95,45 @@ describe("photoContext", () => {
     expect(ctx("bbbbbbbbbb", "tag=night")).toMatchObject({
       prevHref: "/photo/cccccccccc/detail/?tag=night",
       nextHref: "/photo/aaaaaaaaaa/detail/?tag=night",
+    });
+  });
+});
+
+describe("albumPhotoContext", () => {
+  // In the album's own order: b, c, a.
+  const album = parseAlbum({
+    id: "abxxxxxxxa",
+    title: "旅行",
+    description: null,
+    count: 3,
+    first: null,
+    last: null,
+    cover: { id: "aaaaaaaaaa", file: null },
+    replaced_tag: null,
+    visibility: "public",
+    photos: [
+      photo("bbbbbbbbbb", "2023-12-02T00:00:00Z", ["day"]),
+      photo("cccccccccc", "2023-12-03T00:00:00Z", ["night"], "cam"),
+      photo("aaaaaaaaaa", "2023-12-01T00:00:00Z", ["night"], "cam"),
+    ],
+  })!;
+  const of = (id: string, query = "") =>
+    albumPhotoContext(album, [], id, new URLSearchParams(query));
+
+  it("steps in the album's order, and back to it", () => {
+    expect(of("cccccccccc")).toMatchObject({
+      backHref: "/album/abxxxxxxxa/",
+      prevHref: "/photo/bbbbbbbbbb/detail/?album=abxxxxxxxa",
+      nextHref: "/photo/aaaaaaaaaa/detail/?album=abxxxxxxxa",
+    });
+  });
+
+  it("keeps the album's filters", () => {
+    expect(of("cccccccccc", "tag=night&camera=cam")).toMatchObject({
+      backHref: "/album/abxxxxxxxa/?camera=cam&tag=night",
+      prevHref: null,
+      nextHref:
+        "/photo/aaaaaaaaaa/detail/?album=abxxxxxxxa&camera=cam&tag=night",
     });
   });
 });

@@ -201,6 +201,7 @@ test("camera list: site link, cards and navigation to a camera", async ({
   // The site's links leave out the page's own section.
   const site = page.getByRole("navigation", { name: "サイト" });
   await expect(site.getByRole("link")).toHaveText([
+    /アルバム/,
     /カレンダー/,
     /地図/,
   ]);

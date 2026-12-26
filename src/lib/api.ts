@@ -9,8 +9,17 @@
 import type { RequestEventBase } from "@builder.io/qwik-city";
 
 import {
+  goneTags,
+  parseAlbum,
+  parseAlbumList,
+  replacedTagUrl,
+  type Album,
+  type AlbumSummary,
+} from "~/components/gallery/albums";
+import {
   parseMediaItem,
   parseMediaList,
+  transformMediaInfo,
   type CameraJSON,
   type MediaInfoJSON,
 } from "~/components/gallery/types";
@@ -81,6 +90,17 @@ export const loadCameras = async (
 ): Promise<CameraJSON[]> =>
   parseCameras(await getList(event, "/camera")) ?? [];
 
+/** Every public album that has a photo to show. */
+export const loadAlbums = async (
+  event: Pick<RequestEventBase, "platform">,
+): Promise<AlbumSummary[]> => parseAlbumList(await getList(event, "/album"));
+
+/** A public or unlisted album; null if there is none (or it is private). */
+export const loadAlbum = async (
+  event: Pick<RequestEventBase, "platform">,
+  id: string,
+): Promise<Album | null> => parseAlbum(await getJson(event, `/album/${id}`));
+
 /** A public or unlisted photo; null if there is none (or it is private). */
 export const loadPhoto = async (
   event: Pick<RequestEventBase, "platform">,
@@ -96,3 +116,25 @@ export const loadCamera = async (
   parseCameras([await getJson(event, `/camera/${encodeURIComponent(slug)}`)])?.at(
     0,
   ) ?? null;
+
+/**
+ * Where a link to a tag that became an album leads (replacedTagUrl), or
+ * null. The albums are read only when the URL's filter has a tag no
+ * photo has.
+ */
+export const replacedTagRedirect = async (
+  event: Pick<RequestEventBase, "platform" | "url">,
+  media: MediaInfoJSON[],
+): Promise<string | null> => {
+  const { url } = event;
+  if (!url.searchParams.has("tag")) return null;
+  const index = media.map(transformMediaInfo);
+  if (goneTags(url.searchParams, index).length === 0) return null;
+  try {
+    return replacedTagUrl(url, await loadAlbums(event), index);
+  } catch (error) {
+    // The filter then finds no photo, as for any unknown tag.
+    console.error("Failed to load the albums:", error);
+    return null;
+  }
+};
