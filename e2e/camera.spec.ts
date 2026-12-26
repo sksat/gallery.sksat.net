@@ -409,10 +409,12 @@ test("camera filter: chosen and cleared with the keyboard", async ({
   await expect.poll(active).toMatch(/^VirtualLens2/);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/\?camera=virtuallens2$/);
+  // The URL changes just before the × is on screen; Tab goes past it until
+  // then.
+  const clear = page.getByRole("button", { name: "カメラの絞り込みを解除" });
+  await expect(clear).toBeVisible();
   await page.keyboard.press("Tab");
-  await expect(
-    page.getByRole("button", { name: "カメラの絞り込みを解除" }),
-  ).toBeFocused();
+  await expect(clear).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/$/);
   // The × is gone; the focus is on the chip.

@@ -83,6 +83,8 @@ export const useSwipe = (opts: SwipeOptions) => {
     };
 
     const onStart = (e: TouchEvent) => {
+      // A new touch: its click is its own, not left by the last drag.
+      swipedAt.value = null;
       // A second finger (a pinch) ends a drag.
       if (drag) return end();
       const t = e.touches[0] as Touch | undefined;

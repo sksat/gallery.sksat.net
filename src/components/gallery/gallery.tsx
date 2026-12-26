@@ -618,10 +618,8 @@ export default component$<GalleryProps>((props) => {
                 {
                   // 選択した画像をオーバーレイ表示
                   selected && (
-                    // Keyed by photo so stepping to the next one starts
-                    // from its thumbnail with a fresh progress bar.
                     <PhotoOverlay
-                      key={selected.id}
+                      key="overlay"
                       src={{ id: selected.id, file: selected.file }}
                       onClose$={closeImage}
                       info={selected}

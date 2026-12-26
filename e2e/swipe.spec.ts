@@ -142,3 +142,13 @@ test("a swipe on the info under the photo steps too", async ({ page }) => {
   await expect(page).toHaveURL(/\/photo\/reaxxxxxxa\/$/);
 });
 
+
+test("a tap outside right after a swipe closes the next photo", async ({
+  page,
+}) => {
+  await open(page, "vrcxxxxxxc");
+  await drag(page, { x: 300, y: 400, dx: -200, dy: 0 });
+  await shown(page, "2023/12/04");
+  await page.touchscreen.tap(5, 5);
+  await expect(page.getByTestId("overlay")).toHaveCount(0);
+});

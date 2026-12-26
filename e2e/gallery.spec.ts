@@ -557,3 +557,63 @@ test("gallery: a photo whose file name is not public never shows it", async ({
   await expect(page.getByTestId("overlay")).toBeVisible({ timeout: 10000 });
   expect(await page.content()).not.toContain("real2");
 });
+
+/** Whether the overlay shows this photo (the URL changes a little before). */
+const expectShown = (page: Page, id: string) =>
+  expect(page.getByTestId("detail-link")).toHaveAttribute(
+    "href",
+    new RegExp(`^/photo/${id}/detail/`),
+  );
+
+test("gallery: pressing outside the photo as the next one comes up closes it", async ({
+  page,
+}) => {
+  await page.goto("/photo/vrcxxxxxxc/?tag=VRChat");
+  await expect(page.getByTestId("overlay")).toBeVisible({ timeout: 10000 });
+  await page.mouse.move(5, 5);
+  await page.mouse.down();
+  await page.keyboard.press("ArrowRight");
+  await expectShown(page, "vrcxxxxxxb");
+  await page.mouse.up();
+  await expect(page.getByTestId("overlay")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/\?tag=VRChat$/);
+});
+
+test("gallery: a click outside the photo closes it when its code arrives after the next photo", async ({
+  page,
+}) => {
+  // Qwik loads a handler's code on its first event.
+  const code = /\/photo-overlay\.tsx_.*_onClick_/;
+  let release!: () => void;
+  const released = new Promise<void>((r) => (release = r));
+  await page.route(code, async (route) => {
+    await released;
+    await route.continue();
+  });
+  await page.goto("/photo/vrcxxxxxxc/?tag=VRChat");
+  await expect(page.getByTestId("overlay")).toBeVisible({ timeout: 10000 });
+  const asked = page.waitForRequest(code);
+  await page.mouse.click(5, 5);
+  await asked;
+  await page.keyboard.press("ArrowRight");
+  await expectShown(page, "vrcxxxxxxb");
+  release();
+  await expect(page.getByTestId("overlay")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/\?tag=VRChat$/);
+});
+
+test("gallery: the next photo starts at the top, not scrolled to the info", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  await page.goto("/photo/vrcxxxxxxa/");
+  const panel = page.getByTestId("info-panel");
+  await expect(panel).toBeVisible({ timeout: 10000 });
+  const scrollTop = () =>
+    panel.evaluate((el) => (el.parentElement as HTMLElement).scrollTop);
+  await panel.evaluate((el) => el.parentElement?.scrollTo(0, 9999));
+  expect(await scrollTop()).toBeGreaterThan(0);
+  await page.keyboard.press("ArrowRight");
+  await expectShown(page, "reaxxxxxxa");
+  await expect.poll(scrollTop).toBe(0);
+});
