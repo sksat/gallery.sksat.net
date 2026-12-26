@@ -354,6 +354,25 @@ test("camera filter: picks a camera on the gallery, with tags, in the URL", asyn
   await expect(images).toHaveCount(5);
 });
 
+test("camera filter: the tags' counts follow it after a tag was pressed", async ({
+  page,
+}) => {
+  await page.goto("/");
+  // Pressing a tag renders the chips again with the counts they had.
+  const tag = chip(page, "VRChat");
+  await tag.click();
+  await expect(tag).toHaveAttribute("aria-pressed", "true");
+  await expect(tag).toHaveText("VRChat3");
+
+  await page.getByTestId("camera-filter-button").click();
+  await page.getByRole("option", { name: /VirtualLens2/ }).click();
+  await expect(chosenCamera(page)).toHaveText("VirtualLens2");
+  await expect(tag).toHaveText("VRChat2");
+
+  await page.getByRole("button", { name: "カメラの絞り込みを解除" }).click();
+  await expect(tag).toHaveText("VRChat3");
+});
+
 test("camera filter: chosen and cleared with the keyboard", async ({
   page,
 }) => {

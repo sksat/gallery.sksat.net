@@ -1,4 +1,4 @@
-import { component$, type QRL } from "@builder.io/qwik";
+import type { PropsOf } from "@builder.io/qwik";
 
 /**
  * The filter bar's pill shape (tags, the camera, the sort): one height,
@@ -22,11 +22,15 @@ interface FilterChipProps {
   count: number;
   pressed: boolean;
   testId?: string;
-  onToggle$: QRL<() => void>;
+  onToggle$: PropsOf<"button">["onClick$"];
 }
 
-/** A filter that is turned on and off by pressing it (a tag). */
-export const FilterChip = component$<FilterChipProps>((props) => (
+/**
+ * A filter that is turned on and off by pressing it (a tag). An inline
+ * component too: as a component$, Qwik (1.20) stopped updating its count
+ * once it had rendered again with the same one (a tag was pressed).
+ */
+export const FilterChip = (props: FilterChipProps) => (
   <button
     type="button"
     data-testid={props.testId}
@@ -37,4 +41,4 @@ export const FilterChip = component$<FilterChipProps>((props) => (
     {props.label}
     <ChipCount count={props.count} />
   </button>
-));
+);
