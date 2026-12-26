@@ -1,4 +1,4 @@
-// Albums (migration 0023), pure part: what the forms send, the order after
+// Albums (migration 0024), pure part: what the forms send, the order after
 // a move, and why photos are not shown (album.spec.ts). db-album.ts
 // applies them to D1; shared/album/album.ts is what the public site shows.
 
@@ -107,7 +107,12 @@ export const albumShown = (
  * after it on its right.
  */
 export const dropIndex = (
-  rects: readonly { left: number; top: number; right: number; bottom: number }[],
+  rects: readonly {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+  }[],
   x: number,
   y: number,
 ): number => {
@@ -183,3 +188,13 @@ export type TagSnapshot = {
   /** The photos it was taken off: id, and where in their tags it was. */
   photos: [number, number][];
 };
+
+/** What the toast says after アルバムに追加. */
+export const albumAddedMessage = (
+  title: string,
+  added: number,
+  created: boolean,
+): string =>
+  created
+    ? `アルバム『${title}』を作り、${added} 枚を追加しました。`
+    : `『${title}』に ${added} 枚を追加しました。`;

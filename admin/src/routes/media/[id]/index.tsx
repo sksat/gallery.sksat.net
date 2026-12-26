@@ -89,6 +89,10 @@ import {
   VISIBILITY_STYLE,
   VisibilityIcon,
 } from "~/components/visibility-style";
+import { PhotoAlbums } from "~/components/photo-albums";
+import type { AlbumUndo } from "~/lib/album";
+import { loadPhotoAlbums, undoAlbumChange } from "~/lib/album-server";
+import { listPhotoAlbums, type PhotoAlbum } from "~/lib/db-album";
 import { getDB, getImageBase } from "~/lib/env";
 import { platformExists } from "~/lib/db-platform";
 import { platformOf } from "~/lib/platform";
@@ -164,6 +168,8 @@ type MediaLoaderResult =
       incompleteEdits: { id: number; key: string; size: number | null }[];
       /** B2 upload settings exist: files can be added. */
       canUpload: boolean;
+      /** The albums it is in (0024). */
+      albums: PhotoAlbum[];
     }
   | { kind: "missing-binding" }
   | { kind: "bad-request" }
@@ -208,6 +214,7 @@ export const useMedia = routeLoader$<MediaLoaderResult>(
       tagFields,
       files,
       incompleteEdits,
+      albums,
     ] = await Promise.all([
       listCameraOptions(db),
       getNeighbors(db, list, row, MAX_BULK_IDS),
@@ -216,6 +223,7 @@ export const useMedia = routeLoader$<MediaLoaderResult>(
       fieldsOfTags(db, allTags),
       listPhotoFiles(db, id),
       listIncompleteEdits(db, id),
+      listPhotoAlbums(db, id),
     ]);
     return {
       kind: "ok",
@@ -231,6 +239,7 @@ export const useMedia = routeLoader$<MediaLoaderResult>(
       files,
       incompleteEdits,
       canUpload: getUploadConfig(platform) !== null,
+      albums,
     };
   },
 );
@@ -1210,6 +1219,25 @@ export default component$(() => {
   const toast = useSignal<ToastState | null>(null);
   /** The last move, for the toast's 元に戻す. */
   const lastMove = useSignal<Move[] | null>(null);
+  /** The photo's albums, as changed here since it was loaded. */
+  const albums = useSignal<PhotoAlbum[]>([]);
+  useTask$(({ track }) => {
+    const m = track(() => media.value);
+    albums.value = m.kind === "ok" ? m.albums : [];
+  });
+  /** The last album change, for undo, and the toast it goes with. */
+  const lastAlbum = useSignal<{ message: string; undo: AlbumUndo } | null>(
+    null,
+  );
+  // Any later change shows a toast of its own: 元に戻す is then for that.
+  useTask$(({ track }) => {
+    const t = track(() => toast.value);
+    if (t && t.message !== lastAlbum.value?.message) lastAlbum.value = null;
+  });
+  const albumDone = $((t: ToastState, undo: AlbumUndo | null) => {
+    lastAlbum.value = undo && { message: t.message, undo };
+    toast.value = t;
+  });
   const rotate = useRotatePhoto();
   const undoRotation = useUndoRotation();
   /** The rotation before the last turn, for the toast's 元に戻す. */
@@ -1363,6 +1391,20 @@ export default component$(() => {
   });
   /** The toast's 元に戻す: of the last change of the files, turn or move. */
   const undoLast = $(async () => {
+    const album = lastAlbum.value;
+    if (album) {
+      lastAlbum.value = null;
+      const r = await undoAlbumChange(album.undo).catch(() => null);
+      if (r?.ok && media.value.kind === "ok") {
+        albums.value = await loadPhotoAlbums(media.value.row.id).catch(
+          () => albums.value,
+        );
+      }
+      toast.value = r?.ok
+        ? { tone: "success", message: "元に戻しました。" }
+        : { tone: "error", message: r?.error ?? "元に戻せませんでした" };
+      return;
+    }
     // Any later toast clears lastFileChange, so it is the last change when
     // it is set.
     const change = lastFileChange.value;
@@ -1836,6 +1878,13 @@ export default component$(() => {
           )}
         </div>
       </Form>
+
+      <PhotoAlbums
+        photoId={row.id}
+        albums={albums}
+        imageBase={media.value.imageBase}
+        onDone$={albumDone}
+      />
 
       {/* Where it is shown, and the trash: actions of their own, apart
           from the metadata form (and its unsaved-changes guard). */}

@@ -1,4 +1,4 @@
-// Albums (admin migration 0023), shared by the API Worker, which decides
+// Albums (admin migration 0024), shared by the API Worker, which decides
 // what the public site gets, and the admin, which says what that is.
 import {
   formatDateKey,

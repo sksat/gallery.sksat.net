@@ -44,6 +44,11 @@ const NAV = [
     match: (p: string) => p === "/camera" || p.startsWith("/camera/"),
   },
   {
+    href: "/album/",
+    label: "アルバム",
+    match: (p: string) => p.startsWith("/album"),
+  },
+  {
     href: "/calendar/",
     label: "カレンダー",
     match: (p: string) => p.startsWith("/calendar"),

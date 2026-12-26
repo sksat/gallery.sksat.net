@@ -89,6 +89,10 @@ export const PUBLIC_SITE_URL = "https://gallery.sksat.net";
 export const publicPhotoUrl = (publicId: string): string =>
   `${PUBLIC_SITE_URL}/photo/${publicId}/`;
 
+/** An album's page on the public site. */
+export const publicAlbumUrl = (publicId: string): string =>
+  `${PUBLIC_SITE_URL}/album/${publicId}/`;
+
 /**
  * "#m-<id>" on a /media list URL marks the photo the user came back from
  * (the edit page's "← Media"), so the list can scroll to it.

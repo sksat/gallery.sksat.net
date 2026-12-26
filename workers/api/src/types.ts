@@ -148,7 +148,7 @@ export type CameraJSON = {
 };
 
 /**
- * One album of the list (admin 0023): only public ones, and only what
+ * One album of the list (admin 0024): only public ones, and only what
  * their shown photos say. `/album/<id>` is its page.
  */
 export type AlbumSummaryJSON = {

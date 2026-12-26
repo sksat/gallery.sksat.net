@@ -16,15 +16,17 @@ export type PhotoCommand =
   | { kind: "info" }
   | { kind: "tag-fields" }
   | { kind: "metadata" }
+  /** Pick an album (or name a new one) to put the photos in. */
+  | { kind: "album" }
   /** Turn how each photo is shown (0022), from its own rotation. */
   | { kind: "rotate"; by: -90 | 90 };
 
 /**
- * Where an action is in the bar: a visibility button, a turn button, or
- * an entry of the 情報… menu. The context menus list them all, in this
- * order, a separator between groups.
+ * Where an action is in the bar: a visibility button, a turn button, the
+ * アルバム button, or an entry of the 情報… menu. The context menus list
+ * them all, in this order, a separator between groups.
  */
-export type PhotoActionGroup = "visibility" | "rotate" | "info";
+export type PhotoActionGroup = "visibility" | "rotate" | "album" | "info";
 
 export type PhotoAction = {
   /** The menu item's id (photoCommandOf reads it back). */
@@ -85,6 +87,12 @@ export const photoActions = ({
       command: { kind: "visibility", visibility: v },
     })),
     ...ROTATE_ACTIONS,
+    {
+      id: "album",
+      label: "アルバムに追加…",
+      group: "album",
+      command: { kind: "album" },
+    },
     simple("camera", "カメラ…"),
     simple("platform", "プラットフォーム…"),
     simple("info", "タグと撮影データ…"),

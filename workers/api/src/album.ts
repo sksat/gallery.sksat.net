@@ -1,5 +1,5 @@
 /**
- * Albums (admin migration 0023) as the public API gives them. Which of an
+ * Albums (admin migration 0024) as the public API gives them. Which of an
  * album's photos are shown is ALBUM_SHOWS (shared/album/album.ts), applied
  * in SQL together with READY; what is shown of each photo is projectPhoto,
  * as everywhere. The count, the cover, the period and the order come from

@@ -88,7 +88,10 @@ const order = async (db: D1Database, id: number) =>
 describe("an album's photos", () => {
   it("are added once, in the order of the time taken", async () => {
     const { db } = setup();
-    const { id, added } = await createAlbum(db, { title: "旅", ids: [7, 3, 1] });
+    const { id, added } = await createAlbum(db, {
+      title: "旅",
+      ids: [7, 3, 1],
+    });
     expect(added).toBe(3);
     expect(await order(db, id)).toEqual([1, 3, 7]);
     // 3 is in it already, 99 is no photo.
@@ -355,15 +358,13 @@ describe("an album from a tag", () => {
 
   it("counts the upload rules that give the tag", async () => {
     const { raw, db } = setup();
-    raw
-      .prepare("INSERT INTO setting (key, value) VALUES (?, ?)")
-      .run(
-        UPLOAD_RULES_KEY,
-        JSON.stringify([
-          { id: "a", actions: { tags: ["trip"] } },
-          { id: "b", actions: { platform: "Real" } },
-        ]),
-      );
+    raw.prepare("INSERT INTO setting (key, value) VALUES (?, ?)").run(
+      UPLOAD_RULES_KEY,
+      JSON.stringify([
+        { id: "a", actions: { tags: ["trip"] } },
+        { id: "b", actions: { platform: "Real" } },
+      ]),
+    );
     expect(await planTagAlbum(db, "trip")).toMatchObject({ rules: 1 });
   });
 
@@ -376,8 +377,12 @@ describe("an album from a tag", () => {
 describe("query plans", () => {
   it("reads one album's photos, and a photo's albums, by index", async () => {
     const { raw } = setup();
-    const { ALBUM_PHOTOS_SQL, ALBUMS_OF_SQL, PHOTO_ALBUMS_SQL } =
-      await import("./db-album");
+    const {
+      ALBUM_PHOTOS_SQL,
+      ALBUMS_OF_SQL,
+      PHOTO_ALBUMS_SQL,
+      SET_POSITIONS_SQL,
+    } = await import("./db-album");
     const plan = (sql: string, ...args: (string | number)[]) =>
       (
         raw.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as {
@@ -390,5 +395,9 @@ describe("query plans", () => {
     expect(plan(PHOTO_ALBUMS_SQL, 1)).toContain("idx_album_media_media");
     expect(plan(PHOTO_ALBUMS_SQL, 1)).not.toContain("SCAN");
     expect(plan(ALBUMS_OF_SQL, "[1]")).toContain("idx_album_media_media");
+    // A move finds each photo by its key, not the list again per photo.
+    expect(plan(SET_POSITIONS_SQL, 1, "[[1,0]]")).toMatch(
+      /SCAN j[^]*SEARCH am USING .*\(media_id=\? AND album_id=\?\)/,
+    );
   });
 });

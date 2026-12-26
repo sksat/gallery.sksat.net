@@ -1,4 +1,4 @@
-// Albums in D1 (migration 0023; db-album.spec.ts, on the real schema).
+// Albums in D1 (migration 0024; db-album.spec.ts, on the real schema).
 // Each write is one D1 batch with the content version bump, and returns
 // what its undo needs (AlbumUndo, album.ts). Nothing here changes a photo
 // itself, but albumFromTag, which takes the tag off its photos.
@@ -25,11 +25,7 @@ import {
 } from "./album";
 import { changed, commit, CONFLICT, setTags } from "./db-tag-rename";
 import { contentVersionStatement } from "./last-good";
-import {
-  parseOverrides,
-  siteDefaults,
-  type MetadataLevels,
-} from "./metadata";
+import { parseOverrides, siteDefaults, type MetadataLevels } from "./metadata";
 import { generatePublicId } from "./public-id";
 import { parseTagList } from "./tag-rename";
 import { LIVE_PHOTO, type MediaPlatform, type Visibility } from "./types";
@@ -127,19 +123,17 @@ const describeAlbum = (
     })),
     album.sort,
   );
-  const photos = ordered.map(
-    (r): AlbumPhoto => ({
-      id: r.id,
-      file: r.file,
-      path: r.path,
-      platform: r.platform,
-      visibility: r.visibility,
-      ready: r.status === "ready",
-      trashed: r.trashed_at !== null,
-      timestamp: r.timestamp,
-      rotation: r.rotation,
-    }),
-  );
+  const photos = ordered.map((r): AlbumPhoto => ({
+    id: r.id,
+    file: r.file,
+    path: r.path,
+    platform: r.platform,
+    visibility: r.visibility,
+    ready: r.status === "ready",
+    trashed: r.trashed_at !== null,
+    timestamp: r.timestamp,
+    rotation: r.rotation,
+  }));
   const live = ordered.filter(
     (r) => r.status === "ready" && r.trashed_at === null,
   );
@@ -336,10 +330,7 @@ const addPhotos = (
        WHERE true
        ON CONFLICT DO NOTHING RETURNING media_id`,
     )
-    .bind(
-      JSON.stringify(ids),
-      "id" in album ? album.id : album.publicId,
-    );
+    .bind(JSON.stringify(ids), "id" in album ? album.id : album.publicId);
 
 const mediaIds = (res: D1Result<unknown>): number[] =>
   ((res.results ?? []) as { media_id: number }[]).map((r) => r.media_id);
@@ -463,20 +454,24 @@ export const editAlbum = async (
   return Object.fromEntries(keys.map((k) => [k, row[EDIT_COLUMNS[k]]]));
 };
 
+/**
+ * The photos' places (?2: [id, position] pairs, JSON), each found by the
+ * primary key. An upsert, as an UPDATE … FROM the list reads the whole
+ * list again for each photo; one taken out of the album since stays out.
+ */
+export const SET_POSITIONS_SQL = `INSERT INTO album_media (album_id, media_id, position)
+  SELECT am.album_id, am.media_id, json_extract(j.value, '$[1]')
+  FROM json_each(?2) j CROSS JOIN album_media am
+    ON am.album_id = ?1 AND am.media_id = json_extract(j.value, '$[0]')
+  WHERE true
+  ON CONFLICT (album_id, media_id) DO UPDATE SET position = excluded.position`;
+
 const setPositions = (
   db: D1Database,
   albumId: number,
   positions: readonly (readonly [number, number | null])[],
 ): D1PreparedStatement =>
-  db
-    .prepare(
-      `UPDATE album_media SET position = p.position
-       FROM (SELECT json_extract(value, '$[0]') AS id,
-                    json_extract(value, '$[1]') AS position
-             FROM json_each(?2)) AS p
-       WHERE album_media.album_id = ?1 AND album_media.media_id = p.id`,
-    )
-    .bind(albumId, JSON.stringify(positions));
+  db.prepare(SET_POSITIONS_SQL).bind(albumId, JSON.stringify(positions));
 
 const setSort = (
   db: D1Database,
@@ -546,10 +541,7 @@ export const sortAlbumByTaken = async (
     .prepare("SELECT sort FROM album WHERE id = ?")
     .bind(albumId)
     .first<{ sort: AlbumSort }>();
-  await db.batch([
-    setSort(db, albumId, "taken"),
-    contentVersionStatement(db),
-  ]);
+  await db.batch([setSort(db, albumId, "taken"), contentVersionStatement(db)]);
   return { kind: "order", albumId, sort: row?.sort ?? "taken", positions: [] };
 };
 

@@ -129,7 +129,7 @@ UPDATE media SET width = 64, height = 36 WHERE id IN (2, 4);
 -- migration 0023): its public id redirects there.
 INSERT INTO media_alias (public_id, media_id)
   SELECT 'mrgxxxxxxa', id FROM media WHERE public_id = 'vrcxxxxxxb';
--- Albums (admin migration 0023; e2e/album.spec.ts). Their ids: ab…, the
+-- Albums (admin migration 0024; e2e/album.spec.ts). Their ids: ab…, the
 -- last letter which one.
 -- - abxxxxxxxa, public, by time taken: it also has the unlisted and the
 --   private photo, which it must not show. It took the place of the tag

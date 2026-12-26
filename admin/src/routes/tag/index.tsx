@@ -32,6 +32,7 @@ import {
 import { MissingBindingError } from "~/components/missing-binding-error";
 import { StatePanel } from "~/components/state-panel";
 import { SubmitButton } from "~/components/submit-button";
+import { TagAlbumDialog } from "~/components/tag-album-dialog";
 import { Toast, type ToastState } from "~/components/toast";
 import {
   buttonSecondary,
@@ -54,6 +55,9 @@ import {
   type RemovedField,
 } from "~/lib/db-tag-field";
 import { renameTag, unrenameTag, type TagRename } from "~/lib/db-tag-rename";
+import type { AlbumUndo } from "~/lib/album";
+import { albumUndoSchema } from "~/lib/album-server";
+import { albumFromTag, undoAlbum } from "~/lib/db-album";
 import { getDB } from "~/lib/env";
 import { contentChanged } from "~/lib/last-good";
 import { validateTagName } from "~/lib/tag-rename";
@@ -169,6 +173,27 @@ export const useUnrenameTag = routeAction$(
         .max(100_000),
     }),
   }),
+);
+
+/** Make an album of a tag's photos (db-album.ts albumFromTag). */
+export const useAlbumFromTag = routeAction$(
+  async (data, { platform, fail }) => {
+    const r = await albumFromTag(getDB(platform), data.tag);
+    if (!r.ok) return fail(409, { message: r.error });
+    return { ok: true as const, added: r.added, undo: r.undo as AlbumUndo };
+  },
+  zod$({ tag: z.string().min(1).max(200) }),
+);
+
+/** Undo of useAlbumFromTag: what it returned. */
+export const useUndoAlbumFromTag = routeAction$(
+  async (data, { platform, fail }) => {
+    const r = await undoAlbum(getDB(platform), data.undo as AlbumUndo);
+    return r.ok
+      ? { ok: true as const }
+      : fail(409, { message: r.error as string });
+  },
+  zod$({ undo: albumUndoSchema }),
 );
 
 export const useAddField = routeAction$(
@@ -315,6 +340,7 @@ export const useRestoreField = routeAction$(
 type Undo =
   | { kind: "public"; name: string; public: boolean }
   | { kind: "rename"; rename: TagRename }
+  | { kind: "album"; undo: AlbumUndo }
   | { kind: "add"; id: number }
   | { kind: "edit"; id: number; before: FieldEdit }
   | { kind: "move"; id: number; delta: -1 | 1 }
@@ -352,6 +378,10 @@ export default component$(() => {
   const restore = useRestoreField();
   const rename = useRenameTag();
   const unrename = useUnrenameTag();
+  const makeAlbum = useAlbumFromTag();
+  const undoAlbumAction = useUndoAlbumFromTag();
+  /** The tag asked to become an album. */
+  const toAlbum = useSignal<string | null>(null);
   /** The tag whose name is being edited. */
   const editing = useSignal<string | null>(null);
   const toast = useSignal<ToastState | null>(null);
@@ -479,6 +509,13 @@ export default component$(() => {
         : { tone: "success", message: "元に戻しました。" };
       return;
     }
+    if (l.kind === "album") {
+      const r = (await undoAlbumAction.submit({ undo: l.undo })).value;
+      toast.value = r.failed
+        ? { tone: "error", message: `元に戻せませんでした: ${r.message ?? ""}` }
+        : { tone: "success", message: "元に戻しました。" };
+      return;
+    }
     let ok = true;
     if (l.kind === "add") {
       // An ordinary removal (values typed into it since go too, and come
@@ -596,6 +633,15 @@ export default component$(() => {
                   <span class={["text-xs tabular-nums", muted]}>
                     {t.count} 枚
                   </span>
+                  <button
+                    type="button"
+                    aria-label={`${t.name}をアルバムにする`}
+                    disabled={t.count === 0}
+                    onClick$={() => (toAlbum.value = t.name)}
+                    class="inline-flex h-11 items-center rounded-lg px-2 text-sm font-medium hover:bg-zinc-100 disabled:opacity-40 sm:h-9 dark:hover:bg-zinc-800"
+                  >
+                    アルバムにする…
+                  </button>
                   <button
                     type="button"
                     aria-expanded={isOpen}
@@ -923,6 +969,27 @@ export default component$(() => {
             );
           })}
         </ul>
+      )}
+      {toAlbum.value !== null && (
+        <TagAlbumDialog
+          key={toAlbum.value}
+          tag={toAlbum.value}
+          onClose$={() => (toAlbum.value = null)}
+          onMake$={async () => {
+            const tag = toAlbum.value;
+            if (tag === null) return false;
+            const v = (await makeAlbum.submit({ tag })).value;
+            if (v.failed) {
+              await failed(v.message);
+              return false;
+            }
+            await done(
+              `アルバム『${tag}』を作り、${v.added} 枚を追加しました。`,
+              { kind: "album", undo: v.undo },
+            );
+            return true;
+          }}
+        />
       )}
       <Toast toast={toast} onAction$={undo} />
     </div>

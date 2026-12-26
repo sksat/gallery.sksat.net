@@ -170,6 +170,7 @@ const PHOTO_ACTIONS = new Set<SelectionAction["kind"]>([
   "platform",
   "rotate",
   "info",
+  "album",
 ]);
 /** The most folders one selection resolves (a folder's tiles at most). */
 const MAX_TARGET_FOLDERS = 1000;
