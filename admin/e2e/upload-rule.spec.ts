@@ -235,7 +235,24 @@ test("apply the rules to photos already uploaded", async ({ page }) => {
   await expect(
     card(page, "rule-apply のカメラ").getByTestId("rule-count"),
   ).toHaveText("2 枚が変わります");
-  await apply.getByRole("button", { name: "2 枚に適用" }).click();
+  // A look at the rule first (the page renders again with the same count):
+  // the button still tells the progress.
+  await card(page, "rule-apply のカメラ")
+    .getByRole("button", { name: "編集" })
+    .click();
+  await sheet.getByRole("button", { name: "キャンセル" }).click();
+  await expect(sheet).toHaveCount(0);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(/[?&]qaction=/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const run = page.getByTestId("apply-run");
+  await expect(run).toHaveText("2 枚に適用");
+  await run.click();
+  await expect(run).toHaveText("適用中 0 / 2");
+  answer();
   await saved(page, "2 枚に適用しました");
 
   const cameraOf = async (name: string) => {

@@ -191,6 +191,16 @@ for (const size of [
   });
 }
 
+test("the position follows a choice made after a reload", async ({ page }) => {
+  await openFromFolder(page);
+  await page.reload();
+  await expect(viewer(page)).toBeVisible();
+  await expect(position(page)).toHaveText("1 / 5");
+  await page.keyboard.press("1");
+  await expect(page.getByTestId("viewer-info")).toContainText("real2.png");
+  await expect(position(page)).toHaveText("2 / 5");
+});
+
 test("making photos private applies without the look first", async ({
   page,
 }) => {

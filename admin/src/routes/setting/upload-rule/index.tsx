@@ -233,6 +233,11 @@ export default component$(() => {
   const list = rules.value;
   /** No changes while saving, or while an apply goes through. */
   const locked = saveAction.isRunning || progress.value !== null;
+  // Made here, not in the JSX: there Qwik (1.20) stops updating it once the
+  // page has rendered again with the same text (a rule was opened).
+  const applyLabel = progress.value
+    ? `適用中 ${progress.value.done} / ${progress.value.total}`
+    : `${preview.value?.ids.length ?? 0} 枚に適用`;
 
   return (
     <div class="mx-auto max-w-3xl space-y-6">
@@ -555,9 +560,7 @@ export default component$(() => {
                 data-testid="apply-run"
               >
                 {progress.value && <Spinner />}
-                {progress.value
-                  ? `適用中 ${progress.value.done} / ${progress.value.total}`
-                  : `${preview.value.ids.length} 枚に適用`}
+                {applyLabel}
               </button>
             )}
           </div>
