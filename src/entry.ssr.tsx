@@ -21,6 +21,10 @@ export default function (opts: RenderToStreamOptions) {
   return renderToStream(<Root />, {
     manifest,
     ...opts,
+    // In the page (3 KB) rather than a file it loads: a click before that
+    // file arrived was lost. The dev server, which the E2E run on, always
+    // has it in the page.
+    qwikLoader: "inline",
     // Use container attributes to set attributes on the html tag.
     containerAttributes: {
       lang: "ja",
