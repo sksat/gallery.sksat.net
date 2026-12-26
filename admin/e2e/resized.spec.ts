@@ -191,6 +191,67 @@ test("an og card the image Worker asks for is drawn again with its caption", asy
   }
 });
 
+// A page load (not the app's own navigation) ends the maker with the
+// uploads in hand: the next page makes what it left, from the bucket.
+test.describe("uploads whose page is left before their copies are made", () => {
+  for (const [left, held] of [
+    ["while the first is stored", /\/api\/resized\/\d+$/],
+    ["before they are claimed", /\/api\/resized$/],
+  ] as const) {
+    test(left, async ({ page }, testInfo) => {
+      // Of its own per run: the same bytes as another photo's are refused.
+      const n = testInfo.repeatEachIndex * 2 + (left.startsWith("w") ? 0 : 1);
+      const dir = `left-${n}`;
+      await page.goto("/media/?view=files&dir=/mock");
+      await newFolder(page, "/mock", dir);
+      await dropZoneOf(page, `/mock/${dir}`);
+      // The tab has found nothing waiting, and remembers it.
+      await expect
+        .poll(() =>
+          page.evaluate(() => sessionStorage.getItem("admin-resized-done")),
+        )
+        .not.toBeNull();
+      // This page's requests to `held` never get an answer (nor leave it).
+      await page.evaluate((source) => {
+        const held = new RegExp(source);
+        const real = window.fetch;
+        window.fetch = (input, init) => {
+          if (!held.test(String(input))) return real(input, init);
+          document.documentElement.dataset.held = "";
+          return new Promise(() => {});
+        };
+      }, held.source);
+      await page.getByTestId("upload-input").setInputFiles([
+        {
+          name: "one.png",
+          mimeType: "image/png",
+          buffer: await drawnPng(page, 1200 + n, 600),
+        },
+        {
+          name: "two.png",
+          mimeType: "image/png",
+          buffer: await drawnPng(page, 600, 1200 + n),
+        },
+      ]);
+      await expect(
+        page.getByTestId("upload-panel").getByRole("heading"),
+      ).toHaveText("2 件アップロードしました");
+      await expect(page.locator("html[data-held]")).toBeAttached();
+
+      await page.goto("/media/");
+      for (const name of ["one.png", "two.png"]) {
+        await expect
+          .poll(
+            async () =>
+              (await thumb(page, "h240", `/mock/${dir}/${name}`)).status,
+            { timeout: 15_000 },
+          )
+          .toBe(200);
+      }
+    });
+  }
+});
+
 test.describe("a photo waiting for its copies", () => {
   // Fixture photo 2 (/mock/vrchat1.png) gets a real file in the fake
   // bucket while this runs, and loses it after.
@@ -240,6 +301,44 @@ test.describe("a photo waiting for its copies", () => {
         height: 8,
       });
     }
+  });
+
+  test("is filled by a page that was left meanwhile and came back", async ({
+    page,
+    baseURL,
+  }) => {
+    const reset = await page.request.post(`${baseURL}/e2e/resized/?id=2`, {
+      headers: { origin: baseURL! },
+    });
+    expect(reset.ok()).toBe(true);
+    // As kept for the back button: the page is hidden as it stores the
+    // copies, and goes on once its claim is given up.
+    await page.addInitScript(() => {
+      const real = window.fetch;
+      let left = false;
+      let released: Promise<Response> | undefined;
+      window.fetch = async (input, init) => {
+        if (String(init?.body).includes('"release"')) {
+          return (released = real(input, init));
+        }
+        if (!left && /\/api\/resized\/\d+$/.test(String(input))) {
+          left = true;
+          window.dispatchEvent(new Event("pagehide"));
+          document.documentElement.dataset.released = String(
+            (await released)?.status,
+          );
+        }
+        return real(input, init);
+      };
+    });
+    await page.goto("/media/");
+    await expect(page.locator("html[data-released='200']")).toBeAttached();
+    // Marked made, not only stored: the first store was refused.
+    await expect
+      .poll(async () => (await thumb(page, "h240", key)).status, {
+        timeout: 15_000,
+      })
+      .toBe(200);
   });
 
   test("the file route answers only the claim's browser", async ({

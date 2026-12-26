@@ -274,6 +274,28 @@ export const finishCopies = async (
 };
 
 /**
+ * Give up the browser maker's claim of the photos `ids` (its page is being
+ * left), for the next page to take at once. While the Worker makes the
+ * copies, the browser claimed only photos left to it, and they stay so.
+ */
+export const releaseCopies = async (
+  db: ClaimDb,
+  ids: readonly number[],
+  claim: string,
+  nowMs: number = Date.now(),
+): Promise<void> => {
+  const value =
+    (await resizeMaker(db)) === "browser" ? null : BROWSER + iso(nowMs);
+  await db
+    .prepare(
+      `UPDATE media SET resized_at = ?3
+       WHERE id IN (SELECT value FROM json_each(?1)) AND resized_at = ?2`,
+    )
+    .bind(JSON.stringify(ids), claim, value)
+    .run();
+};
+
+/**
  * The photo `id` with its file to resize while `claim` holds and it is
  * still resized from `sourceFileId` (when given); null otherwise.
  */

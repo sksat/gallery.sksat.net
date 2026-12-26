@@ -2,6 +2,7 @@
 // (resize-job.ts) makes to /api/resized, and the uploads waiting for
 // theirs (queueResize, called when an upload completes). Browser only.
 
+import { CLAIM_STALE_MS, RESIZED_DATE } from "@shared/resized/claim";
 import { imageUrl } from "./images";
 import { drawCard } from "./og-card";
 import type { ClaimedPhoto, WantedCard } from "./resized";
@@ -17,29 +18,78 @@ export const pendingUploads: PendingFiles = new Map();
 /** A photo just uploaded from `file`: make its copies from that file. */
 export const queueResize = (id: number, file: Blob): void => {
   pendingUploads.set(id, file);
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event(RESIZE_QUEUED_EVENT));
+  // Also for the next page, if this one is left before they are made.
+  copiesWaiting();
+};
+
+/** sessionStorage key: when the tab last found nothing waiting. */
+const DONE_KEY = "admin-resized-done";
+
+/**
+ * Whether the tab found nothing waiting (for this RESIZED_DATE) and need
+ * not ask again: for as long as a claim holds, as one abandoned by a page
+ * that could not release it (a crash) is waiting again after that.
+ */
+export const isDone = (nowMs: number = Date.now()): boolean => {
+  try {
+    const [date, at] = (sessionStorage.getItem(DONE_KEY) ?? "").split(" ");
+    return date === RESIZED_DATE && nowMs - Number(at) <= CLAIM_STALE_MS;
+  } catch {
+    return false;
+  }
+};
+
+export const setDone = (nowMs: number = Date.now()): void => {
+  try {
+    sessionStorage.setItem(DONE_KEY, `${RESIZED_DATE} ${nowMs}`);
+  } catch {
+    // Storage blocked: it just asks again next time.
+  }
+};
+
+export const clearDone = (): void => {
+  try {
+    sessionStorage.removeItem(DONE_KEY);
+  } catch {
+    // Storage blocked: nothing was remembered.
   }
 };
 
 /**
- * sessionStorage key: the tab found nothing waiting (for this
- * RESIZED_DATE) and does not ask again (resize-maker.tsx).
- */
-export const RESIZED_DONE_KEY = "admin-resized-done";
-
-/**
- * Photos are waiting for their copies again (they were turned, 0022):
- * this tab's maker asks once more, whatever it remembered.
+ * Photos are waiting for their copies (uploaded, or turned, 0022): this
+ * tab's maker asks once more, whatever it remembered.
  */
 export const copiesWaiting = (): void => {
   if (typeof window === "undefined") return;
-  try {
-    sessionStorage.removeItem(RESIZED_DONE_KEY);
-  } catch {
-    // Storage blocked: the maker never remembered either.
-  }
+  clearDone();
   window.dispatchEvent(new Event(RESIZE_QUEUED_EVENT));
+};
+
+/**
+ * This page's claims, by photo id, until the server has answered for the
+ * photo. (One it answered with an error keeps its claim until that
+ * expires, so that it does not hold up the others.)
+ */
+const held = new Map<number, string>();
+
+/**
+ * Give up the claims this page still holds, as it is left: the next page
+ * makes those copies at once, not after CLAIM_STALE_MS.
+ */
+export const releaseHeld = (): void => {
+  for (const claim of new Set(held.values())) {
+    const ids = [...held].filter(([, c]) => c === claim).map(([id]) => id);
+    // keepalive: sent although the page goes away.
+    fetch("/api/resized", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids, release: claim }),
+      keepalive: true,
+    }).catch(() => {
+      // Offline: the claims expire.
+    });
+  }
+  held.clear();
 };
 
 const fail = (what: string, status: number) =>
@@ -56,7 +106,12 @@ export const browserResizeDeps = (
       body: JSON.stringify(ids ? { ids } : {}),
     });
     if (!res.ok) throw fail("claim", res.status);
-    return (await res.json()) as { photos: ClaimedPhoto[]; more: boolean };
+    const got = (await res.json()) as {
+      photos: ClaimedPhoto[];
+      more: boolean;
+    };
+    for (const p of got.photos) held.set(p.id, p.claim);
+    return got;
   },
   async fetchFile(p) {
     const res = await fetch(
@@ -64,7 +119,10 @@ export const browserResizeDeps = (
     );
     // Not in the bucket (or the claim is gone): nothing to make it from.
     if (res.status === 404) throw new ResizeError("no file");
-    if (!res.ok) throw fail("source", res.status);
+    if (!res.ok) {
+      held.delete(p.id);
+      throw fail("source", res.status);
+    }
     return res.blob();
   },
   make: makeResized,
@@ -92,6 +150,7 @@ export const browserResizeDeps = (
       } | null;
       throw new ResizeError(`refused: ${body?.error ?? "400"}`);
     }
+    held.delete(p.id);
     if (!res.ok) throw fail("store", res.status);
     return ((await res.json()) as { ok: boolean }).ok;
   },
@@ -101,6 +160,7 @@ export const browserResizeDeps = (
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ claim: p.claim, failed: true }),
     });
+    held.delete(p.id);
     if (!res.ok) throw fail("fail", res.status);
   },
   pace,
