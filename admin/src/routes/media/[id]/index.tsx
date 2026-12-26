@@ -1701,6 +1701,7 @@ export default component$(() => {
         files={media.value.files}
         incomplete={media.value.incompleteEdits}
         photoFile={row.file}
+        rotation={row.rotation}
         platform={row.platform}
         imageBase={previewBase}
         uploader={uploader}
