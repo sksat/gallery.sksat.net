@@ -126,10 +126,16 @@ export const ResizeMaker = component$(() => {
         else void run();
       };
       window.addEventListener(RESIZE_QUEUED_EVENT, onQueued);
-      window.addEventListener("pagehide", releaseHeld);
+      const onLeave = () => {
+        releaseHeld();
+        // The page may come back (the back button) and go on, its claims
+        // gone: it asks once more after that.
+        if (maker.active) maker.again = true;
+      };
+      window.addEventListener("pagehide", onLeave);
       cleanup(() => {
         window.removeEventListener(RESIZE_QUEUED_EVENT, onQueued);
-        window.removeEventListener("pagehide", releaseHeld);
+        window.removeEventListener("pagehide", onLeave);
       });
     },
     // Not tied to this (usually empty) span being on screen.

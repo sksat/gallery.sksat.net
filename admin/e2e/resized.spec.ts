@@ -303,6 +303,44 @@ test.describe("a photo waiting for its copies", () => {
     }
   });
 
+  test("is filled by a page that was left meanwhile and came back", async ({
+    page,
+    baseURL,
+  }) => {
+    const reset = await page.request.post(`${baseURL}/e2e/resized/?id=2`, {
+      headers: { origin: baseURL! },
+    });
+    expect(reset.ok()).toBe(true);
+    // As kept for the back button: the page is hidden as it stores the
+    // copies, and goes on once its claim is given up.
+    await page.addInitScript(() => {
+      const real = window.fetch;
+      let left = false;
+      let released: Promise<Response> | undefined;
+      window.fetch = async (input, init) => {
+        if (String(init?.body).includes('"release"')) {
+          return (released = real(input, init));
+        }
+        if (!left && /\/api\/resized\/\d+$/.test(String(input))) {
+          left = true;
+          window.dispatchEvent(new Event("pagehide"));
+          document.documentElement.dataset.released = String(
+            (await released)?.status,
+          );
+        }
+        return real(input, init);
+      };
+    });
+    await page.goto("/media/");
+    await expect(page.locator("html[data-released='200']")).toBeAttached();
+    // Marked made, not only stored: the first store was refused.
+    await expect
+      .poll(async () => (await thumb(page, "h240", key)).status, {
+        timeout: 15_000,
+      })
+      .toBe(200);
+  });
+
   test("the file route answers only the claim's browser", async ({
     page,
     baseURL,
