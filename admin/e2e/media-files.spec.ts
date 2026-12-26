@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { folderNameField, tile } from "./files-helpers";
+import { expect, test, type Page } from "@playwright/test";
+import { dropZoneOf, folderNameField, tile } from "./files-helpers";
 
 // Files view of /media (?view=files&dir=...). Fixture: 5 rows, all under
 // /mock/ (2 Real, 3 VRChat).
@@ -167,6 +167,63 @@ test("media files: create an empty folder", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "このフォルダは空です" }),
   ).toBeVisible();
+});
+
+/** Hold the page's code (not its HTML) until the returned function is called. */
+const holdCode = async (page: Page) => {
+  let release!: () => void;
+  const released = new Promise<void>((r) => (release = r));
+  await page.route("**/build/*.js", async (route) => {
+    await released;
+    await route.continue();
+  });
+  return release;
+};
+
+/** 新しいフォルダ went through: its name is being typed. Take it away again. */
+const expectNewFolderAndUndo = async (page: Page) => {
+  await expect(folderNameField(page)).toBeFocused();
+  await page.getByRole("button", { name: "元に戻す" }).click();
+  await expect(page.getByText("元に戻しました。")).toBeVisible();
+};
+
+for (const [device, viewport] of [
+  ["desktop", { width: 1280, height: 720 }],
+  ["phone", { width: 390, height: 844 }],
+] as const) {
+  test(`media files: a press while the page starts is not lost (${device})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const release = await holdCode(page);
+    await page.goto("/media/?view=files&dir=/mock", {
+      waitUntil: "domcontentloaded",
+    });
+    const button = page.getByRole("button", { name: "新しいフォルダ" });
+    const before = await button.boundingBox();
+    await button.hover();
+    await page.mouse.down();
+    release();
+    // The page's visible tasks have run, between the press and its release:
+    // nothing they show may move the button from under the pointer.
+    await dropZoneOf(page, "/mock");
+    await expect(page.getByTestId("upload-folder")).toBeVisible();
+    expect(await button.boundingBox()).toEqual(before);
+    await page.mouse.up();
+    await expectNewFolderAndUndo(page);
+  });
+}
+
+test("media files: a click before the page's code has loaded is not lost", async ({
+  page,
+}) => {
+  const release = await holdCode(page);
+  await page.goto("/media/?view=files&dir=/mock", {
+    waitUntil: "domcontentloaded",
+  });
+  await page.getByRole("button", { name: "新しいフォルダ" }).click();
+  release();
+  await expectNewFolderAndUndo(page);
 });
 
 test("media files: a new folder's name that is taken, then Esc and undo", async ({

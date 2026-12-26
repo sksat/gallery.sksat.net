@@ -330,38 +330,19 @@ const FolderUploadIcon = () => (
 /**
  * "Upload folder": a folder picker (webkitdirectory). Its files keep their
  * path inside the picked folder, so its subfolders are created under the
- * open one. Hidden until the browser is known to support it: iOS Safari
- * has the attribute but cannot pick folders, so it is left out there.
+ * open one. Left out where the browser cannot pick folders, which the
+ * page's head knows before it is painted (lib/folder-picker.ts).
  */
 export const UploadFolderButton = component$<{
   uploader: Uploader;
   dir: string;
 }>(({ uploader, dir }) => {
-  const supported = useSignal(false);
-  /** The check ran (for tests: hidden on purpose, not just not yet). */
-  const checked = useSignal(false);
-  // On document ready: the label starts hidden, so the default strategy
-  // (when it becomes visible) would never run.
-  // eslint-disable-next-line qwik/no-use-visible-task
-  useVisibleTask$(
-    () => {
-      const ios =
-        /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-      supported.value =
-        !ios && "webkitdirectory" in document.createElement("input");
-      checked.value = true;
-    },
-    { strategy: "document-ready" },
-  );
   return (
     <label
       data-testid="upload-folder"
-      data-checked={checked.value ? "" : undefined}
       class={[
         buttonSecondary,
-        "min-w-fit cursor-pointer whitespace-nowrap has-focus-visible:outline-2 has-focus-visible:outline-sky-500 max-sm:flex-1",
-        !supported.value && "hidden!",
+        "min-w-fit cursor-pointer whitespace-nowrap in-data-no-folder-picker:hidden! has-focus-visible:outline-2 has-focus-visible:outline-sky-500 max-sm:flex-1",
       ]}
     >
       <FolderUploadIcon />
