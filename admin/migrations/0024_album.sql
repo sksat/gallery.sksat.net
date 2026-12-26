@@ -1,6 +1,6 @@
 -- Albums: chosen photos in an order, with a title, a description and a
--- cover. A photo can be in any number of them. (0017 and 0023 are taken
--- by other changes in flight, 0020 is unused.)
+-- cover. A photo can be in any number of them. (0017 is taken by another
+-- change in flight, 0020 is unused.)
 --
 -- An album never widens what a photo shows: which of its photos are shown
 -- at the album's own visibility is ALBUM_SHOWS (shared/album/album.ts),

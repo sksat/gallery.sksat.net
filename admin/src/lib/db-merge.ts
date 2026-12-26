@@ -6,6 +6,7 @@
 // page) and the photo an upload may be a retouch of (the upload panel).
 // Covered by db-merge.spec.ts on the real schema.
 
+import { notShownInAlbum, type AlbumVisibility } from "@shared/album/album";
 import { numberedPaths, numberedRange } from "./db-upload";
 import { contentVersionStatement } from "./last-good";
 import {
@@ -56,6 +57,19 @@ type Snapshot = {
    * (a change made since stays).
    */
   set: IntoFields;
+  /** The albums the retouch photo was in (absent: merged before 0024). */
+  albums?: AlbumPlace[];
+};
+
+/** The retouch photo's place in an album (0024). */
+type AlbumPlace = {
+  album: number;
+  position: number | null;
+  addedAt: string;
+  /** It was the chosen cover. */
+  cover: boolean;
+  /** The photo it went into took its place (it was not in it already). */
+  moved: boolean;
 };
 
 type IntoFields = {
@@ -244,7 +258,7 @@ export const mergePhotos = async (
   opts: MergeOptions,
 ): Promise<{ alias: string }> => {
   if (opts.into === opts.from) throw new MergeError("同じ写真です");
-  const [photos, files, pictures, aliases] = await db.batch<Row>([
+  const [photos, files, pictures, aliases, albums] = await db.batch<Row>([
     db
       .prepare(`SELECT * FROM media WHERE id IN (?1, ?2) AND ${LIVE_PHOTO}`)
       .bind(opts.into, opts.from),
@@ -257,6 +271,15 @@ export const mergePhotos = async (
     db
       .prepare("SELECT public_id FROM media_alias WHERE media_id = ?1")
       .bind(opts.from),
+    db
+      .prepare(
+        `SELECT a.id, a.visibility, a.cover_media_id, am.position, am.added_at,
+           EXISTS (SELECT 1 FROM album_media i
+             WHERE i.album_id = a.id AND i.media_id = ?2) AS has
+         FROM album_media am CROSS JOIN album a ON a.id = am.album_id
+         WHERE am.media_id = ?1`,
+      )
+      .bind(opts.from, opts.into),
   ]);
   const into = (photos.results ?? []).find((r) => r.id === opts.into);
   const from = (photos.results ?? []).find((r) => r.id === opts.from);
@@ -309,6 +332,22 @@ export const mergePhotos = async (
     ),
     tag_value_visibility: mergedTagValueVisibility(into, from),
   };
+  // The photo takes the retouch's places in albums, but not one where that
+  // was not shown and it would be: a merge puts nothing new on the site.
+  const shownIn = (album: Row, v: unknown) =>
+    notShownInAlbum(album.visibility as AlbumVisibility, {
+      visibility: isVisibility(v) ? v : "private",
+      ready: true,
+      trashed: false,
+    }) === null;
+  const places = (albums.results ?? []).map((a): AlbumPlace => ({
+    album: Number(a.id),
+    position: a.position as number | null,
+    addedAt: String(a.added_at),
+    cover: a.cover_media_id === opts.from,
+    moved:
+      a.has === 0 && (shownIn(a, from.visibility) || !shownIn(a, visibility)),
+  }));
   const snapshot: Snapshot = {
     photo: from,
     files: fromFiles,
@@ -326,6 +365,7 @@ export const mergePhotos = async (
         (into.tag_value_visibility as string | null) ?? null,
     },
     set,
+    albums: places,
   };
   const keyOf = new Map(
     fromFiles.map((f) => [f.id as number, String(f.object_key)]),
@@ -365,6 +405,26 @@ export const mergePhotos = async (
         );
   });
   await db.batch([
+    // Its places in albums, before they go with its row.
+    ...places
+      .filter((p) => p.moved)
+      .map((p) =>
+        db
+          .prepare(
+            `INSERT INTO album_media (album_id, media_id, position, added_at)
+             SELECT album_id, ?2, position, added_at FROM album_media
+             WHERE album_id = ?3 AND media_id = ?1
+             ON CONFLICT DO NOTHING`,
+          )
+          .bind(opts.from, opts.into, p.album),
+      ),
+    db
+      .prepare(
+        `UPDATE album SET cover_media_id = ?2
+         WHERE cover_media_id = ?1
+           AND id IN (SELECT album_id FROM album_media WHERE media_id = ?2)`,
+      )
+      .bind(opts.from, opts.into),
     // The retouch photo, with its files (ON DELETE CASCADE); what was
     // merged into it earlier now leads to the merged photo.
     db
@@ -603,6 +663,40 @@ export const unmergePhoto = async (
          WHERE public_id IN (SELECT value FROM json_each(?2)) AND media_id = ?3`,
       )
       .bind(String(snap.photo.public_id), JSON.stringify(snap.aliases), into),
+    // Its places in the albums there still are; the photo it went into
+    // leaves the ones it only had from it.
+    ...(snap.albums ?? []).flatMap((p) => [
+      db
+        .prepare(
+          `INSERT INTO album_media (album_id, media_id, position, added_at)
+           SELECT a.id, m.id, ?3, ?4 FROM album a CROSS JOIN media m
+           WHERE a.id = ?2 AND m.public_id = ?1
+           ON CONFLICT DO NOTHING`,
+        )
+        .bind(String(snap.photo.public_id), p.album, p.position, p.addedAt),
+      ...(p.cover
+        ? [
+            // (Not over a cover chosen since.)
+            db
+              .prepare(
+                `UPDATE album SET cover_media_id =
+                   (SELECT id FROM media WHERE public_id = ?1)
+                 WHERE id = ?2
+                   AND (cover_media_id IS NULL OR cover_media_id = ?3)`,
+              )
+              .bind(String(snap.photo.public_id), p.album, into),
+          ]
+        : []),
+      ...(p.moved
+        ? [
+            db
+              .prepare(
+                "DELETE FROM album_media WHERE album_id = ?1 AND media_id = ?2",
+              )
+              .bind(p.album, into),
+          ]
+        : []),
+    ]),
     contentVersionStatement(db),
   ]);
   const back = await db
