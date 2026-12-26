@@ -21,8 +21,10 @@ const ownPost = (method: string, url: string) =>
 
 test("tab bar and the header menu", async ({ page }) => {
   await page.goto("/camera/");
-  const tabs = page.getByRole("navigation", { name: "Main" });
-  await expect(tabs.getByRole("link", { name: "Cameras" })).toHaveAttribute(
+  const tabs = page.getByRole("navigation", { name: "メイン", exact: true });
+  await expect(
+    tabs.getByRole("link", { name: "カメラ", exact: true }),
+  ).toHaveAttribute(
     "aria-current",
     "page",
   );
@@ -30,12 +32,12 @@ test("tab bar and the header menu", async ({ page }) => {
   const box = await tabs.boundingBox();
   expect(box!.y + box!.height).toBeGreaterThan(800);
 
-  await tabs.getByRole("link", { name: "Media" }).tap();
-  await expect(page.getByRole("heading", { name: /^Media/ })).toBeVisible();
+  await tabs.getByRole("link", { name: "写真", exact: true }).tap();
+  await expect(page.getByRole("heading", { name: /^写真/ })).toBeVisible();
 
   // The theme toggle lives in the menu.
   await expect(page.getByRole("button", { name: /^Theme:/ })).toBeHidden();
-  await page.getByLabel("Menu", { exact: true }).tap();
+  await page.getByLabel("メニュー", { exact: true }).tap();
   await page.getByRole("button", { name: /^Theme:/ }).tap();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
@@ -44,16 +46,16 @@ test("filter sheet: selects apply at once, chips remove a filter", async ({
   page,
 }) => {
   await page.goto("/media/");
-  const sheet = page.getByRole("search", { name: "Filter" });
+  const sheet = page.getByRole("search", { name: "絞り込み", exact: true });
   await expect(sheet).toBeHidden();
 
-  await page.getByRole("button", { name: "絞り込み" }).tap();
+  await page.getByRole("button", { name: "絞り込み", exact: true }).tap();
   await expect(sheet).toBeVisible();
-  await sheet.getByLabel("Platform").selectOption("VRChat");
+  await sheet.getByLabel("プラットフォーム").selectOption("VRChat");
   await expect(page).toHaveURL(/\?platform=VRChat$/);
   await expect(cards(page)).toHaveCount(3);
   // Still open for the next filter.
-  await sheet.getByLabel("Visibility").selectOption("public");
+  await sheet.getByLabel("公開範囲").selectOption("public");
   await expect(page).toHaveURL(/\?platform=VRChat&visibility=public$/);
   await sheet.getByRole("button", { name: "閉じる" }).tap();
   await expect(sheet).toBeHidden();
@@ -61,15 +63,15 @@ test("filter sheet: selects apply at once, chips remove a filter", async ({
   await expect(
     page.getByRole("button", { name: "絞り込み (2)" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Public の絞り込みを外す" }).tap();
+  await page.getByRole("link", { name: "公開 の絞り込みを外す" }).tap();
   await expect(page).toHaveURL(/\?platform=VRChat$/);
   await page.getByRole("link", { name: "VRChat の絞り込みを外す" }).tap();
   await expect(cards(page)).toHaveCount(5);
 
   // The search box applies with Enter and closes the sheet.
-  await page.getByRole("button", { name: "絞り込み" }).tap();
-  await sheet.getByLabel("File contains").fill("real");
-  await sheet.getByLabel("File contains").press("Enter");
+  await page.getByRole("button", { name: "絞り込み", exact: true }).tap();
+  await sheet.getByLabel("ファイル名に含む文字").fill("real");
+  await sheet.getByLabel("ファイル名に含む文字").press("Enter");
   await expect(page).toHaveURL(/\?q=real$/);
   await expect(sheet).toBeHidden();
   await expect(cards(page)).toHaveCount(2);
@@ -81,9 +83,9 @@ test("back from a photo returns to it in the list", async ({ page }) => {
   const last = cards(page).last();
   await last.scrollIntoViewIfNeeded();
   await last.getByText("real1.png").tap();
-  await expect(page.getByRole("heading", { name: "Edit #1" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#1 を編集" })).toBeVisible();
 
-  await page.getByRole("link", { name: "← Media" }).tap();
+  await page.getByRole("link", { name: "← 写真" }).tap();
   await expect(page).toHaveURL(/\/media\/#m-1$/);
   await expect(cards(page).filter({ hasText: "real1.png" })).toBeInViewport();
 });
@@ -93,10 +95,10 @@ test("camera pictures: short paths, auto-saved captions, reorder, undo remove", 
 }) => {
   const slug = `e2e-m-${Date.now().toString(36)}`;
   await page.goto("/camera/new/");
-  await page.getByLabel("Name").fill("E2E Mobile");
-  await page.getByLabel("Slug").fill(slug);
-  await page.getByRole("button", { name: "Create" }).tap();
-  await expect(page.getByText("Camera created.")).toBeVisible();
+  await page.getByLabel("名前", { exact: true }).fill("E2E Mobile");
+  await page.getByLabel("スラッグ (URL)").fill(slug);
+  await page.getByRole("button", { name: "追加", exact: true }).tap();
+  await expect(page.getByText("カメラを追加しました。")).toBeVisible();
 
   const images = page.getByTestId("camera-image");
   const add = async (file: string) => {

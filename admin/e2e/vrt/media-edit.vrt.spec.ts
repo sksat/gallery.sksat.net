@@ -6,7 +6,7 @@ import { CLOCK_STYLE } from "./clock";
 // chart's time labels and midnight line, whose places move too, hidden.
 const open = async (page: Page) => {
   await page.goto("/media/2/");
-  await expect(page.getByRole("heading", { name: "Edit #2" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#2 を編集" })).toBeVisible();
   const access = page.getByTestId("photo-access");
   await access.scrollIntoViewIfNeeded();
   await expect(access).toContainText("ビューア");

@@ -174,7 +174,7 @@ export const FullscreenImage = component$<Props>((props) => {
           <img
             data-testid="fullscreen-image"
             src={fullSrc.value}
-            alt={`Preview of ${props.file}`}
+            alt={`${props.file} のプレビュー`}
             class={overlayClass.image}
           />
         )}

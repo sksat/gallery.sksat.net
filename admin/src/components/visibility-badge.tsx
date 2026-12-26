@@ -24,7 +24,7 @@ export const VisibilityBadge = ({
     data-visibility={visibility}
     title={compact ? VISIBILITY_LABELS[visibility] : undefined}
     class={[
-      "inline-flex items-center gap-1 rounded-full text-xs font-medium ring-1 ring-inset",
+      "inline-flex items-center gap-1 rounded-full text-xs font-medium whitespace-nowrap ring-1 ring-inset",
       compact ? "p-1" : "px-2 py-0.5",
       VISIBILITY_STYLE[visibility].badge,
       cls,

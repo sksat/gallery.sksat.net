@@ -156,14 +156,14 @@ export const ProgressivePreview = component$<Props>((props) => {
           data-testid="preview-image"
           src={fullSrc.value}
           {...shownDimensions(file, rotation)}
-          alt={`Preview of ${file}`}
+          alt={`${file} のプレビュー`}
           class="absolute inset-0 h-full w-full object-contain"
         />
       )}
       <div
         data-testid="preview-progress"
         role="progressbar"
-        aria-label="Loading preview"
+        aria-label="プレビューを読み込み中"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}

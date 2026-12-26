@@ -10,14 +10,14 @@ export const MissingBindingError = component$<{ backHref: string }>(
   ({ backHref }) => (
     <StatePanel
       tone="error"
-      title="Configuration error"
-      action={{ href: backHref, label: "← Back" }}
+      title="データベースに接続できません"
+      action={{ href: backHref, label: "← 戻る" }}
     >
-      <p>The D1 database binding is unavailable in this runtime.</p>
+      <p>この環境には D1 のバインディングがありません。</p>
       <p class="mt-2">
-        Locally, run <code>pnpm serve</code> (not <code>pnpm dev</code>) for a
-        wrangler-backed server. Preview deployments have no database by design;
-        in production, check the worker logs.
+        ローカルでは <code>pnpm dev</code> ではなく <code>pnpm serve</code>{" "}
+        で開いてください。プレビューにはデータベースがありません。本番では
+        Worker のログを確認してください。
       </p>
     </StatePanel>
   ),

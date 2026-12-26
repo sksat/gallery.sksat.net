@@ -10,8 +10,8 @@ const row = (page: Page, name: string) =>
   });
 
 const save = async (page: Page) => {
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByText(/ に保存しました。/)).toBeVisible();
 };
 
 test("add a platform, use it on a photo, rename, delete and undo", async ({
@@ -38,10 +38,14 @@ test("add a platform, use it on a photo, rename, delete and undo", async ({
 
   try {
     await page.goto("/media/2/");
-    await page.getByLabel("Platform").selectOption({ label: "Neos VR" });
+    await page
+      .getByLabel("プラットフォーム", { exact: true })
+      .selectOption({ label: "Neos VR" });
     await save(page);
     await page.reload();
-    await expect(page.getByLabel("Platform")).toHaveValue("Neos-VR");
+    await expect(
+      page.getByLabel("プラットフォーム", { exact: true }),
+    ).toHaveValue("Neos-VR");
     await expect(page.locator("h1 + span")).toHaveText("Neos VR");
 
     // In use: counted, and not deleted.
@@ -56,14 +60,14 @@ test("add a platform, use it on a photo, rename, delete and undo", async ({
     await expect(page.getByText("『Neos』を保存しました。")).toBeVisible();
     await page.goto("/media/?platform=Neos-VR");
     // The filter offers it, and the photo's badge has the new name.
-    await expect(
-      page.getByRole("heading", { name: "Media (1)" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "写真 (1)" })).toBeVisible();
     await expect(page.locator("#filter-platform")).toHaveValue("Neos-VR");
-    await expect(page.getByRole("cell", { name: "Neos Public" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "Neos 公開" })).toBeVisible();
   } finally {
     await page.goto("/media/2/");
-    await page.getByLabel("Platform").selectOption("VRChat");
+    await page
+      .getByLabel("プラットフォーム", { exact: true })
+      .selectOption("VRChat");
     await save(page);
   }
 

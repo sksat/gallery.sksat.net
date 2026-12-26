@@ -29,39 +29,39 @@ export const usePlatformList = routeLoader$<Platform[]>(
 const NAV = [
   {
     href: "/",
-    label: "Dashboard",
+    label: "ダッシュボード",
     // /analytics/ is the dashboard's access card in full.
     match: (p: string) => p === "/" || p.startsWith("/analytics"),
   },
   {
     href: "/media/",
-    label: "Media",
+    label: "写真",
     match: (p: string) => p.startsWith("/media"),
   },
   {
     href: "/camera/",
-    label: "Cameras",
+    label: "カメラ",
     match: (p: string) => p === "/camera" || p.startsWith("/camera/"),
   },
   {
     href: "/calendar/",
-    label: "Calendar",
+    label: "カレンダー",
     match: (p: string) => p.startsWith("/calendar"),
   },
   {
     href: "/map/",
-    label: "Map",
+    label: "地図",
     match: (p: string) => p.startsWith("/map"),
   },
-  { href: "/tag/", label: "Tags", match: (p: string) => p.startsWith("/tag") },
+  { href: "/tag/", label: "タグ", match: (p: string) => p.startsWith("/tag") },
   {
     href: "/platform/",
-    label: "Platforms",
+    label: "プラットフォーム",
     match: (p: string) => p.startsWith("/platform"),
   },
   {
     href: "/setting/",
-    label: "Settings",
+    label: "設定",
     match: (p: string) => p.startsWith("/setting"),
   },
 ];
@@ -113,7 +113,7 @@ export default component$(() => {
             </span>
           )}
           <nav
-            aria-label="Main"
+            aria-label="メイン"
             class="hidden min-w-0 items-center gap-1 overflow-x-auto text-sm sm:flex"
           >
             {items.map((item) => (
@@ -144,7 +144,7 @@ export default component$(() => {
           {/* Keyed by path: closed again after moving to another page. */}
           <details key={path} class="relative sm:hidden">
             <summary
-              aria-label="Menu"
+              aria-label="メニュー"
               class="grid size-11 cursor-pointer list-none place-items-center rounded-md text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800 [&::-webkit-details-marker]:hidden"
             >
               <svg

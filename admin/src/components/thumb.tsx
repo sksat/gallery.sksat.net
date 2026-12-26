@@ -92,7 +92,7 @@ export const Thumb = component$<Props>(
             {ext}
             {variant === "preview" && (
               <span class="text-xs opacity-80">
-                Preview off (thumbnails are not enabled)
+                プレビューなし (サムネイルが有効ではありません)
               </span>
             )}
           </span>

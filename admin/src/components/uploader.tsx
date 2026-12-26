@@ -255,11 +255,11 @@ const UploadIcon = () => (
   </svg>
 );
 
-/** "Upload" button: a label around a hidden file input. */
+/** アップロード button: a label around a hidden file input. */
 export const UploadButton = component$<{
   uploader: Uploader;
   dir: string;
-  /** The button's text (default "Upload"). */
+  /** The button's text (default アップロード). */
   label?: string;
   class?: string;
 }>(({ uploader, dir, label, class: extra }) => (
@@ -271,12 +271,12 @@ export const UploadButton = component$<{
     ]}
   >
     <UploadIcon />
-    {label ?? "Upload"}
+    {label ?? "アップロード"}
     <input
       type="file"
       multiple
       accept={UPLOAD_ACCEPT}
-      aria-label={label ?? "Upload photos"}
+      aria-label={label ?? "写真をアップロード"}
       data-testid="upload-input"
       // The folder its handler uploads into (rendered with it).
       data-dir={dir}
@@ -301,7 +301,7 @@ export const UploadButton = component$<{
 const completionProblem = (err: unknown): string =>
   err instanceof UploadError && !err.retryable
     ? err.message
-    : "確認できませんでした（時間をおいて再読み込み）";
+    : "確認できませんでした。時間をおいて再読み込みしてください";
 
 /** Completion checks run at once when a page lists incomplete uploads. */
 const CHECKS_AT_ONCE = 2;
@@ -365,13 +365,13 @@ export const UploadFolderButton = component$<{
       ]}
     >
       <FolderUploadIcon />
-      Upload folder
+      フォルダをアップロード
       <input
         type="file"
         multiple
         // Not in Qwik's JSX types.
         {...{ webkitdirectory: true }}
-        aria-label="Upload a folder"
+        aria-label="フォルダをアップロード"
         data-testid="upload-folder-input"
         data-dir={dir}
         class="sr-only"
@@ -535,7 +535,7 @@ export const DropZone = component$<{
       }
       if (entries.length === 0 && loose.length === 0) {
         void onProblem$(
-          "ファイルを読み込めませんでした。「Upload」から選んでください",
+          "ファイルを読み込めませんでした。「アップロード」から選んでください",
         );
         return;
       }
@@ -556,7 +556,7 @@ export const DropZone = component$<{
           const problems: string[] = [];
           if (files.length === 0 && (unread > 0 || failed.length > 0)) {
             problems.push(
-              "ファイルを読み込めませんでした。「Upload」から選んでください",
+              "ファイルを読み込めませんでした。「アップロード」から選んでください",
             );
           } else if (unread > 0 && failed.length > 0) {
             problems.push(
@@ -688,7 +688,7 @@ export const IncompleteUploads = component$<{
   if (rows.length === 0) return null;
   return (
     <section
-      aria-label="Incomplete uploads"
+      aria-label="未完了のアップロード"
       data-testid="incomplete-uploads"
       class="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-800 dark:bg-amber-950/30"
     >
@@ -780,7 +780,7 @@ const STATUS_LABEL: Record<UploadStatus, string> = {
   queued: "待機中",
   preparing: "準備中",
   uploading: "アップロード中",
-  completing: "仕上げ中",
+  completing: "処理中",
   done: "完了",
   skipped: "スキップ",
   failed: "失敗",
@@ -851,7 +851,7 @@ export const UploadPanel = component$<PanelProps>(
     const finished = count.done + count.failed;
     return (
       <section
-        aria-label="Uploads"
+        aria-label="アップロード"
         data-testid="upload-panel"
         class={[card, "space-y-3 p-4"]}
       >
@@ -887,7 +887,7 @@ export const UploadPanel = component$<PanelProps>(
         <div class="space-y-1">
           <Bar
             value={percent / 100}
-            label="全体の進み具合"
+            label="全体の進捗"
             valueText={
               view
                 ? [`${percent}%`, view.timeLeft].filter(Boolean).join("、")
@@ -1005,7 +1005,7 @@ export const UploadPanel = component$<PanelProps>(
                         ? it.loaded / it.size
                         : 0
                   }
-                  label={`${it.name} の進み具合`}
+                  label={`${it.name} の進捗`}
                   tone={it.status === "failed" ? "error" : undefined}
                 />
               )}

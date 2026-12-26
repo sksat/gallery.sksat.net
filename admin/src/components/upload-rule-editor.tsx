@@ -63,7 +63,7 @@ export const CONDITION_LABELS: Record<CondKey, string> = {
 };
 
 export const ACTION_LABELS: Record<ActionKey, string> = {
-  platform: "Platform",
+  platform: "プラットフォーム",
   cameraId: "カメラ",
   tags: "タグ",
   visibility: "公開範囲",
@@ -361,7 +361,7 @@ export const UploadRuleEditor = component$<Props>(
           control = (
             <Choice
               name={id}
-              legend="Platform"
+              legend="プラットフォーム"
               options={platforms.map((p) => ({ value: p.key, label: p.name }))}
               value={a.platform!}
               onPick$={$((v: string) => setAction("platform", v))}
@@ -459,7 +459,7 @@ export const UploadRuleEditor = component$<Props>(
                       class={field}
                     >
                       <option value="" selected={cur === ""}>
-                        そのまま
+                        変更しない
                       </option>
                       {(METADATA_LEVELS[f] as readonly string[]).map(
                         (level) => (
@@ -585,14 +585,14 @@ export const UploadRuleEditor = component$<Props>(
 
           <section aria-labelledby="rule-actions" class="space-y-3">
             <h3 id="rule-actions" class="text-sm font-semibold">
-              決めること
+              設定する内容
             </h3>
             {acts.length > 0 && (
               <ul class="space-y-3">{acts.map(actionRow)}</ul>
             )}
             {freeActions.length > 0 && (
               <select
-                aria-label="決めることを追加"
+                aria-label="設定する内容を追加"
                 data-testid="add-action"
                 onChange$={(_, el) => {
                   const k = el.value as ActionKey;
@@ -610,7 +610,7 @@ export const UploadRuleEditor = component$<Props>(
                 class={[field, "sm:w-auto"]}
               >
                 <option value="" selected>
-                  ＋ 決めることを追加
+                  ＋ 設定する内容を追加
                 </option>
                 {freeActions.map((k) => (
                   <option key={k} value={k}>

@@ -9,8 +9,8 @@ import { setTags } from "./tag-editor-helpers";
 const TAG = "e2e-film";
 
 const save = async (page: Page) => {
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByText(/ に保存しました。/)).toBeVisible();
 };
 
 /** Open a photo of the folder on its edit page; its URL. */
@@ -72,7 +72,7 @@ test("define fields on a tag, fill them on a photo and for a selection", async (
   await expect(group.locator("legend")).toContainText(TAG);
   // Checked on the server against the field's type.
   await group.getByLabel("ISO", { exact: true }).fill("abc");
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
   await expect(page.getByText("ISOは数値です")).toBeVisible();
   await group.getByLabel("銘柄", { exact: true }).selectOption("HP5");
   await group.getByLabel("ISO", { exact: true }).fill("400");

@@ -96,7 +96,7 @@ test.describe("edit page", () => {
     // Leaving the box closes it.
     await box(page).fill("vr");
     await expect(list(page)).toBeVisible();
-    await page.getByRole("heading", { name: "Edit #1" }).click();
+    await page.getByRole("heading", { name: "#1 を編集" }).click();
     await expect(list(page)).toBeHidden();
   });
 });

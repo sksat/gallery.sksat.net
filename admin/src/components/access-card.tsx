@@ -88,7 +88,7 @@ export const AccessCard = component$<{
                 size="xl"
               />
               <StatTile
-                label="訪問"
+                label="訪問数"
                 value={access.stats.total.visits}
                 prev={access.stats.previous.visits}
                 range={range}
@@ -99,7 +99,7 @@ export const AccessCard = component$<{
               height="h-40"
               label={`${range === "24h" ? "時間" : "日"}ごとのページビュー`}
               series={["ページビュー"]}
-              extraNames={["訪問"]}
+              extraNames={["訪問数"]}
               buckets={access.stats.series.map((b) => ({
                 key: b.key,
                 values: [b.pageViews],

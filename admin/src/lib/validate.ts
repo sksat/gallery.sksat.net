@@ -381,7 +381,7 @@ export const validateRestoreVisibility = (
     byVisibility.set(visibility, ids);
   }
   if (seen.size > maxIds) {
-    return { ok: false, error: `at most ${maxIds} photos at a time` };
+    return { ok: false, error: `一度に ${maxIds} 枚までです` };
   }
   return {
     ok: true,
@@ -419,10 +419,11 @@ export const validateBulkVisibility = (
     }
     if (!ids.includes(n as number)) ids.push(n as number);
   }
-  if (ids.length === 0)
-    return { ok: false, error: "select at least one photo" };
+  if (ids.length === 0) {
+    return { ok: false, error: "写真を 1 枚以上選んでください" };
+  }
   if (ids.length > maxIds) {
-    return { ok: false, error: `at most ${maxIds} photos at a time` };
+    return { ok: false, error: `一度に ${maxIds} 枚までです` };
   }
   return { ok: true, ids, visibility: input.visibility };
 };
@@ -450,15 +451,17 @@ const optionalText = (
   obj: Record<string, unknown>,
   key: string,
   max: number,
+  /** The field's name in the error. */
+  label: string,
 ): OptionalText => {
   const v = obj[key];
   if (v === undefined || v === null) return { ok: true, value: null };
   if (typeof v !== "string") {
-    return { ok: false, error: `${key} must be a string or null` };
+    return { ok: false, error: `${label}が正しくありません` };
   }
   const t = v.trim();
   if (t.length > max) {
-    return { ok: false, error: `${key} exceeds ${max} chars` };
+    return { ok: false, error: `${label}は ${max} 文字までです` };
   }
   return { ok: true, value: t === "" ? null : t };
 };
@@ -480,68 +483,83 @@ export const validateCamera = (input: unknown): ValidateCameraResult => {
   const obj = input as Record<string, unknown>;
 
   if (typeof obj.slug !== "string") {
-    return { ok: false, error: "slug is required" };
+    return { ok: false, error: "スラッグを入力してください" };
   }
   const slug = obj.slug.trim();
   if (slug.length > MAX_CAMERA_SLUG_LEN) {
     return {
       ok: false,
-      error: `slug exceeds ${MAX_CAMERA_SLUG_LEN} chars`,
+      error: `スラッグは ${MAX_CAMERA_SLUG_LEN} 文字までです`,
     };
   }
   if (!CAMERA_SLUG_RE.test(slug)) {
     return {
       ok: false,
       error:
-        "slug must be lowercase letters, digits and single hyphens (e.g. virtuallens2)",
+        "スラッグに使えるのは英小文字・数字と、間に 1 つずつのハイフンだけです (例: virtuallens2)",
     };
   }
 
   if (typeof obj.name !== "string" || obj.name.trim() === "") {
-    return { ok: false, error: "name is required" };
+    return { ok: false, error: "名前を入力してください" };
   }
   const name = obj.name.trim();
   if (name.length > MAX_CAMERA_FIELD_LEN) {
     return {
       ok: false,
-      error: `name exceeds ${MAX_CAMERA_FIELD_LEN} chars`,
+      error: `名前は ${MAX_CAMERA_FIELD_LEN} 文字までです`,
     };
   }
 
-  const manufacturer = optionalText(obj, "manufacturer", MAX_CAMERA_FIELD_LEN);
+  const manufacturer = optionalText(
+    obj,
+    "manufacturer",
+    MAX_CAMERA_FIELD_LEN,
+    "メーカー",
+  );
   if (!manufacturer.ok) return manufacturer;
-  const model = optionalText(obj, "model", MAX_CAMERA_FIELD_LEN);
+  const model = optionalText(obj, "model", MAX_CAMERA_FIELD_LEN, "機種");
   if (!model.ok) return model;
   const description = optionalText(
     obj,
     "description",
     MAX_CAMERA_DESCRIPTION_LEN,
+    "説明",
   );
   if (!description.ok) return description;
   // Both URLs are rendered as links on the public site: only http(s),
   // never javascript: or data:.
-  const productUrl = optionalText(obj, "product_url", MAX_CAMERA_URL_LEN);
+  const productUrl = optionalText(
+    obj,
+    "product_url",
+    MAX_CAMERA_URL_LEN,
+    "製品ページ",
+  );
   if (!productUrl.ok) return productUrl;
   if (productUrl.value !== null && !isHttpUrl(productUrl.value)) {
-    return { ok: false, error: "product_url must be an http(s) URL" };
+    return {
+      ok: false,
+      error: "製品ページは http(s) の URL で入力してください",
+    };
   }
   const manufacturerUrl = optionalText(
     obj,
     "manufacturer_url",
     MAX_CAMERA_URL_LEN,
+    "メーカーの Web サイト",
   );
   if (!manufacturerUrl.ok) return manufacturerUrl;
   if (manufacturerUrl.value !== null && !isHttpUrl(manufacturerUrl.value)) {
-    return { ok: false, error: "manufacturer_url must be an http(s) URL" };
+    return {
+      ok: false,
+      error: "メーカーの Web サイトは http(s) の URL で入力してください",
+    };
   }
 
   let kind: CameraKind | null = null;
   if (obj.kind !== undefined && obj.kind !== null && obj.kind !== "") {
     if (!(CAMERA_KINDS as readonly unknown[]).includes(obj.kind)) {
-      return {
-        ok: false,
-        error: `kind must be one of ${CAMERA_KINDS.join(", ")}`,
-      };
+      return { ok: false, error: "種類が正しくありません" };
     }
     kind = obj.kind as CameraKind;
   }
@@ -593,8 +611,8 @@ export const cameraImagePathLengthError = (
   const resolved = resolveCameraImagePath(s, slug);
   if (resolved.length <= MAX_IMAGE_FILE_LEN) return null;
   return s.startsWith("/")
-    ? `The path is ${resolved.length} characters; at most ${MAX_IMAGE_FILE_LEN}.`
-    : `With ${cameraImageDir(slug)} in front, the path is ${resolved.length} characters; at most ${MAX_IMAGE_FILE_LEN}.`;
+    ? `パスが ${resolved.length} 文字あります。${MAX_IMAGE_FILE_LEN} 文字までです。`
+    : `前に ${cameraImageDir(slug)} を付けるとパスが ${resolved.length} 文字になります。${MAX_IMAGE_FILE_LEN} 文字までです。`;
 };
 
 /**
@@ -608,11 +626,11 @@ export const validateImageFile = (
   input: unknown,
 ): { ok: true; file: string } | { ok: false; error: string } => {
   if (typeof input !== "string") {
-    return { ok: false, error: "file is required" };
+    return { ok: false, error: "パスを入力してください" };
   }
   const file = input.trim();
   if (file.length > MAX_IMAGE_FILE_LEN) {
-    return { ok: false, error: `file exceeds ${MAX_IMAGE_FILE_LEN} chars` };
+    return { ok: false, error: `パスは ${MAX_IMAGE_FILE_LEN} 文字までです` };
   }
   const segments = file.split("/");
   if (
@@ -624,11 +642,11 @@ export const validateImageFile = (
     return {
       ok: false,
       error:
-        'file must be a path like /camera/<slug>/front.png (leading "/", letters, digits, ".", "_", "-")',
+        "パスは /camera/<スラッグ>/front.png のように、/ で始めて英数字と . _ - で書いてください",
     };
   }
   if (!IMAGE_EXT_RE.test(file)) {
-    return { ok: false, error: "file must be a .png, .jpg or .jpeg image" };
+    return { ok: false, error: "PNG / JPEG ではありません" };
   }
   return { ok: true, file };
 };
@@ -644,7 +662,7 @@ export const isPhotoPicturePath = (file: string): boolean =>
 
 const PHOTO_PICTURE_NAME_ERROR = {
   ok: false as const,
-  error: "<数字>.photo.jpg は使えない名前です（名前を変えてください）",
+  error: "<数字>.photo.jpg は使えない名前です。名前を変えてください",
 };
 
 export type ValidateCameraImageResult =
@@ -661,7 +679,12 @@ export const validateCameraImage = (
   const file = validateImageFile(obj.file);
   if (!file.ok) return file;
   if (isPhotoPicturePath(file.file)) return PHOTO_PICTURE_NAME_ERROR;
-  const caption = optionalText(obj, "caption", MAX_IMAGE_CAPTION_LEN);
+  const caption = optionalText(
+    obj,
+    "caption",
+    MAX_IMAGE_CAPTION_LEN,
+    "キャプション",
+  );
   if (!caption.ok) return caption;
   return { ok: true, image: { file: file.file, caption: caption.value } };
 };

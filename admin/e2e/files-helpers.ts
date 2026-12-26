@@ -66,7 +66,7 @@ export const newFolder = async (
   // undoable, at the bottom of the window).
   await page
     .getByTestId("toast")
-    .getByRole("button", { name: "Dismiss" })
+    .getByRole("button", { name: "閉じる", exact: true })
     .click();
   await expect(page.getByText(`${name} を作りました。`)).toHaveCount(0);
   if (!open) return;

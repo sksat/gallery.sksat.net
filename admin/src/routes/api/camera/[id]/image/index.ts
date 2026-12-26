@@ -71,7 +71,9 @@ export const onPost: RequestHandler = withErrorHandler(
     const db = getDB(platform);
     const camera = await getCamera(db, id);
     if (!camera) {
-      json(404, { error: "このカメラはもうありません（再読み込み）" });
+      json(404, {
+        error: "このカメラはもうありません。再読み込みしてください",
+      });
       return;
     }
     // The completion's path was given out by init, maybe before the
@@ -122,12 +124,14 @@ export const onPost: RequestHandler = withErrorHandler(
         (f) => reservePictureName(db, f, id, init.sha256, new Date(), true),
       );
       if (statFailed && !file) {
-        json(503, { error: "確認できませんでした（時間をおいてもう一度）" });
+        json(503, {
+          error: "確認できませんでした。時間をおいてもう一度試してください",
+        });
         return;
       }
       if (!file) {
         json(409, {
-          error: "空いている名前がありません（名前を変えてください）",
+          error: "空いている名前がありません。ファイル名を変えてください",
         });
         return;
       }
@@ -157,7 +161,9 @@ export const onPost: RequestHandler = withErrorHandler(
       }
       const r = await checked(init.file);
       if (!r.ok) {
-        json(503, { error: "確認できませんでした（時間をおいてもう一度）" });
+        json(503, {
+          error: "確認できませんでした。時間をおいてもう一度試してください",
+        });
         return;
       }
       if (!r.stat) {

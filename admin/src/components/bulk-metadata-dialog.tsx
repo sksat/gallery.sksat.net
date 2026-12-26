@@ -114,7 +114,7 @@ export const BulkMetadataDialog = component$<Props>(
                   >
                     {shared === null && (
                       <option value={KEEP} selected>
-                        そのまま（写真ごと）
+                        変更しない
                       </option>
                     )}
                     <option value="" selected={shared === ""}>

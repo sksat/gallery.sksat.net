@@ -25,14 +25,16 @@ export const useCreateCamera = routeAction$(
       db = getDB(platform);
     } catch (err) {
       console.error("/camera/new action: getDB failed:", err);
-      return fail(500, { message: "D1 binding unavailable" });
+      return fail(500, { message: "データベースに接続できません" });
     }
     let id: number;
     try {
       id = (await createCamera(db, v.camera)).id;
     } catch (err) {
       if (err instanceof SlugConflictError) {
-        return fail(409, { message: `slug “${v.camera.slug}” is taken` });
+        return fail(409, {
+          message: `スラッグ「${v.camera.slug}」はほかのカメラが使っています`,
+        });
       }
       throw err;
     }
@@ -50,7 +52,9 @@ export default component$(() => {
     if (v?.failed) {
       toast.value = {
         tone: "error",
-        message: `Create failed: ${v.message ?? "unknown error"}`,
+        message: v.message
+          ? `追加できませんでした: ${v.message}`
+          : "追加できませんでした",
       };
     }
   });
@@ -58,13 +62,13 @@ export default component$(() => {
   return (
     <div class="mx-auto max-w-3xl space-y-6">
       <div>
-        <nav aria-label="Breadcrumb" class="text-sm">
+        <nav aria-label="パンくずリスト" class="text-sm">
           <Link prefetch="js" href="/camera/" class={backLink}>
-            ← Cameras
+            ← カメラ
           </Link>
         </nav>
         <h1 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-          New camera
+          カメラを追加
         </h1>
       </div>
 
@@ -77,10 +81,10 @@ export default component$(() => {
         <div class="flex flex-wrap items-center gap-3 border-t border-zinc-200 pt-5 dark:border-zinc-800">
           <SubmitButton
             running={action.isRunning}
-            pendingLabel="作成中…"
+            pendingLabel="追加中…"
             class={buttonPrimary}
           >
-            Create
+            追加
           </SubmitButton>
         </div>
       </Form>
@@ -90,5 +94,5 @@ export default component$(() => {
 });
 
 export const head: DocumentHead = {
-  title: "New camera — Admin",
+  title: "カメラを追加 — Admin",
 };

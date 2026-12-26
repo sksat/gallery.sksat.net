@@ -91,11 +91,10 @@ export default component$(() => {
     <div class="space-y-8">
       <div>
         <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
-          Gallery Admin Dashboard
+          ダッシュボード
         </h1>
         <p class={["mt-2 max-w-2xl text-sm", muted]}>
-          This is the admin panel for gallery.sksat.net, protected by Cloudflare
-          Access.
+          gallery.sksat.net の管理画面です。Cloudflare Access で保護しています。
         </p>
       </div>
 
@@ -112,28 +111,26 @@ export default component$(() => {
 
       <div class="grid gap-4 md:grid-cols-2">
         <section class={[card, "flex flex-col p-5"]}>
-          <h2 class="text-base font-semibold">Media</h2>
+          <h2 class="text-base font-semibold">写真</h2>
           <p class={["mt-1 flex-1 text-sm", muted]}>
-            Browse every photo in D1 and edit its visibility, platform, camera
-            and tags. The public site reads D1 through the API Worker, so saved
-            edits show up there within about a minute.
+            すべての写真の公開範囲・プラットフォーム・カメラ・タグを編集できます。保存した変更は
+            1 分ほどで公開サイトに反映されます。
           </p>
           <div class="mt-4">
             <Link prefetch="js" href="/media/" class={buttonSecondary}>
-              Browse and edit metadata →
+              写真を開く →
             </Link>
           </div>
         </section>
 
         <section class={[card, "flex flex-col p-5"]}>
-          <h2 class="text-base font-semibold">Cameras</h2>
+          <h2 class="text-base font-semibold">カメラ</h2>
           <p class={["mt-1 flex-1 text-sm", muted]}>
-            Register cameras with their manufacturer, product page and pictures,
-            and link photos to them.
+            カメラをメーカー・製品ページ・画像とあわせて登録し、写真に結び付けます。
           </p>
           <div class="mt-4">
             <Link prefetch="js" href="/camera/" class={buttonSecondary}>
-              Manage cameras →
+              カメラを開く →
             </Link>
           </div>
         </section>
@@ -143,11 +140,11 @@ export default component$(() => {
 });
 
 export const head: DocumentHead = {
-  title: "Admin Dashboard - gallery.sksat.net",
+  title: "ダッシュボード — Admin",
   meta: [
     {
       name: "description",
-      content: "Admin panel for managing gallery.sksat.net",
+      content: "gallery.sksat.net の管理画面",
     },
   ],
 };

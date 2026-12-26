@@ -86,10 +86,14 @@ export default component$(() => {
   if (month) return <AdminMonthCalendar view={month} imageBase={imageBase} />;
   if (year) return <AdminYearCalendar view={year} />;
   return (
-    <StatePanel tone="empty" level={1} title="No dated photos yet">
-      <p>Photos appear here once they have a taken-at time.</p>
+    <StatePanel
+      tone="empty"
+      level={1}
+      title="撮影日時のある写真はまだありません"
+    >
+      <p>撮影日時が入った写真がここに出ます。</p>
     </StatePanel>
   );
 });
 
-export const head: DocumentHead = { title: "Calendar — Admin" };
+export const head: DocumentHead = { title: "カレンダー — Admin" };

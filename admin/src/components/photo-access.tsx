@@ -151,7 +151,7 @@ export const PhotoAccess = component$<{ public_id: string }>(
                 size="md"
               />
               <StatTile
-                label="訪問"
+                label="訪問数"
                 value={res.stats.total.visits}
                 prev={res.stats.previous.visits}
                 range={res.stats.range}

@@ -36,7 +36,7 @@ export const link =
 export const backLink = `${link} inline-flex min-h-11 items-center pr-3 sm:min-h-0`;
 
 /** Label of the platform field and filter. */
-export const PLATFORM_LABEL = "Platform";
+export const PLATFORM_LABEL = "プラットフォーム";
 
 /** A platform's badge, coloured by its kind (virtual violet, real green). */
 export const platformBadge = (kind: PlatformKind): string =>
@@ -49,9 +49,9 @@ export const platformBadge = (kind: PlatformKind): string =>
 
 /** Labels for a photo's visibility (see Visibility in lib/types.ts). */
 export const VISIBILITY_LABELS = {
-  private: "Private",
-  unlisted: "Unlisted",
-  public: "Public",
+  private: "非公開",
+  unlisted: "限定公開",
+  public: "公開",
 } as const;
 
 export const kindBadge =

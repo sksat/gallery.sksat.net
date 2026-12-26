@@ -56,11 +56,15 @@ export default component$(() => {
   return (
     <div class="space-y-4">
       <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
-        Map <span class={["font-normal", muted]}>({count})</span>
+        地図 <span class={["font-normal", muted]}>({count})</span>
       </h1>
       {places.length === 0 ? (
-        <StatePanel tone="empty" level={2} title="No photos with a position">
-          <p>A photo shows here once its position is set on its edit page.</p>
+        <StatePanel
+          tone="empty"
+          level={2}
+          title="撮影場所のある写真はまだありません"
+        >
+          <p>写真の編集画面で撮影場所を入れると、ここに出ます。</p>
         </StatePanel>
       ) : (
         <>
@@ -119,4 +123,4 @@ export default component$(() => {
   );
 });
 
-export const head: DocumentHead = { title: "Map — Admin" };
+export const head: DocumentHead = { title: "地図 — Admin" };

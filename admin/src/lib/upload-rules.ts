@@ -281,7 +281,9 @@ const text = (
   what: string,
   max = MAX_RULE_TEXT,
 ): Result<string> => {
-  if (typeof v !== "string") return { ok: false, error: `${what}: 文字列` };
+  if (typeof v !== "string") {
+    return { ok: false, error: `${what}が正しくありません` };
+  }
   const s = v.trim();
   if (s === "") return { ok: false, error: `${what}が空です` };
   if (s.length > max) return { ok: false, error: `${what}が長すぎます` };
@@ -321,11 +323,11 @@ const conditions = (v: unknown): Result<RuleConditions> => {
         };
       }
       out.name = { glob: g.value };
-    } else return { ok: false, error: "ファイル名の条件が不正です" };
+    } else return { ok: false, error: "ファイル名の条件が正しくありません" };
   }
   if (v.ext !== undefined) {
     if (!(EXTENSIONS as readonly unknown[]).includes(v.ext)) {
-      return { ok: false, error: "拡張子が不正です" };
+      return { ok: false, error: "拡張子が正しくありません" };
     }
     out.ext = v.ext as Extension;
   }
@@ -337,12 +339,17 @@ const conditions = (v: unknown): Result<RuleConditions> => {
   }
   for (const key of ["world", "gps"] as const) {
     if (v[key] === undefined) continue;
-    if (typeof v[key] !== "boolean") return { ok: false, error: `${key}` };
+    if (typeof v[key] !== "boolean") {
+      return {
+        ok: false,
+        error: `${key === "world" ? "ワールド" : "位置情報"}の条件が正しくありません`,
+      };
+    }
     out[key] = v[key];
   }
   if (v.orientation !== undefined) {
     if (!(ORIENTATIONS as readonly unknown[]).includes(v.orientation)) {
-      return { ok: false, error: "向きが不正です" };
+      return { ok: false, error: "向きが正しくありません" };
     }
     out.orientation = v.orientation as Orientation;
   }
@@ -353,23 +360,25 @@ const conditions = (v: unknown): Result<RuleConditions> => {
 };
 
 const actions = (v: unknown): Result<RuleActions> => {
-  if (!isObject(v)) return { ok: false, error: "動作がありません" };
+  if (!isObject(v)) return { ok: false, error: "設定する内容がありません" };
   const out: RuleActions = {};
   if (v.platform !== undefined) {
     // Whether it exists is checked against D1 when saving (like cameras).
-    if (!isPlatformKey(v.platform)) return { ok: false, error: "Platform" };
+    if (!isPlatformKey(v.platform)) {
+      return { ok: false, error: "プラットフォームが正しくありません" };
+    }
     out.platform = v.platform;
   }
   if (v.cameraId !== undefined) {
     const n = v.cameraId;
     if (typeof n !== "number" || !Number.isSafeInteger(n) || n < 1) {
-      return { ok: false, error: "カメラが不正です" };
+      return { ok: false, error: "カメラが正しくありません" };
     }
     out.cameraId = n;
   }
   if (v.tags !== undefined) {
     if (!Array.isArray(v.tags) || !v.tags.every((t) => typeof t === "string")) {
-      return { ok: false, error: "タグが不正です" };
+      return { ok: false, error: "タグが正しくありません" };
     }
     const tags = [
       ...new Set((v.tags as string[]).map((t) => t.trim()).filter(Boolean)),
@@ -383,34 +392,33 @@ const actions = (v: unknown): Result<RuleActions> => {
     if (tags.length > 0) out.tags = tags;
   }
   if (v.visibility !== undefined) {
-    if (!isVisibility(v.visibility)) return { ok: false, error: "公開範囲" };
+    if (!isVisibility(v.visibility)) {
+      return { ok: false, error: "公開範囲が正しくありません" };
+    }
     out.visibility = v.visibility;
   }
   if (v.metadata !== undefined) {
-    if (!isObject(v.metadata)) return { ok: false, error: "公開する情報" };
+    const bad = { ok: false as const, error: "公開する情報が正しくありません" };
+    if (!isObject(v.metadata)) return bad;
     const m: Record<string, string> = {};
     for (const [k, level] of Object.entries(v.metadata)) {
-      if (!(EDITABLE_FIELDS as readonly string[]).includes(k)) {
-        return { ok: false, error: `公開する情報: ${k}` };
-      }
+      if (!(EDITABLE_FIELDS as readonly string[]).includes(k)) return bad;
       if (level === "" || level === null || level === undefined) continue;
-      if (!isLevel(k as EditableField, level)) {
-        return { ok: false, error: `公開する情報: ${k}` };
-      }
+      if (!isLevel(k as EditableField, level)) return bad;
       m[k] = level as string;
     }
     if (Object.keys(m).length > 0) out.metadata = m as MetadataOverrides;
   }
   if (Object.keys(out).length === 0) {
-    return { ok: false, error: "決めることを 1 つ以上選んでください" };
+    return { ok: false, error: "設定する内容を 1 つ以上選んでください" };
   }
   return { ok: true, value: out };
 };
 
 export const validateRule = (v: unknown): Result<UploadRule> => {
-  if (!isObject(v)) return { ok: false, error: "ルールが不正です" };
+  if (!isObject(v)) return { ok: false, error: "ルールが正しくありません" };
   if (typeof v.id !== "string" || !ID_RE.test(v.id)) {
-    return { ok: false, error: "ルールの id が不正です" };
+    return { ok: false, error: "ルールの ID が正しくありません" };
   }
   const name = typeof v.name === "string" ? v.name.trim() : "";
   if (name.length > MAX_RULE_NAME) {
@@ -434,7 +442,9 @@ export const validateRule = (v: unknown): Result<UploadRule> => {
 
 /** A whole list from a request: every rule valid, ids unique. */
 export const validateRules = (v: unknown): Result<UploadRule[]> => {
-  if (!Array.isArray(v)) return { ok: false, error: "ルールの一覧が不正です" };
+  if (!Array.isArray(v)) {
+    return { ok: false, error: "ルールの一覧が正しくありません" };
+  }
   if (v.length > MAX_RULES) {
     return { ok: false, error: `ルールは ${MAX_RULES} 個までです` };
   }
@@ -443,7 +453,7 @@ export const validateRules = (v: unknown): Result<UploadRule[]> => {
     const res = validateRule(r);
     if (!res.ok) return res;
     if (out.some((x) => x.id === res.value.id)) {
-      return { ok: false, error: "ルールの id が重複しています" };
+      return { ok: false, error: "ルールの ID が重複しています" };
     }
     out.push(res.value);
   }

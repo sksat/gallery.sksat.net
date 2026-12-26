@@ -196,7 +196,9 @@ test("a rule without a condition is not saved", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "＋ ルールを追加" }).click();
   const sheet = editor(page);
-  await sheet.getByTestId("add-action").selectOption({ label: "Platform" });
+  await sheet
+    .getByTestId("add-action")
+    .selectOption({ label: "プラットフォーム" });
   await sheet.getByRole("button", { name: "保存" }).click();
   await expect(sheet.getByRole("alert")).toHaveText(
     "条件を 1 つ以上選んでください",
@@ -268,7 +270,10 @@ test("every photo only when chosen: an empty or odd folder is refused", async ({
       raw.trim() === "" ? "フォルダを入力してください" : "/VRChat のように",
     );
     await expect(page.getByTestId("apply-preview")).toHaveCount(0);
-    await page.getByRole("button", { name: "Dismiss" }).click();
+    await page
+      .getByTestId("toast")
+      .getByRole("button", { name: "閉じる", exact: true })
+      .click();
   }
   await apply.getByLabel("すべての写真").check();
   await expect(input).toBeDisabled();

@@ -22,7 +22,7 @@ test("a camera row's card shows its pictures and photos", async ({ page }) => {
   const shown = page.getByTestId("camera-preview").filter({ visible: true });
   await expect(shown).toHaveCount(1);
   await expect(shown).toContainText("VirtualLens2");
-  await expect(shown).toContainText(/Virtual \(in-game\) · \d+ photos?/);
+  await expect(shown).toContainText(/バーチャルカメラ · \d+ 枚/);
   await expect(shown.getByTestId("camera-preview-photos")).toBeVisible();
   await expect(
     shown.getByTestId("camera-preview-photos").locator("li").first(),
@@ -46,7 +46,7 @@ test("a camera row's card shows its pictures and photos", async ({ page }) => {
 test("前へ / 次へ show the photo they go to", async ({ page }) => {
   await page.goto("/media/?platform=VRChat");
   await page.getByRole("link", { name: "/mock/vrchat2.png" }).click();
-  await expect(page.getByRole("heading", { name: "Edit #4" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#4 を編集" })).toBeVisible();
   const next = page.getByTestId("next-preview");
   await expect(next).toBeHidden();
   await page.getByRole("link", { name: "次へ ›" }).hover();

@@ -293,7 +293,7 @@ export const PhotoPicker = component$<Props>(
                   onClick$={() => load(false)}
                   class={buttonSecondary}
                 >
-                  {loading.value ? <Spinner /> : "もっと見る"}
+                  {loading.value ? <Spinner /> : "さらに表示"}
                 </button>
               </div>
             )}

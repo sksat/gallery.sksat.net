@@ -118,7 +118,7 @@ export const ChoicePicker = component$<Props>(
                   class={choice(true)}
                 >
                   <span class="size-10 shrink-0" />
-                  そのまま（写真ごと）
+                  変更しない
                 </button>
               </li>
             )}

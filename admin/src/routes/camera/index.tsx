@@ -44,10 +44,10 @@ export default component$(() => {
     <div class="space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
-          Cameras <span class={["font-normal", muted]}>({cameras.length})</span>
+          カメラ <span class={["font-normal", muted]}>({cameras.length})</span>
         </h1>
         <Link prefetch="js" href="/camera/new/" class={buttonPrimary}>
-          New camera
+          カメラを追加
         </Link>
       </div>
 
@@ -55,12 +55,10 @@ export default component$(() => {
         <StatePanel
           tone="empty"
           level={2}
-          title="No cameras yet"
-          action={{ href: "/camera/new/", label: "Add the first camera" }}
+          title="カメラはまだありません"
+          action={{ href: "/camera/new/", label: "カメラを追加" }}
         >
-          <p>
-            Register a camera here, then pick it on each photo&apos;s edit page.
-          </p>
+          <p>ここで追加したカメラを、各写真の編集画面で選べます。</p>
         </StatePanel>
       ) : (
         <ul class={[card, "divide-y divide-zinc-100 dark:divide-zinc-800"]}>
@@ -72,7 +70,7 @@ export default component$(() => {
                 name={c.name}
                 about={[
                   c.kind && CAMERA_KIND_LABELS[c.kind],
-                  `${c.photo_count} ${c.photo_count === 1 ? "photo" : "photos"}`,
+                  `${c.photo_count} 枚`,
                   c.digitized_count > 0 && `スキャン ${c.digitized_count}`,
                 ]
                   .filter(Boolean)
@@ -99,7 +97,7 @@ export default component$(() => {
                     class={["w-20 text-right text-sm tabular-nums", muted]}
                     data-testid="camera-photo-count"
                   >
-                    {c.photo_count} {c.photo_count === 1 ? "photo" : "photos"}
+                    {c.photo_count} 枚
                   </span>
                   {c.digitized_count > 0 && (
                     <span
@@ -120,5 +118,5 @@ export default component$(() => {
 });
 
 export const head: DocumentHead = {
-  title: "Cameras — Admin",
+  title: "カメラ — Admin",
 };

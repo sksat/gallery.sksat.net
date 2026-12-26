@@ -103,7 +103,7 @@ export const Toast = component$<Props>(({ toast, onAction$, placement }) => {
         {t && (
           <button
             type="button"
-            aria-label="Dismiss"
+            aria-label="閉じる"
             onClick$={() => (toast.value = null)}
             class="-mr-3 grid size-11 shrink-0 place-items-center rounded-lg opacity-70 hover:opacity-100"
           >

@@ -39,7 +39,7 @@ const position = (page: Page) => page.getByTestId("viewer-position");
 const openFromFolder = async (page: Page) => {
   await page.goto("/media/?view=files&dir=/mock");
   await page.getByTestId("file-tile").filter({ hasText: "real1.png" }).click();
-  await expect(page.getByRole("heading", { name: "Edit #1" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#1 を編集" })).toBeVisible();
   await page.getByRole("button", { name: "写真を全画面で表示" }).click();
   await expect(viewer(page)).toBeVisible();
   await expect(position(page)).toHaveText("1 / 5");
@@ -72,7 +72,7 @@ test("arrows step through the folder in the viewer, and the URL follows", async 
   // Escape closes it, back on that photo's page.
   await page.keyboard.press("Escape");
   await expect(viewer(page)).toBeHidden();
-  await expect(page.getByRole("heading", { name: "Edit #3" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#3 を編集" })).toBeVisible();
   await expect(page).not.toHaveURL(/fs=1/);
 });
 
@@ -141,7 +141,7 @@ test("1/2/3 mark a choice and go on; 反映 applies them, 元に戻す reverts",
   await expect(notice).toContainText("元に戻しました");
   await expect(page.getByTestId("viewer-visibility")).toHaveText("公開");
   await page.goto("/media/1/");
-  await expect(page.getByTestId("visibility-badge")).toHaveText("Public");
+  await expect(page.getByTestId("visibility-badge")).toHaveText("公開");
 });
 
 for (const size of [
@@ -238,16 +238,16 @@ test("pending choices ask before leaving; 破棄 drops them", async ({
     asked = d.message();
     void d.dismiss();
   });
-  await page.getByRole("link", { name: "← Media" }).click();
+  await page.getByRole("link", { name: "← 写真" }).click();
   await expect.poll(() => asked).toContain("反映していない");
-  await expect(page.getByRole("heading", { name: "Edit #3" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#3 を編集" })).toBeVisible();
   // Staying does not reopen the viewer (it would cover the page).
   await page.waitForTimeout(300);
   await expect(viewer(page)).toBeHidden();
 
   await bar(page).getByRole("button", { name: "破棄" }).click();
   await expect(bar(page)).toHaveCount(0);
-  await page.getByRole("link", { name: "← Media" }).click();
+  await page.getByRole("link", { name: "← 写真" }).click();
   await expect(page).toHaveURL(/\/media\/\?/);
 });
 
@@ -276,7 +276,7 @@ test("staying after a browser Back keeps the viewer closed on reload", async ({
   // A reload stays on the page, viewer closed.
   page.on("dialog", (d) => void d.accept());
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Edit #3" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#3 を編集" })).toBeVisible();
   await page.waitForTimeout(300);
   await expect(viewer(page)).toBeHidden();
 });
@@ -309,7 +309,7 @@ test("held keys, typing and IME do not trigger shortcuts", async ({ page }) => {
   // In a field on the page: arrows move the caret, not the photo.
   await page.keyboard.press("Escape");
   await expect(viewer(page)).toBeHidden();
-  await expect(page.getByRole("heading", { name: "Edit #3" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#3 を編集" })).toBeVisible();
   // (Closing gives focus back to the photo first.)
   await expect(
     page.getByRole("button", { name: "写真を全画面で表示" }),
@@ -326,7 +326,7 @@ test("held keys, typing and IME do not trigger shortcuts", async ({ page }) => {
   await tags.blur();
   await page.locator("h1").click();
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("heading", { name: "Edit #2" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "#2 を編集" })).toBeVisible();
 });
 
 test.describe("on a phone", () => {
@@ -339,7 +339,9 @@ test.describe("on a phone", () => {
   test("swipe to step, big buttons to set the visibility", async ({ page }) => {
     await page.goto("/media/?view=files&dir=/mock");
     await page.getByTestId("file-tile").filter({ hasText: "real1.png" }).tap();
-    await expect(page.getByRole("heading", { name: "Edit #1" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "#1 を編集" }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "写真を全画面で表示" }).tap();
     await expect(position(page)).toHaveText("1 / 5");
 

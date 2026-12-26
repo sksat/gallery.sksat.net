@@ -26,8 +26,8 @@ const openPhoto = async (page: Page, name: string) => {
 const setTags = async (page: Page, url: string, tags: string) => {
   await page.goto(url);
   await setEditorTags(page, tags);
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByText(/ に保存しました。/)).toBeVisible();
 };
 
 const renameTo = async (page: Page, from: string, to: string) => {

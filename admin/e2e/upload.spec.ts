@@ -87,7 +87,7 @@ test("upload two photos into a new folder", async ({ page }) => {
     "2 件アップロードしました",
   );
   await expect(
-    panel.getByRole("progressbar", { name: "全体の進み具合" }),
+    panel.getByRole("progressbar", { name: "全体の進捗" }),
   ).toHaveAttribute("aria-valuenow", "100");
   expect(await uploadedKeys(page)).toEqual(
     expect.arrayContaining([`/mock/up-1/${VRCHAT}`, "/mock/up-1/IMG_0001.jpg"]),
@@ -97,12 +97,12 @@ test("upload two photos into a new folder", async ({ page }) => {
   const tiles = page.getByTestId("file-tile");
   await expect(tiles).toHaveCount(2);
   await expect(
-    page.getByRole("heading", { name: "This folder is empty" }),
+    page.getByRole("heading", { name: "このフォルダは空です" }),
   ).toHaveCount(0);
 
   // Private, with the time from the VRChat file name and the platform.
   await tiles.filter({ hasText: VRCHAT }).click();
-  await expect(page.locator("main")).toContainText("Private");
+  await expect(page.locator("main")).toContainText("非公開");
   await expect(page.locator("main")).toContainText("2026/11/18 01:02");
   await expect(page.locator('select[name="platform"]')).toHaveValue("VRChat");
 });
@@ -118,7 +118,7 @@ test("a slow upload shows its percentage, then the time left", async ({
     .getByTestId("upload-input")
     .setInputFiles([png("slow.png", "s", 24 * 1024)]);
   const panel = page.getByTestId("upload-panel");
-  const bar = panel.getByRole("progressbar", { name: "全体の進み具合" });
+  const bar = panel.getByRole("progressbar", { name: "全体の進捗" });
   const text = panel.getByTestId("upload-progress-text");
 
   // The percentage first, the time left only once the speed is known.
@@ -151,7 +151,7 @@ test("make uploaded photos public from the panel", async ({ page }) => {
   );
   await expect(panel).toContainText("2 枚は非公開で追加されました");
   await panel.getByRole("button", { name: "公開する" }).click();
-  await expect(page.getByRole("status")).toContainText("2 changed to Public");
+  await expect(page.getByRole("status")).toContainText("2 枚を公開にしました");
 
   await page.goto("/media/?visibility=public&q=/mock/up-2/");
   await expect(page.locator("table tbody tr")).toHaveCount(2);
@@ -417,7 +417,7 @@ test("the server refuses an over-limit init with the same words", async ({
   expect(copy.status()).toBe(400);
   expect(await copy.json()).toEqual({
     error:
-      "縮小版の画像が大きすぎます：12,001 × 8,308 px。1 辺 12,000 px までです。",
+      "縮小した画像が大きすぎます：12,001 × 8,308 px。1 辺 12,000 px までです。",
   });
 });
 
@@ -534,7 +534,7 @@ test("an incomplete upload can be deleted", async ({ page }) => {
     .click();
   await expect(incomplete).toHaveCount(0);
   await expect(
-    page.getByRole("heading", { name: "This folder is empty" }),
+    page.getByRole("heading", { name: "このフォルダは空です" }),
   ).toBeVisible();
 });
 
@@ -717,8 +717,8 @@ test("the file's EXIF and VRChat world fill the shooting data, editable", async 
   await data.getByTestId("edit-location").locator("summary").click();
   await page.getByLabel("緯度").fill("35.7");
   await data.getByTestId("metadata-location").selectOption("city");
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByText(/ に保存しました。/)).toBeVisible();
   await page.reload();
   await expect(data.getByTestId("location-link")).toHaveText("35.7, 139.7447");
   await expect(data.getByTestId("manual-location")).toContainText("手入力");
@@ -751,8 +751,8 @@ test("the file's EXIF and VRChat world fill the shooting data, editable", async 
   );
   // Saving without touching the shooting data keeps it as read.
   await addTags(page, "cat");
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByText(/ に保存しました。/)).toBeVisible();
   await page.reload();
   await expect(page.getByTestId("world-link")).toHaveText(
     "The Black Cat & Friends",
@@ -833,7 +833,7 @@ test("a scanner's file: スキャン日時, its device, the taken-at by hand, no
   const device = page.locator("#edit-digitizer");
   await expect(device.locator("option:checked")).toHaveText("Scanner");
   await expect(page.locator("#edit-camera option:checked")).toHaveText(
-    "(none)",
+    "(なし)",
   );
 
   // The taken-at from the folder, and no EXIF in its served images.
@@ -842,8 +842,8 @@ test("a scanner's file: スキャン日時, its device, the taken-at by hand, no
   // The scan's levels beside the scan's fields.
   await page.getByTestId("metadata-digitized_at").selectOption("month");
   await page.getByTestId("metadata-digitizer").selectOption("model");
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.getByText(/ に保存しました。/)).toBeVisible();
   await page.reload();
   await expect(page.locator("#edit-taken-at")).toHaveValue("2024-02-01T00:00");
   await expect(page.locator("#media-meta")).toContainText("2024/02/01");
@@ -1001,14 +1001,14 @@ test("drop files whose drag does not list Files until the drop", async ({
   // drop. The drag over an empty folder must still be accepted.
   const dir = `/mock/up-late${browserSuffix()}`;
   await newFolder(page, "/mock", `up-late${browserSuffix()}`);
-  await expect(page.getByText("This folder is empty")).toBeVisible();
+  await expect(page.getByText("このフォルダは空です")).toBeVisible();
   const zone = page.getByTestId("drop-zone");
   const dragging = await page.evaluateHandle(() => {
     const d = new DataTransfer();
     d.setData("text/uri-list", "file:///home/me/late.png");
     return d;
   });
-  const empty = page.getByText("This folder is empty");
+  const empty = page.getByText("このフォルダは空です");
   await empty.dispatchEvent("dragenter", { dataTransfer: dragging });
   await expect(zone).toContainText(`ここにドロップして ${dir} にアップロード`);
   const accepted = await empty.evaluate((el, d) => {
@@ -1050,13 +1050,13 @@ test("drop files whose drag does not list Files until the drop", async ({
     );
     await zone.dispatchEvent("drop", { dataTransfer: text });
     const toast = page.getByText(
-      "ファイルを読み込めませんでした。「Upload」から選んでください",
+      "ファイルを読み込めませんでした。「アップロード」から選んでください",
     );
     await expect(toast).toBeVisible();
     await warned;
     await expect(zone).not.toContainText("ここにドロップして");
     await expect(rows(page)).toHaveCount(0);
-    await page.getByRole("button", { name: "Dismiss" }).click();
+    await page.getByRole("button", { name: "閉じる", exact: true }).click();
     await expect(toast).toBeHidden();
   }
 });
@@ -1112,7 +1112,7 @@ test("drop files on a folder to upload them into it", async ({ page }) => {
   await expect(rows(page)).toHaveCount(0);
 
   // On a folder in the tree.
-  const tree = page.getByRole("navigation", { name: "Folders" });
+  const tree = page.getByRole("navigation", { name: "フォルダ", exact: true });
   const treeSub = tree.locator(`[data-drop="${parent}/sub"]`);
   const dt2 = await pngTransfer(page, "on-tree.png", seedOf(12));
   await treeSub.dispatchEvent("dragenter", { dataTransfer: dt2 });
@@ -1162,7 +1162,7 @@ test("drop files on a folder to upload them into it", async ({ page }) => {
   // breadcrumb, from inside the subfolder.
   await page.goto(`/media/?view=files&dir=${parent}/sub`);
   const crumb = page
-    .getByRole("navigation", { name: "Folder path" })
+    .getByRole("navigation", { name: "フォルダの場所" })
     .locator(`[data-drop="${parent}"]`);
   const dt4 = await pngTransfer(page, "on-crumb.png", seedOf(14));
   await dropZoneOf(page, `${parent}/sub`);
@@ -1188,7 +1188,7 @@ test.describe("on an iPhone", () => {
     page,
   }) => {
     await page.goto("/media/?view=files&dir=/mock");
-    await expect(page.locator("label", { hasText: /^Upload$/ })).toBeVisible();
+    await expect(page.locator("label", { hasText: /^アップロード$/ })).toBeVisible();
     // The support check has run, and left it hidden.
     const folder = page.getByTestId("upload-folder");
     await expect(folder).toHaveAttribute("data-checked", "");
@@ -1206,7 +1206,7 @@ test.describe("on a phone", () => {
   test("upload photos", async ({ page }) => {
     await newFolder(page, "/mock", "up-phone");
     for (const button of [
-      page.locator("label", { hasText: /^Upload$/ }),
+      page.locator("label", { hasText: /^アップロード$/ }),
       // Android: folders can be picked too.
       page.getByTestId("upload-folder"),
     ]) {

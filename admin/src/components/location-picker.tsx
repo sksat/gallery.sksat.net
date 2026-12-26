@@ -63,7 +63,7 @@ const writePosition = (el: HTMLElement, pos: Position | null) => {
 
 /**
  * The edit page's map of where the photo was taken: a click puts the pin
- * there, the pin can be dragged, and 位置を消す removes it. It only fills
+ * there, the pin can be dragged, and 位置を削除 removes it. It only fills
  * the form's 緯度 / 経度 inputs, and follows them when they are typed in.
  *
  * The inputs are followed from the page's start; MapLibre loads only once
@@ -209,7 +209,7 @@ export const LocationPicker = component$<{
             if (box.value) writePosition(box.value, null);
           }}
         >
-          位置を消す
+          位置を削除
         </button>
       )}
     </div>
