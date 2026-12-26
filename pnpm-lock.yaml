@@ -247,10 +247,10 @@ importers:
         version: 8.5.35
       prettier:
         specifier: ^3.1.0
-        version: 3.10.1
+        version: 3.10.3
       prettier-plugin-tailwindcss:
         specifier: ^0.8.0
-        version: 0.8.1(prettier@3.10.1)
+        version: 0.8.1(prettier@3.10.3)
       tailwindcss:
         specifier: ^4.1.14
         version: 4.3.5
@@ -2395,8 +2395,8 @@ packages:
       prettier-plugin-svelte:
         optional: true
 
-  prettier@3.10.1:
-    resolution: {integrity: sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==}
+  prettier@3.10.3:
+    resolution: {integrity: sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -5207,11 +5207,11 @@ snapshots:
 
   prelude-ls@1.2.1: {}
 
-  prettier-plugin-tailwindcss@0.8.1(prettier@3.10.1):
+  prettier-plugin-tailwindcss@0.8.1(prettier@3.10.3):
     dependencies:
-      prettier: 3.10.1
+      prettier: 3.10.3
 
-  prettier@3.10.1: {}
+  prettier@3.10.3: {}
 
   property-information@7.1.0: {}
 
