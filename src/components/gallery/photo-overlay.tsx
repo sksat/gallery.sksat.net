@@ -2,6 +2,7 @@ import {
   component$,
   useComputed$,
   useSignal,
+  useVisibleTask$,
   type QRL,
 } from "@builder.io/qwik";
 
@@ -50,6 +51,7 @@ interface PhotoOverlayProps {
 export const PhotoOverlay = component$<PhotoOverlayProps>((props) => {
   const backdrop = useSignal<HTMLElement>();
   const box = useSignal<HTMLElement>();
+  const scroller = useSignal<HTMLElement>();
   const neighbors = useComputed$(
     () => props.neighbors ?? { prev: false, next: false },
   );
@@ -84,6 +86,19 @@ export const PhotoOverlay = component$<PhotoOverlayProps>((props) => {
     "--info-top": "calc(var(--photo-h) / 2 - 50dvh)",
   };
 
+  // The photo, its info and its buttons are keyed by photo, so stepping to
+  // the next one starts from its thumbnail with a fresh progress bar. The
+  // elements around them stay (do not key the overlay): a click outside the
+  // photo is lost when its element is replaced between the press and the
+  // release, or while the click's code is loading.
+  const photoKey = typeof props.src === "string" ? props.src : props.src.id;
+  // ...so the scroll to the info (narrow screens) is taken back here.
+  // eslint-disable-next-line qwik/no-use-visible-task
+  useVisibleTask$(({ track }) => {
+    track(() => (typeof props.src === "string" ? props.src : props.src.id));
+    if (scroller.value) scroller.value.scrollTop = 0;
+  });
+
   // The look of the backdrop, photo and progress bar (shared/overlay) is
   // shared with the admin's full-screen preview.
   return (
@@ -104,6 +119,7 @@ export const PhotoOverlay = component$<PhotoOverlayProps>((props) => {
           Wide: at the bottom left, in a band under the photo as tall as the
           row. */}
       <div
+        ref={scroller}
         style={layout}
         class={[
           "absolute inset-0 overflow-y-auto overscroll-contain lg:overflow-hidden",
@@ -118,6 +134,7 @@ export const PhotoOverlay = component$<PhotoOverlayProps>((props) => {
           ]}
         >
           <ProgressiveImage
+            key={photoKey}
             src={props.src}
             boxRef={box}
             boxClass={
@@ -129,6 +146,7 @@ export const PhotoOverlay = component$<PhotoOverlayProps>((props) => {
         </div>
         {hasInfo && (
           <InfoPanel
+            key={`info-${photoKey}`}
             info={i}
             photoId={props.info!.id}
             tagLinks={props.tagLinks ?? []}
@@ -141,7 +159,10 @@ export const PhotoOverlay = component$<PhotoOverlayProps>((props) => {
           which leaves room for them). Only the buttons take clicks (and
           keep them from the overlay, which closes on click); the rest of
           the corner still closes it. */}
-      <div class="pointer-events-none absolute right-3 bottom-3 z-20 flex items-end gap-2 [&>*]:pointer-events-auto">
+      <div
+        key={`buttons-${photoKey}`}
+        class="pointer-events-none absolute right-3 bottom-3 z-20 flex items-end gap-2 [&>*]:pointer-events-auto"
+      >
         {props.detailHref && (
           // Plain <a>: see the note in components/layout/header.tsx.
           <a
