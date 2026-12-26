@@ -21,3 +21,11 @@ allowBuilds:
 overrides:
   # vite-imagetools (via qwik-city) only allows sharp ^0.34 (libvips CVEs).
   "vite-imagetools>sharp": "^0.35.5"
+
+# Qwik City shows the page of whichever navigation answers last, puts a link
+# pressed twice in the address bar before its page is there, and sends an
+# action to the page still loading (so to another photo). The patch keeps
+# the page, its URL and its actions together (e2e/slow-navigation.spec.ts).
+# Without a version: an update it no longer applies to fails to install.
+patchedDependencies:
+  "@builder.io/qwik-city": patches/@builder.io__qwik-city.patch
