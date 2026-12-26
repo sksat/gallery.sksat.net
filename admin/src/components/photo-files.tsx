@@ -22,8 +22,8 @@ type Props = {
   /** The photo's original key: the shown file's thumbnail is the photo's. */
   photoFile: string;
   /**
-   * How the photo is turned (0022). The shown file's thumbnail is turned
-   * by it (and its URL names it); the others are shown as they are.
+   * How the photo is turned (0022): the shown file's thumbnail (the
+   * photo's) is turned by it; each other file's by its own (0023).
    */
   rotation: number;
   platform: MediaPlatform;
@@ -107,8 +107,8 @@ export const PhotoFiles = component$<Props>((props) => {
               >
                 <Thumb
                   file={f.shown ? props.photoFile : f.thumbKey}
-                  exact={!f.shown}
-                  rotation={props.rotation}
+                  photoFile={!f.shown}
+                  rotation={f.shown ? props.rotation : f.rotation}
                   platform={props.platform}
                   imageBase={props.imageBase}
                   variant="list"

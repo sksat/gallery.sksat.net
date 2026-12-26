@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  FILE_SOURCE_SQL,
+  fileSource,
   IMAGE_SOURCE_SQL,
   imageSource,
   PHOTO_OBJECTS_SQL,
@@ -71,6 +73,52 @@ describe("imageSource", () => {
     expect(plan).not.toMatch(/\bSCAN\b|TEMP B-TREE/);
     expect(plan).toMatch(/SEARCH m USING INDEX sqlite_autoindex_media_1/);
     expect(plan).toMatch(/SEARCH dc USING INDEX idx_media_file_source/);
+  });
+});
+
+describe("fileSource", () => {
+  it("is the file itself, turned by its image's own rotation (0023)", async () => {
+    const { raw, db } = setup();
+    const publicId = "2345678923";
+    raw.exec("UPDATE media SET rotation = 90 WHERE id = 1");
+    // The original, and the edit's display copy (following the original).
+    expect(await fileSource(db, "/a.png")).toEqual({
+      storage: "b2",
+      key: "/a.png",
+      publicId,
+      rotation: 90,
+    });
+    expect(await fileSource(db, "/a_lightroom.d.jpg")).toEqual({
+      storage: "b2",
+      key: "/a_lightroom.d.jpg",
+      publicId,
+      rotation: 90,
+    });
+    // Turned while shown: its own; the original keeps its.
+    raw.exec("UPDATE media SET active_file_id = 10 WHERE id = 1");
+    raw.exec("UPDATE media SET rotation = 180 WHERE id = 1");
+    raw.exec("UPDATE media SET active_file_id = NULL WHERE id = 1");
+    expect((await fileSource(db, "/a_lightroom.jpg")).rotation).toBe(180);
+    expect((await fileSource(db, "/a.png")).rotation).toBe(90);
+    // Not a photo's file: itself, unturned.
+    expect(await fileSource(db, "/camera/c/x.png")).toEqual({
+      storage: "b2",
+      key: "/camera/c/x.png",
+      publicId: null,
+      rotation: 0,
+    });
+  });
+
+  it("reads a few index entries", () => {
+    const { raw } = setup();
+    const plan = (
+      raw.prepare(`EXPLAIN QUERY PLAN ${FILE_SOURCE_SQL}`).all("/a.png") as {
+        detail: string;
+      }[]
+    )
+      .map((r) => r.detail)
+      .join("\n");
+    expect(plan).not.toMatch(/\bSCAN\b|TEMP B-TREE/);
   });
 });
 

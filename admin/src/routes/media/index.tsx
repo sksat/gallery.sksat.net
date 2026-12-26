@@ -770,12 +770,15 @@ export const useRestoreRotation = routeAction$(
       .array(
         z.object({
           id: z.number().int().positive(),
-          rotation: z.union([
-            z.literal(0),
-            z.literal(90),
-            z.literal(180),
-            z.literal(270),
-          ]),
+          fileId: z.number().int().positive(),
+          rotation: z
+            .union([
+              z.literal(0),
+              z.literal(90),
+              z.literal(180),
+              z.literal(270),
+            ])
+            .nullable(),
         }),
       )
       .max(MAX_BULK_IDS),

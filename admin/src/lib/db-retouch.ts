@@ -1,4 +1,4 @@
-// A photo's retouched versions (media_file role 'edit', 0013 / 0020): the
+// A photo's retouched versions (media_file role 'edit', 0013 / 0023): the
 // files the edit page lists, which one the public site shows, adding one
 // (a browser-direct upload, like an original) and removing one (to the
 // trash, deleted for good from there). Covered by db-retouch.spec.ts on
@@ -19,6 +19,7 @@ import {
   type XmpSummary,
 } from "./photo-meta";
 import { DISPLAY_CONTENT_TYPE, DISPLAY_DIR, type UploadInit } from "./upload";
+import { rotationOf, type Rotation } from "@shared/resized/rotation";
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
 
@@ -42,6 +43,11 @@ export type PhotoFile = {
   addedAt: string | null;
   /** The file the public site shows. */
   shown: boolean;
+  /**
+   * How it is turned for display (0023): its own rotation, or the
+   * original's while it follows that.
+   */
+  rotation: Rotation;
 };
 
 /**
@@ -58,7 +64,9 @@ export const PHOTO_FILES_SQL = `SELECT f.id, f.role, f.object_key AS key,
      ORDER BY dc.id DESC LIMIT 1) AS display_key,
     f.id = COALESCE(m.active_file_id,
       (SELECT o.id FROM media_file o
-       WHERE o.media_id = m.id AND o.role = 'original')) AS shown
+       WHERE o.media_id = m.id AND o.role = 'original')) AS shown,
+    COALESCE(f.rotation, (SELECT o.rotation FROM media_file o
+       WHERE o.media_id = m.id AND o.role = 'original'), 0) AS rotation
   FROM media m JOIN media_file f ON f.media_id = m.id
   WHERE m.id = ?1 AND f.role IN ('original', 'edit') AND f.status = 'ready'
     AND f.storage = 'b2' AND f.trashed_at IS NULL
@@ -75,6 +83,7 @@ type FileRow = {
   added_at: string | null;
   display_key: string | null;
   shown: number;
+  rotation: number;
 };
 
 const parseSummary = (raw: string | null): XmpSummary | null => {
@@ -104,6 +113,7 @@ export const listPhotoFiles = async (
     xmpSummary: parseSummary(r.xmp_summary),
     addedAt: r.added_at,
     shown: r.shown === 1,
+    rotation: rotationOf(r.rotation),
   }));
 };
 
@@ -117,7 +127,7 @@ export class FileChangeError extends Error {
 
 /**
  * Show `fileId` (an original or a ready edit of the photo, not removed;
- * the trigger of 0020 checks it) on the public site. The original is
+ * the trigger of 0023 checks it) on the public site. The original is
  * stored as NULL. Returns the file shown before, for undo (null = the
  * original). The image Worker resizes the new file (its copies are made
  * again, 0018's trigger), and the API answers change (its size), so the
@@ -166,7 +176,7 @@ export const setShownFile = async (
 /**
  * Remove an edit of the photo (it goes to the trash; its object stays
  * until it is deleted for good there). Not the file the photo shows (the
- * trigger of 0020 refuses it). Nothing public changes. False when there
+ * trigger of 0023 refuses it). Nothing public changes. False when there
  * was no such edit.
  */
 export const trashEdit = async (

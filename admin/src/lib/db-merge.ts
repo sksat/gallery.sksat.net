@@ -1,4 +1,4 @@
-// Merging a photo that is a retouch of another into it (0020): the retouch
+// Merging a photo that is a retouch of another into it (0023): the retouch
 // photo's files become retouched versions (media_file role 'edit') of the
 // other photo, its row goes away and its public id becomes an alias
 // (media_alias) that the public site redirects to the merged photo. The
@@ -143,6 +143,8 @@ const FILE_COLUMNS = [
   "uploaded_at",
   "created_at",
   "trashed_at",
+  // An image's own rotation (0023; NULL: an edit following its original).
+  "rotation",
 ] as const;
 
 /** Files ordered so that each comes after the file it was made from. */
@@ -328,8 +330,19 @@ export const mergePhotos = async (
   const keyOf = new Map(
     fromFiles.map((f) => [f.id as number, String(f.object_key)]),
   );
-  const moved = sourcesFirst(fromFiles).map((f) =>
+  // Its images were seen turned their own way: each keeps that as its own
+  // rotation (an edit that followed its original takes the original's).
+  const ownRotation = (f: Row): number | null =>
     f.role === "original"
+      ? ((f.rotation as number | null) ?? 0)
+      : f.role === "edit"
+        ? ((f.rotation as number | null) ??
+          (original.rotation as number | null) ??
+          0)
+        : null;
+  const moved = sourcesFirst(fromFiles).map((row) => {
+    const f: Row = { ...row, rotation: ownRotation(row) };
+    return f.role === "original"
       ? insertFile(
           db,
           f,
@@ -349,8 +362,8 @@ export const mergePhotos = async (
             ? null
             : (keyOf.get(f.source_file_id as number) ?? null),
           false,
-        ),
-  );
+        );
+  });
   await db.batch([
     // The retouch photo, with its files (ON DELETE CASCADE); what was
     // merged into it earlier now leads to the merged photo.
@@ -558,8 +571,9 @@ export const unmergePhoto = async (
       .bind(...cols.map((c) => photo[c] ?? null)),
     db
       .prepare(
+        // Its own rotation too (the photo row brought the shown image's).
         `UPDATE media_file SET mime_type = ?2, creator_tool = ?3, xmp_summary = ?4,
-           created_at = ?5, metadata_read_at = ?6
+           created_at = ?5, metadata_read_at = ?6, rotation = COALESCE(?7, rotation)
          WHERE media_id = (SELECT id FROM media WHERE public_id = ?1) AND role = 'original'`,
       )
       .bind(
@@ -569,6 +583,7 @@ export const unmergePhoto = async (
         original.xmp_summary ?? null,
         original.created_at ?? null,
         original.metadata_read_at ?? null,
+        original.rotation ?? null,
       ),
     ...others,
     db

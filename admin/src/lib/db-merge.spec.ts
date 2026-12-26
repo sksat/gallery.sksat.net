@@ -172,6 +172,77 @@ describe("mergePhotos", () => {
     });
   });
 
+  describe("each image's rotation (0023)", () => {
+    const own = (raw: ReturnType<typeof migratedSqlite>) =>
+      raw
+        .prepare(
+          `SELECT media_id, role, object_key AS key, rotation FROM media_file
+           WHERE role IN ('original', 'edit') ORDER BY media_id, role = 'edit', id`,
+        )
+        .all();
+    const turned = (raw: ReturnType<typeof migratedSqlite>, id: number) =>
+      (photo(raw, id) as { rotation: number }).rotation;
+
+    it("keeps the rotation the retouch was seen at, 0 too, and both back on undo", async () => {
+      const { raw, db } = setup();
+      // The original turned (its photo shows it), the retouch not.
+      raw.exec("UPDATE media SET rotation = 90 WHERE id = 1");
+      const before = own(raw);
+      await mergePhotos(db, { into: 1, from: 2, show: true });
+      expect(own(raw)).toEqual([
+        { media_id: 1, role: "original", key: A, rotation: 90 },
+        // Its own 0, not following the original's 90.
+        { media_id: 1, role: "edit", key: B, rotation: 0 },
+        { media_id: 3, role: "original", key: "/x/other.png", rotation: 0 },
+      ]);
+      expect(turned(raw, 1)).toBe(0);
+      // Not shown: the photo is shown as before.
+      await unmergePhoto(db, "3456789234");
+      expect(own(raw)).toEqual(before);
+      expect(turned(raw, 1)).toBe(90);
+      expect(turned(raw, 2)).toBe(0);
+    });
+
+    it("brings a retouch's own edits with their rotations, and back exactly", async () => {
+      const { raw, db } = setup();
+      raw.exec(`
+        UPDATE media SET rotation = 90 WHERE id = 1;
+        UPDATE media SET rotation = 270 WHERE id = 2;
+        INSERT INTO media_file (id, media_id, role, object_key, source_file_id, status) VALUES
+          (60, 2, 'edit', '/x/b_follow.jpg',
+           (SELECT id FROM media_file WHERE media_id = 2 AND role = 'original'), 'ready'),
+          (61, 2, 'edit', '/x/b_own.jpg',
+           (SELECT id FROM media_file WHERE media_id = 2 AND role = 'original'), 'ready');
+        UPDATE media_file SET rotation = 180 WHERE id = 61;
+        UPDATE media SET active_file_id = 61 WHERE id = 2;`);
+      expect(turned(raw, 2)).toBe(180);
+      const before = own(raw);
+      const beforePhoto = photo(raw, 2);
+      await mergePhotos(db, { into: 1, from: 2, show: false });
+      expect(
+        (own(raw) as { media_id: number; key: string; rotation: number }[])
+          .filter((f) => f.media_id === 1)
+          .map((f) => [f.key, f.rotation]),
+      ).toEqual([
+        [A, 90],
+        [B, 270],
+        // The one that followed its original takes that rotation.
+        ["/x/b_follow.jpg", 270],
+        ["/x/b_own.jpg", 180],
+      ]);
+      expect(turned(raw, 1)).toBe(90);
+      await unmergePhoto(db, "3456789234");
+      expect(own(raw)).toEqual(before);
+      // (Its files come back with new ids.)
+      const same = { updated_at: null, resized_at: null, active_file_id: null };
+      expect({ ...photo(raw, 2), ...same }).toEqual({ ...beforePhoto, ...same });
+      expect((await listPhotoFiles(db, 2)).find((f) => f.shown)?.key).toBe(
+        "/x/b_own.jpg",
+      );
+      expect(turned(raw, 1)).toBe(90);
+    });
+  });
+
   it("never makes the original more visible unless asked", async () => {
     const { raw, db } = setup();
     // 2 (public) into 1 (private): stays private, but shows the retouch.

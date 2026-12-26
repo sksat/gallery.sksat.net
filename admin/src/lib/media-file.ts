@@ -76,6 +76,47 @@ export const imageSource = async (
 };
 
 /**
+ * One file of a photo `?1` (an original, an edit or the display copy of
+ * one; by the UNIQUE (storage, object_key) index), with its photo's
+ * public id and the rotation of its image (0023: that image's own, else
+ * the original's).
+ */
+export const FILE_SOURCE_SQL = `SELECT k.storage, k.object_key AS key,
+    m.public_id, COALESCE(f.rotation, o.rotation, 0) AS rotation
+  FROM media_file k
+  JOIN media_file f ON f.id = CASE WHEN k.role = 'display'
+    THEN k.source_file_id ELSE k.id END AND f.media_id = k.media_id
+  JOIN media m ON m.id = k.media_id
+  LEFT JOIN media_file o ON o.media_id = k.media_id AND o.role = 'original'
+  WHERE k.storage = 'b2' AND k.object_key = ?1
+    AND k.role IN ('original', 'edit', 'display')`;
+
+/**
+ * The object for a thumbnail of one file of a photo as itself (the edit
+ * page's files card), turned by its image's own rotation; any other key
+ * is itself, unturned, with no public id.
+ */
+export const fileSource = async (
+  db: D1Database,
+  file: string,
+): Promise<ImageSource> => {
+  const row = await db.prepare(FILE_SOURCE_SQL).bind(file).first<{
+    storage: string;
+    key: string;
+    public_id: string;
+    rotation: number;
+  }>();
+  return row
+    ? {
+        storage: "b2",
+        key: row.key,
+        publicId: row.public_id,
+        rotation: rotationOf(row.rotation),
+      }
+    : { storage: "b2", key: file, publicId: null, rotation: 0 };
+};
+
+/**
  * Every stored object of the photos `ids` (each of their files, any role
  * or status), with whether it is also a camera picture (that object stays:
  * the camera page still shows it).

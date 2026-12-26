@@ -79,7 +79,7 @@ describe("listPhotoFiles", () => {
 });
 
 describe("setShownFile", () => {
-  it("keeps the photo's rotation (0022) and has its copies made again", async () => {
+  it("shows each image at its own rotation (0023) and has its copies made again", async () => {
     const { raw, db } = setup();
     raw.exec(
       "UPDATE media SET rotation = 90 WHERE id = 1; UPDATE media SET resized_at = '2026-01-03T00:00:00.000Z' WHERE id = 1",
@@ -88,16 +88,24 @@ describe("setShownFile", () => {
       raw
         .prepare("SELECT rotation, resized_at FROM media WHERE id = 1")
         .get();
+    const rotations = async () =>
+      (await listPhotoFiles(db, 1)).map((f) => f.rotation);
     const original = (await listPhotoFiles(db, 1))[0].id;
-    await setShownFile(db, 1, 10);
-    // The retouched image is shown turned as the original was; its copies
+    // The retouched image follows the original's rotation; its copies
     // (under its own key, resizedKey) are made again.
+    expect(await rotations()).toEqual([90, 90]);
+    await setShownFile(db, 1, 10);
     expect(state()).toEqual({ rotation: 90, resized_at: null });
+    // Turned while shown: its own.
+    raw.exec("UPDATE media SET rotation = 180 WHERE id = 1");
+    expect(await rotations()).toEqual([90, 180]);
     raw.exec(
       "UPDATE media SET resized_at = '2026-01-04T00:00:00.000Z' WHERE id = 1",
     );
     await setShownFile(db, 1, original);
     expect(state()).toEqual({ rotation: 90, resized_at: null });
+    await setShownFile(db, 1, 10);
+    expect(state()).toEqual({ rotation: 180, resized_at: null });
   });
 
   it("shows an edit, bumps the content version, and goes back to the original as NULL", async () => {
@@ -296,6 +304,12 @@ describe("uploading an edit", () => {
       "/r/a_lightroom.jpg",
       "/r/a_DxO.jpg",
     ]);
+    // Added, not shown: the public site keeps the original (and it
+    // follows the original's rotation).
+    expect((await listPhotoFiles(db, 1)).at(-1)).toMatchObject({
+      shown: false,
+      rotation: 0,
+    });
     expect(version(raw)).toBeNull();
     // Once there, the same bytes are the photo's already.
     expect(await initEditUpload(db, 1, init())).toEqual({

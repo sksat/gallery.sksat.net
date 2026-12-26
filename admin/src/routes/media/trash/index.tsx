@@ -49,7 +49,7 @@ type TrashResult =
   | {
       kind: "ok";
       rows: TrashedPhoto[];
-      /** Retouched versions taken off their photos (0020). */
+      /** Retouched versions taken off their photos (0023). */
       edits: TrashedEdit[];
       bytes: number;
       imageBase: string | null;

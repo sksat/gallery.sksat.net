@@ -58,7 +58,7 @@ describe("the pixel size (0016)", () => {
 });
 
 describe("the rotation (0022) while an edit is shown", () => {
-  it("stays the photo's: the edit is turned as the original was", async () => {
+  it("is the shown image's (0023): the original's until the edit has its own", async () => {
     const { raw, db } = setup();
     raw.exec(
       "UPDATE media SET width = 3000, height = 4000, rotation = 90 WHERE id = 1",
@@ -69,7 +69,8 @@ describe("the rotation (0022) while an edit is shown", () => {
       rotation: 90,
     });
     raw.exec("UPDATE media SET active_file_id = 11 WHERE id = 1");
-    // Its size is unknown (the edit may be cropped), its rotation is not.
+    // Its size is unknown (the edit may be cropped); it follows the
+    // original's rotation.
     expect((await listPublicMedia(db))[0]).toMatchObject({
       width: null,
       height: null,
@@ -79,10 +80,22 @@ describe("the rotation (0022) while an edit is shown", () => {
       rotation: 90,
       source: { storage: "b2", key: "/a_ON1.png" },
     });
+    // Turned while shown: its own; the original keeps its.
+    raw.exec("UPDATE media SET rotation = 0 WHERE id = 1");
+    expect(await getPhotoForImage(db, "aaaaaaaaa2")).toMatchObject({
+      rotation: 0,
+      source: { key: "/a_ON1.png" },
+    });
     raw.exec("UPDATE media SET active_file_id = NULL WHERE id = 1");
     expect(await getPhotoForImage(db, "aaaaaaaaa2")).toMatchObject({
       rotation: 90,
       source: { key: "/a.d.jpg" },
+    });
+    // Another edit, following the original.
+    raw.exec("UPDATE media SET active_file_id = 10 WHERE id = 1");
+    expect(await getPhotoForImage(db, "aaaaaaaaa2")).toMatchObject({
+      rotation: 90,
+      source: { key: "/a_lightroom.d2.jpg" },
     });
   });
 });

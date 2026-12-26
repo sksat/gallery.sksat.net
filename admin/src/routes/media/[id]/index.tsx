@@ -158,7 +158,7 @@ type MediaLoaderResult =
       inheritedTags: string[];
       /** Every tag its camera passes on (0011). */
       cameraTags: string[];
-      /** Its original and retouched versions (0013 / 0020). */
+      /** Its original and retouched versions (0013 / 0023). */
       files: PhotoFile[];
       /** Retouched versions whose upload never completed. */
       incompleteEdits: { id: number; key: string; size: number | null }[];
@@ -651,27 +651,34 @@ export const useRotatePhoto = routeAction$(
     const [previous] = await rotatePhotos(getDB(platform), [id], data.by);
     if (!previous) return fail(404, { message: "回転できませんでした" });
     await makeTurnedCopies(platform, request, [id]);
-    return { ok: true, previous: previous.rotation, by: data.by };
+    return {
+      ok: true,
+      previous: { fileId: previous.fileId, rotation: previous.rotation },
+      by: data.by,
+    };
   },
   zod$({ by: z.union([z.literal(-90), z.literal(90)]) }),
 );
 
-/** Undo of a turn: the rotation the photo had. */
+/**
+ * Undo of a turn: the rotation the image it turned had (null: following
+ * the original again).
+ */
 export const useUndoRotation = routeAction$(
   async (data, { platform, params, request, fail }) => {
     const id = actionId(params.id);
     if (id === null) return fail(400, { message: "ID が正しくありません" });
-    await restoreRotations(getDB(platform), [{ id, rotation: data.rotation }]);
+    await restoreRotations(getDB(platform), [
+      { id, fileId: data.fileId, rotation: data.rotation },
+    ]);
     await makeTurnedCopies(platform, request, [id]);
     return { ok: true };
   },
   zod$({
-    rotation: z.union([
-      z.literal(0),
-      z.literal(90),
-      z.literal(180),
-      z.literal(270),
-    ]),
+    fileId: z.number().int().positive(),
+    rotation: z
+      .union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])
+      .nullable(),
   }),
 );
 
@@ -1206,7 +1213,10 @@ export default component$(() => {
   const rotate = useRotatePhoto();
   const undoRotation = useUndoRotation();
   /** The rotation before the last turn, for the toast's 元に戻す. */
-  const lastTurn = useSignal<Rotation | null>(null);
+  const lastTurn = useSignal<{
+    fileId: number;
+    rotation: Rotation | null;
+  } | null>(null);
   useTask$(({ track }) => {
     const v = track(() => rotate.value);
     if (!v) return;
@@ -1377,7 +1387,7 @@ export default component$(() => {
     const turn = lastTurn.value;
     if (turn !== null) {
       lastTurn.value = null;
-      await undoRotation.submit({ rotation: turn });
+      await undoRotation.submit(turn);
       return;
     }
     const moves = lastMove.value;

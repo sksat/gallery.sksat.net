@@ -5,6 +5,12 @@
 // a trigger has the photo's resized copies made again, turned. Each write
 // bumps the API's content version (it reports the size turned) in the
 // same D1 batch.
+//
+// A turn turns the image the photo shows (0023: each image has its own
+// rotation, a retouched one following the original's until it is turned
+// itself). It writes media.rotation, and 0023's triggers keep that image's
+// own rotation the same; the undo writes that image's rotation back, NULL
+// included, and the triggers bring media.rotation along.
 
 import { rotationOf, type Rotation } from "@shared/resized/rotation";
 import { contentVersionStatement } from "./last-good";
@@ -15,8 +21,15 @@ export type Turn = -90 | 90 | 180;
 
 export const TURNS: readonly Turn[] = [-90, 90, 180];
 
-/** A photo's rotation before a turn. */
-export type PreviousRotation = { id: number; rotation: Rotation };
+/**
+ * A photo before a turn: the image it showed (media_file.id) and that
+ * image's own rotation (null: a retouched image following the original).
+ */
+export type PreviousRotation = {
+  id: number;
+  fileId: number;
+  rotation: Rotation | null;
+};
 
 /**
  * Turn the live photos `ids` by `by` degrees clockwise, each from its own
@@ -29,12 +42,20 @@ export const rotatePhotos = async (
 ): Promise<PreviousRotation[]> => {
   if (ids.length === 0) return [];
   const json = JSON.stringify(ids);
-  const [before] = await db.batch<{ id: number; rotation: number }>([
+  const [before] = await db.batch<{
+    id: number;
+    file_id: number;
+    rotation: number | null;
+  }>([
     db
       .prepare(
-        `SELECT id, rotation FROM media
-         WHERE id IN (SELECT value FROM json_each(?1)) AND ${LIVE_PHOTO}
-         ORDER BY id`,
+        `SELECT p.id, f.id AS file_id, f.rotation
+         FROM (SELECT id, active_file_id FROM media
+               WHERE id IN (SELECT value FROM json_each(?1)) AND ${LIVE_PHOTO}) p
+         JOIN media_file f ON f.id = COALESCE(p.active_file_id,
+           (SELECT o.id FROM media_file o
+            WHERE o.media_id = p.id AND o.role = 'original'))
+         ORDER BY p.id`,
       )
       .bind(json),
     db
@@ -48,26 +69,49 @@ export const rotatePhotos = async (
   ]);
   return (before.results ?? []).map((r) => ({
     id: r.id,
-    rotation: rotationOf(r.rotation),
+    fileId: r.file_id,
+    rotation: r.rotation === null ? null : rotationOf(r.rotation),
   }));
 };
 
-/** Undo of rotatePhotos: each photo back to its rotation. */
+/**
+ * Undo of rotatePhotos: each image back to its own rotation (also when
+ * the photo shows another one by now).
+ */
 export const restoreRotations = async (
   db: D1Database,
   previous: readonly PreviousRotation[],
 ): Promise<void> => {
   if (previous.length === 0) return;
+  // One statement per rotation (at most five), each reading its lists
+  // once: a file only of the photo it was given with (`<photo>:<file>`),
+  // and an original never to NULL (only an edit follows another).
+  const byRotation = new Map<Rotation | null, PreviousRotation[]>();
+  for (const p of previous) {
+    byRotation.set(p.rotation, [...(byRotation.get(p.rotation) ?? []), p]);
+  }
   await db.batch([
+    ...[...byRotation].map(([rotation, group]) =>
+      db
+        .prepare(
+          `UPDATE media_file SET rotation = ?3
+           WHERE id IN (SELECT value FROM json_each(?1))
+             AND (media_id || ':' || id) IN (SELECT value FROM json_each(?2))
+             AND role IN ('original', 'edit')
+             AND (?3 IS NOT NULL OR role = 'edit')`,
+        )
+        .bind(
+          JSON.stringify(group.map((p) => p.fileId)),
+          JSON.stringify(group.map((p) => `${p.id}:${p.fileId}`)),
+          rotation,
+        ),
+    ),
     db
       .prepare(
-        `UPDATE media SET
-           rotation = (SELECT json_extract(value, '$[1]') FROM json_each(?1)
-                       WHERE json_extract(value, '$[0]') = media.id),
-           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-         WHERE id IN (SELECT json_extract(value, '$[0]') FROM json_each(?1))`,
+        `UPDATE media SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+         WHERE id IN (SELECT value FROM json_each(?1))`,
       )
-      .bind(JSON.stringify(previous.map((p) => [p.id, p.rotation]))),
+      .bind(JSON.stringify(previous.map((p) => p.id))),
     contentVersionStatement(db),
   ]);
 };

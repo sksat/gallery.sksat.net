@@ -547,7 +547,7 @@ export const MEDIA_BY_ID_SQL = `${MEDIA_SELECT} WHERE m.public_id = ? AND ${VIEW
 export const IMAGE_BY_ID_SQL = `${MEDIA_SELECT_WITH_SOURCE} WHERE m.public_id = ? AND ${VIEWABLE}`;
 
 /**
- * A photo merged into another one (admin migration 0020): its public id is
+ * A photo merged into another one (admin migration 0023): its public id is
  * an alias of that photo, which is answered for it while that one may be
  * opened (the gallery redirects to its own URL), if the merged photo could
  * be opened itself when it was merged (`redirect`). By the alias's primary
