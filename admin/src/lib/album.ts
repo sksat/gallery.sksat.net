@@ -133,27 +133,32 @@ export const dropIndex = (
   return x > (r.left + r.right) / 2 ? best + 1 : best;
 };
 
-/** Sent back by the browser to undo a change (db-album.ts undoAlbum). */
+/**
+ * Sent back by the browser to undo a change (db-album.ts undoAlbum). `at`:
+ * the album's updated_at after the change. Where an undo would throw away
+ * what was done since (in another tab), it does nothing if that moved on.
+ */
 export type AlbumUndo =
   /** Photos added: taken out again. */
   | { kind: "add"; albumId: number; ids: number[] }
   /** Photos taken out: back at their places. */
   | { kind: "remove"; albumId: number; rows: AlbumMediaRow[] }
   /** An album made (with its photos): gone again. */
-  | { kind: "create"; albumId: number }
+  | { kind: "create"; albumId: number; at: string }
   /** An album deleted: back with its id, its URL and its photos. */
   | { kind: "delete"; album: AlbumSnapshot }
   /** Its order: the sort and every position before. */
   | {
       kind: "order";
       albumId: number;
+      at: string;
       sort: "taken" | "manual";
       positions: [number, number | null][];
     }
-  /** Its title, description, visibility or cover. */
-  | { kind: "edit"; albumId: number; before: AlbumEdit }
+  /** Its title, description, visibility or cover, and what they became. */
+  | { kind: "edit"; albumId: number; before: AlbumEdit; after: AlbumEdit }
   /** An album made from a tag: gone, and the tag back on its photos. */
-  | { kind: "from-tag"; albumId: number; tag: TagSnapshot };
+  | { kind: "from-tag"; albumId: number; at: string; tag: TagSnapshot };
 
 export type AlbumMediaRow = {
   id: number;
@@ -183,8 +188,10 @@ export type AlbumSnapshot = {
 
 export type TagSnapshot = {
   name: string;
+  /** Whether it was public (a tag without a row is private). */
+  public: boolean;
   /** Its row, when it was deleted. */
-  row: { id: number; public: boolean; createdAt: string } | null;
+  row: { id: number; createdAt: string } | null;
   /** The photos it was taken off: id, and where in their tags it was. */
   photos: [number, number][];
 };

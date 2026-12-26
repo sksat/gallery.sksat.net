@@ -188,10 +188,10 @@ describe("undo", () => {
     await moveInAlbum(db, id, [3], 1);
     await editAlbum(db, id, { coverId: 2, description: "d" });
 
-    await undoes(s, async () => ({
-      kind: "create",
-      albumId: (await createAlbum(db, { title: "B", ids: [1] })).id,
-    }));
+    await undoes(
+      s,
+      async () => (await createAlbum(db, { title: "B", ids: [1] })).undo,
+    );
     await undoes(s, async () => ({
       kind: "add",
       albumId: id,
@@ -204,20 +204,72 @@ describe("undo", () => {
     }));
     await undoes(s, async () => (await moveInAlbum(db, id, [1, 2], 3))!);
     await undoes(s, () => sortAlbumByTaken(db, id));
-    await undoes(s, async () => ({
-      kind: "edit",
-      albumId: id,
-      before: (await editAlbum(db, id, {
-        title: "T",
-        description: null,
-        visibility: "public",
-        coverId: null,
-      }))!,
-    }));
+    await undoes(
+      s,
+      async () =>
+        (await editAlbum(db, id, {
+          title: "T",
+          description: null,
+          visibility: "public",
+          coverId: null,
+        }))!,
+    );
     await undoes(s, async () => ({
       kind: "delete",
       album: (await deleteAlbum(db, id))!,
     }));
+  });
+});
+
+describe("an undo after a later change (another tab)", () => {
+  const later = "UPDATE album SET updated_at = '2030-01-01T00:00:00.000Z'";
+
+  it("takes back only the fields that are still as it left them", async () => {
+    const { db } = setup();
+    const { id } = await createAlbum(db, { title: "A" });
+    const undo = (await editAlbum(db, id, {
+      title: "B",
+      visibility: "public",
+    }))!;
+    await editAlbum(db, id, { title: "C" });
+    expect(await undoAlbum(db, undo)).toEqual({ ok: true });
+    expect(await getAlbum(db, id)).toMatchObject({
+      title: "C",
+      visibility: "private",
+    });
+    // Nothing of it is left to take back.
+    expect(await undoAlbum(db, undo)).toMatchObject({ ok: false });
+  });
+
+  it("does not delete an album that was edited since", async () => {
+    const { raw, db } = setup();
+    const { id, undo } = await createAlbum(db, { title: "A", ids: [1] });
+    raw.exec(later);
+    expect(await undoAlbum(db, undo)).toMatchObject({ ok: false });
+    expect(await getAlbum(db, id)).not.toBeNull();
+    const t = await fromTag(db, "trip");
+    raw.exec(later);
+    expect(await undoAlbum(db, t.undo)).toMatchObject({ ok: false });
+    expect(await getAlbum(db, t.id)).not.toBeNull();
+  });
+
+  it("does not undo a move over a later one", async () => {
+    const { raw, db } = setup();
+    const { id } = await createAlbum(db, { title: "A", ids: [1, 2, 3] });
+    const undo = (await moveInAlbum(db, id, [3], 1))!;
+    raw.exec(later);
+    expect(await undoAlbum(db, undo)).toMatchObject({ ok: false });
+    expect(await order(db, id)).toEqual([3, 1, 2]);
+  });
+
+  it("does not put a private tag's photos on a public tag of its name", async () => {
+    const { raw, db } = setup();
+    const { undo } = await fromTag(db, "memo");
+    raw.exec("DELETE FROM tag WHERE name = 'memo'");
+    raw.exec("INSERT INTO tag (name, public) VALUES ('memo', 1)");
+    const before = snapshot(raw);
+    expect(await undoAlbum(db, undo)).toMatchObject({ ok: false });
+    expect(snapshot(raw)).toEqual(before);
   });
 });
 

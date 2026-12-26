@@ -344,7 +344,7 @@ export const createAlbum = async (
     ids?: readonly number[];
   },
   publicId = generatePublicId(),
-): Promise<{ id: number; added: number }> => {
+): Promise<{ id: number; added: number; undo: AlbumUndo }> => {
   const [, added, row] = await db.batch<unknown>([
     db
       .prepare(
@@ -352,12 +352,16 @@ export const createAlbum = async (
       )
       .bind(publicId, input.title, input.visibility ?? "private"),
     addPhotos(db, input.ids ?? [], { publicId }),
-    db.prepare("SELECT id FROM album WHERE public_id = ?").bind(publicId),
+    db
+      .prepare("SELECT id, updated_at AS at FROM album WHERE public_id = ?")
+      .bind(publicId),
     contentVersionStatement(db),
   ]);
+  const { id, at } = (row.results ?? [])[0] as { id: number; at: string };
   return {
-    id: ((row.results ?? [])[0] as { id: number }).id,
+    id,
     added: mediaIds(added).length,
+    undo: { kind: "create", albumId: id, at },
   };
 };
 
@@ -426,12 +430,12 @@ const EDIT_COLUMNS = {
 
 const EDIT_KEYS = Object.keys(EDIT_COLUMNS) as (keyof AlbumEdit)[];
 
-/** Change an album's own fields; what the changed ones were, or null. */
+/** Change an album's own fields; null when there is no such album. */
 export const editAlbum = async (
   db: D1Database,
   albumId: number,
   edit: AlbumEdit,
-): Promise<AlbumEdit | null> => {
+): Promise<Extract<AlbumUndo, { kind: "edit" }> | null> => {
   const row = await db
     .prepare("SELECT * FROM album WHERE id = ?")
     .bind(albumId)
@@ -451,7 +455,12 @@ export const editAlbum = async (
       contentVersionStatement(db),
     ]);
   }
-  return Object.fromEntries(keys.map((k) => [k, row[EDIT_COLUMNS[k]]]));
+  return {
+    kind: "edit",
+    albumId,
+    before: Object.fromEntries(keys.map((k) => [k, row[EDIT_COLUMNS[k]]])),
+    after: Object.fromEntries(keys.map((k) => [k, edit[k]])),
+  };
 };
 
 /**
@@ -484,6 +493,14 @@ const setSort = (
          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?1`,
     )
     .bind(albumId, sort);
+
+const updatedAt = async (db: D1Database, albumId: number): Promise<string> =>
+  (
+    await db
+      .prepare("SELECT updated_at AS at FROM album WHERE id = ?")
+      .bind(albumId)
+      .first<{ at: string }>()
+  )?.at ?? "";
 
 type OrderUndo = Extract<AlbumUndo, { kind: "order" }>;
 
@@ -527,6 +544,7 @@ export const moveInAlbum = async (
   return {
     kind: "order",
     albumId,
+    at: await updatedAt(db, albumId),
     sort: album.sort,
     positions: changes.map(([id]) => [id, was.get(id) ?? null]),
   };
@@ -542,7 +560,13 @@ export const sortAlbumByTaken = async (
     .bind(albumId)
     .first<{ sort: AlbumSort }>();
   await db.batch([setSort(db, albumId, "taken"), contentVersionStatement(db)]);
-  return { kind: "order", albumId, sort: row?.sort ?? "taken", positions: [] };
+  return {
+    kind: "order",
+    albumId,
+    at: await updatedAt(db, albumId),
+    sort: row?.sort ?? "taken",
+    positions: [],
+  };
 };
 
 /** Delete an album (its photos stay); all of it, for the undo. */
@@ -799,9 +823,9 @@ export const albumFromTag = async (
   stmts.push(contentVersionStatement(db));
   if (!(await commit(db, stmts))) return { ok: false, error: CONFLICT.error };
   const album = await db
-    .prepare("SELECT id FROM album WHERE public_id = ?")
+    .prepare("SELECT id, updated_at AS at FROM album WHERE public_id = ?")
     .bind(publicId)
-    .first<{ id: number }>();
+    .first<{ id: number; at: string }>();
   if (!album) return { ok: false, error: CONFLICT.error };
   return {
     ok: true,
@@ -810,12 +834,13 @@ export const albumFromTag = async (
     undo: {
       kind: "from-tag",
       albumId: album.id,
+      at: album.at,
       tag: {
         name: tag,
+        public: isPublic,
         row: dropRow
           ? {
               id: dropRow.id,
-              public: dropRow.public === 1,
               createdAt: dropRow.created_at,
             }
           : null,
@@ -825,12 +850,42 @@ export const albumFromTag = async (
   };
 };
 
-/** The tag back on the photos it was taken off, and its row. */
+/** Fails the batch (`commit`) where `condition` does not hold. */
+const must = (
+  db: D1Database,
+  condition: string,
+  ...args: unknown[]
+): D1PreparedStatement =>
+  db
+    .prepare(`SELECT json(CASE WHEN ${condition} THEN '0' ELSE '!' END) AS ok`)
+    .bind(...args);
+
+/** The album is as the change being undone left it. */
+const untouched = (db: D1Database, u: { albumId: number; at: string }) =>
+  must(
+    db,
+    "EXISTS (SELECT 1 FROM album WHERE id = ?1 AND updated_at = ?2)",
+    u.albumId,
+    u.at,
+  );
+
+/**
+ * The tag back on the photos it was taken off, and its row. Not when the
+ * tag was made again, or changed, to be public where it was private (or the
+ * other way): the undo must not publish what was not.
+ */
 const restoreTag = async (
   db: D1Database,
   t: TagSnapshot,
 ): Promise<D1PreparedStatement[]> => {
-  const stmts: D1PreparedStatement[] = [];
+  const stmts: D1PreparedStatement[] = [
+    must(
+      db,
+      "NOT EXISTS (SELECT 1 FROM tag WHERE name = ?1 AND public <> ?2)",
+      t.name,
+      t.public ? 1 : 0,
+    ),
+  ];
   if (t.row) {
     stmts.push(
       // (Made again meanwhile: that one stays.)
@@ -839,7 +894,7 @@ const restoreTag = async (
           `INSERT INTO tag (id, name, public, created_at) VALUES (?1, ?2, ?3, ?4)
            ON CONFLICT DO NOTHING`,
         )
-        .bind(t.row.id, t.name, t.row.public ? 1 : 0, t.row.createdAt),
+        .bind(t.row.id, t.name, t.public ? 1 : 0, t.row.createdAt),
     );
   }
   if (t.photos.length === 0) return stmts;
@@ -883,16 +938,29 @@ export const undoAlbum = async (
     return { ok: true };
   }
   if (u.kind === "edit") {
-    return (await editAlbum(db, u.albumId, u.before))
-      ? { ok: true }
-      : { ok: false, error: "アルバムがありません" };
+    const row = await db
+      .prepare("SELECT * FROM album WHERE id = ?")
+      .bind(u.albumId)
+      .first<AlbumRow>();
+    if (!row) return { ok: false, error: "アルバムがありません" };
+    // A field changed again since keeps the later value.
+    const keys = EDIT_KEYS.filter(
+      (k) => k in u.before && row[EDIT_COLUMNS[k]] === u.after[k],
+    );
+    if (keys.length === 0) return { ok: false, error: CONFLICT.error };
+    await editAlbum(
+      db,
+      u.albumId,
+      Object.fromEntries(keys.map((k) => [k, u.before[k]])),
+    );
+    return { ok: true };
   }
   const stmts: D1PreparedStatement[] = [];
   const drop = (id: number) =>
     db.prepare("DELETE FROM album WHERE id = ?").bind(id);
   switch (u.kind) {
     case "create":
-      stmts.push(drop(u.albumId));
+      stmts.push(untouched(db, u), drop(u.albumId));
       break;
     case "remove":
       stmts.push(putBack(db, u.albumId, u.rows));
@@ -902,12 +970,17 @@ export const undoAlbum = async (
       break;
     case "order":
       stmts.push(
+        untouched(db, u),
         setPositions(db, u.albumId, u.positions),
         setSort(db, u.albumId, u.sort),
       );
       break;
     case "from-tag":
-      stmts.push(...(await restoreTag(db, u.tag)), drop(u.albumId));
+      stmts.push(
+        untouched(db, u),
+        ...(await restoreTag(db, u.tag)),
+        drop(u.albumId),
+      );
       break;
   }
   stmts.push(contentVersionStatement(db));

@@ -71,7 +71,8 @@ export const SiteNav = component$<{ section?: string; compact?: boolean }>(
               title={compact ? label : undefined}
               class={[
                 "inline-flex min-h-11 items-center gap-1 rounded text-sm whitespace-nowrap opacity-80 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-white sm:min-h-8 sm:px-2",
-                compact ? "min-w-11 justify-center" : "px-2",
+                // (Four of them fit next to the count and the sort at 390 px.)
+                compact ? "min-w-9 justify-center" : "px-2",
               ]}
             >
               <svg

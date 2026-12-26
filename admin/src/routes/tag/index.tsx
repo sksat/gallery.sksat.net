@@ -638,7 +638,7 @@ export default component$(() => {
                     aria-label={`${t.name}をアルバムにする`}
                     disabled={t.count === 0}
                     onClick$={() => (toAlbum.value = t.name)}
-                    class="inline-flex h-11 items-center rounded-lg px-2 text-sm font-medium hover:bg-zinc-100 disabled:opacity-40 sm:h-9 dark:hover:bg-zinc-800"
+                    class="inline-flex h-11 items-center rounded-lg px-2 text-sm font-medium hover:bg-zinc-100 disabled:opacity-40 max-sm:order-last max-sm:ml-auto sm:h-9 dark:hover:bg-zinc-800"
                   >
                     アルバムにする…
                   </button>

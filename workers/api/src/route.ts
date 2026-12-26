@@ -77,6 +77,13 @@ export const WORLD_CACHE_CONTROL = "public, max-age=60";
  */
 export const CACHE_CONTROL = "public, max-age=10, s-maxage=60";
 
+/**
+ * One album: kept by no browser or shared cache, as it may be unlisted (or
+ * have been, with its unlisted photos, before it became public). The same
+ * for every album and for a 404, so the header tells them apart for no one.
+ */
+export const ALBUM_CACHE_CONTROL = "private, no-store";
+
 /** JSON response with the API's cache policy. */
 export const jsonResponse = (
   status: number,

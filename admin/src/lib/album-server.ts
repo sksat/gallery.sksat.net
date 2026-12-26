@@ -37,11 +37,19 @@ const rows = z
 const title = z.string().min(1).max(200);
 const description = z.string().min(1).max(5000).nullable();
 
+const edit = z.object({
+  title: title.optional(),
+  description: description.optional(),
+  visibility: visibility.optional(),
+  coverId: id.nullable().optional(),
+});
+const at = z.string().max(40);
+
 /** What a change returned (AlbumUndo), sent back to undo it. */
 export const albumUndoSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("add"), albumId: id, ids }),
   z.object({ kind: z.literal("remove"), albumId: id, rows }),
-  z.object({ kind: z.literal("create"), albumId: id }),
+  z.object({ kind: z.literal("create"), albumId: id, at }),
   z.object({
     kind: z.literal("delete"),
     album: z.object({
@@ -60,28 +68,26 @@ export const albumUndoSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("order"),
     albumId: id,
+    at,
     sort,
     positions: z.array(z.tuple([id, z.number().int().nullable()])).max(100_000),
   }),
   z.object({
     kind: z.literal("edit"),
     albumId: id,
-    before: z.object({
-      title: title.optional(),
-      description: description.optional(),
-      visibility: visibility.optional(),
-      coverId: id.nullable().optional(),
-    }),
+    before: edit,
+    after: edit,
   }),
   z.object({
     kind: z.literal("from-tag"),
     albumId: id,
+    at,
     tag: z.object({
       name: z.string().min(1).max(200),
+      public: z.boolean(),
       row: z
         .object({
           id,
-          public: z.boolean(),
           createdAt: z.string().max(40),
         })
         .nullable(),
@@ -122,7 +128,7 @@ export const addPhotosToAlbum = server$(async function (
       albumId: r.id,
       title: v.value,
       added: r.added,
-      undo: { kind: "create", albumId: r.id },
+      undo: r.undo,
     };
   }
   const albumId = id.parse(target.albumId);

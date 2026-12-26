@@ -97,7 +97,7 @@ export const useEditAlbum = routeAction$(
     const description = validateAlbumDescription(data.description);
     if (!description.ok) return fail(400, { message: description.error });
     const id = albumId(params.id);
-    const before =
+    const undo =
       id === null
         ? null
         : await editAlbum(getDB(platform), id, {
@@ -105,11 +105,11 @@ export const useEditAlbum = routeAction$(
             description: description.value,
             visibility: data.visibility,
           });
-    if (id === null || !before) return fail(404, GONE);
+    if (!undo) return fail(404, GONE);
     return {
       ok: true,
       message: "保存しました。",
-      undo: { kind: "edit", albumId: id, before },
+      undo,
     } satisfies Changed;
   },
   zod$({
@@ -129,12 +129,12 @@ export const useChangeAlbum = routeAction$(
     const db = getDB(platform);
     switch (data.kind) {
       case "cover": {
-        const before = await editAlbum(db, id, { coverId: data.photo });
-        if (!before) return fail(404, GONE);
+        const undo = await editAlbum(db, id, { coverId: data.photo });
+        if (!undo) return fail(404, GONE);
         return {
           ok: true,
           message: "表紙を変えました。",
-          undo: { kind: "edit", albumId: id, before },
+          undo,
         } satisfies Changed;
       }
       case "remove": {
@@ -422,7 +422,7 @@ export default component$(() => {
           </h2>
           {album.photos.length > 1 && (
             <label class="flex items-center gap-2 text-sm">
-              <span class={muted}>並び順</span>
+              <span class={["shrink-0", muted]}>並び順</span>
               <select
                 disabled={busy}
                 onChange$={(_, el) =>
@@ -489,20 +489,22 @@ export default component$(() => {
           data-testid="album-bar"
           class={[
             "z-30 flex flex-wrap items-center gap-2 border-zinc-200 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95",
-            "max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:border-t max-sm:pt-2 max-sm:pr-[max(1rem,env(safe-area-inset-right))] max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))] max-sm:pl-[max(1rem,env(safe-area-inset-left))]",
+            "max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:mb-0 max-sm:border-t max-sm:pt-2 max-sm:pr-[max(1rem,env(safe-area-inset-right))] max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))] max-sm:pl-[max(1rem,env(safe-area-inset-left))]",
             "sm:sticky sm:bottom-4 sm:rounded-xl sm:border sm:p-2 sm:shadow-lg",
           ]}
         >
-          <p class="mr-auto text-sm font-semibold tabular-nums max-sm:basis-full">
-            {picked.value.length} 件選択
-          </p>
-          <button
-            type="button"
-            onClick$={() => (picked.value = [])}
-            class={[buttonSecondary, "max-sm:flex-1 max-sm:px-2"]}
-          >
-            選択解除
-          </button>
+          <div class="mr-auto flex items-center gap-2 max-sm:basis-full max-sm:justify-between">
+            <p class="text-sm font-semibold tabular-nums">
+              {picked.value.length} 件選択
+            </p>
+            <button
+              type="button"
+              onClick$={() => (picked.value = [])}
+              class={buttonSecondary}
+            >
+              選択解除
+            </button>
+          </div>
           {picked.value.length === 1 && (
             <button
               type="button"
@@ -522,7 +524,7 @@ export default component$(() => {
             onClick$={() => apply({ kind: "remove", ids: picked.value })}
             class={[
               buttonSecondary,
-              "text-red-700 max-sm:flex-1 max-sm:px-2 dark:text-red-400",
+              "text-red-700! max-sm:flex-1 max-sm:px-2 dark:text-red-400!",
             ]}
           >
             アルバムから外す
@@ -537,7 +539,7 @@ export default component$(() => {
           onClick$={() => apply({ kind: "delete" })}
           class={[
             buttonSecondary,
-            "text-red-700 max-sm:w-full dark:text-red-400",
+            "text-red-700! max-sm:w-full dark:text-red-400!",
           ]}
         >
           アルバムを削除
