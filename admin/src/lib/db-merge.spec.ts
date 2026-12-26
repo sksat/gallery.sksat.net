@@ -180,6 +180,37 @@ describe("mergePhotos", () => {
     expect((await listPhotoFiles(db, 1)).find((f) => f.shown)?.key).toBe(B);
   });
 
+  it("keeps hidden what either photo hid, and puts the original's choices back on undo", async () => {
+    const { raw, db } = setup();
+    // The retouch hid its tag `dxo` (0021) and its field 7's value (0010);
+    // the original shows field 8 and has a value of its own for it.
+    raw.exec(`
+      UPDATE media SET tag_visibility = '{"dxo":"hidden"}',
+        tag_values = '{"7":"a","8":"b"}',
+        tag_value_visibility = '{"7":"hidden","8":"hidden"}' WHERE id = 2;
+      UPDATE media SET tag_values = '{"8":"own"}',
+        tag_value_visibility = '{"8":"shown","9":"shown"}' WHERE id = 1;
+    `);
+    await mergePhotos(db, {
+      into: 1,
+      from: 2,
+      visibility: "public",
+      show: true,
+    });
+    expect(photo(raw, 1)).toMatchObject({
+      tags: '["sky","dxo"]',
+      tag_visibility: '{"dxo":"hidden"}',
+      tag_values: '{"7":"a","8":"own"}',
+      tag_value_visibility: '{"7":"hidden","8":"hidden","9":"shown"}',
+    });
+    await unmergePhoto(db, "3456789234");
+    expect(photo(raw, 1)).toMatchObject({
+      tag_visibility: null,
+      tag_values: '{"8":"own"}',
+      tag_value_visibility: '{"8":"shown","9":"shown"}',
+    });
+  });
+
   it("leaves a change made after the merge when it is undone", async () => {
     const { raw, db } = setup();
     await mergePhotos(db, {

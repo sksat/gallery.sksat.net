@@ -63,6 +63,60 @@ type IntoFields = {
   tags: string;
   camera_id: number | null;
   tag_values: string | null;
+  /** The tags it hides (0021). */
+  tag_visibility: string | null;
+  /** Its own levels for its tag fields' values (0010). */
+  tag_value_visibility: string | null;
+};
+
+/** A JSON object, or null when it has no keys. */
+const objectOrNull = (o: Record<string, unknown>): string | null =>
+  Object.keys(o).length === 0 ? null : JSON.stringify(o);
+
+/**
+ * The tags the merged photo hides: every tag either photo hid (0021), so a
+ * tag the retouch photo hid is not shown on the photo it goes into.
+ */
+export const mergedTagVisibility = (
+  into: unknown,
+  from: unknown,
+): string | null => {
+  const out: Record<string, unknown> = { ...parseObject(into) };
+  for (const [tag, v] of Object.entries(parseObject(from))) {
+    if (v === "hidden") out[tag] = "hidden";
+  }
+  return objectOrNull(out);
+};
+
+/**
+ * The levels of the merged photo's tag field values (0010): each value
+ * keeps the level of the photo it comes from (the original's values win,
+ * as in tag_values), and a field either photo hid stays hidden.
+ */
+export const mergedTagValueVisibility = (
+  into: { tag_values?: unknown; tag_value_visibility?: unknown },
+  from: { tag_values?: unknown; tag_value_visibility?: unknown },
+): string | null => {
+  const intoValues = parseObject(into.tag_values);
+  const fromValues = parseObject(from.tag_values);
+  const intoLevels = parseObject(into.tag_value_visibility);
+  const fromLevels = parseObject(from.tag_value_visibility);
+  const out: Record<string, unknown> = {};
+  for (const field of new Set([
+    ...Object.keys(intoLevels),
+    ...Object.keys(fromLevels),
+  ])) {
+    // The retouch's level only for a value that comes from it.
+    const fromItsValue = field in fromValues && !(field in intoValues);
+    const level =
+      intoLevels[field] === "hidden" || fromLevels[field] === "hidden"
+        ? "hidden"
+        : fromItsValue
+          ? fromLevels[field]
+          : intoLevels[field];
+    if (level !== undefined) out[field] = level;
+  }
+  return objectOrNull(out);
 };
 
 const parseObject = (raw: unknown): Record<string, unknown> => {
@@ -178,8 +232,9 @@ export type MergeOptions = {
  * `into` (its original made from `into`'s original; keys, hashes and
  * metadata kept), its row goes, and its public id becomes an alias of
  * `into`. `into` keeps its id, public id and metadata; it gets `from`'s
- * tags too, its camera when it has none, the visibility asked for, and
- * shows `from`'s file when `show`. One D1 batch, with the content version.
+ * tags too (a tag or tag field value either photo hid stays hidden), its
+ * camera when it has none, the visibility asked for, and shows `from`'s
+ * file when `show`. One D1 batch, with the content version.
  * Returns the alias (the undo's handle).
  */
 export const mergePhotos = async (
@@ -246,6 +301,11 @@ export const mergePhotos = async (
       (from.camera_id as number | null) ??
       null,
     tag_values: tagValues,
+    tag_visibility: mergedTagVisibility(
+      into.tag_visibility,
+      from.tag_visibility,
+    ),
+    tag_value_visibility: mergedTagValueVisibility(into, from),
   };
   const snapshot: Snapshot = {
     photo: from,
@@ -259,6 +319,9 @@ export const mergePhotos = async (
       tags: String(into.tags ?? "[]"),
       camera_id: (into.camera_id as number | null) ?? null,
       tag_values: (into.tag_values as string | null) ?? null,
+      tag_visibility: (into.tag_visibility as string | null) ?? null,
+      tag_value_visibility:
+        (into.tag_value_visibility as string | null) ?? null,
     },
     set,
   };
@@ -322,6 +385,7 @@ export const mergePhotos = async (
            tag_values = ?5,
            active_file_id = CASE WHEN ?6 IS NULL THEN active_file_id
              ELSE (SELECT f.id FROM media_file f WHERE f.storage = 'b2' AND f.object_key = ?6) END,
+           tag_visibility = ?7, tag_value_visibility = ?8,
            updated_at = ${NOW}
          WHERE id = ?1`,
       )
@@ -332,6 +396,8 @@ export const mergePhotos = async (
         set.camera_id,
         set.tag_values,
         show ? snapshot.shownKey : null,
+        set.tag_visibility,
+        set.tag_value_visibility,
       ),
     contentVersionStatement(db),
   ]);
@@ -442,6 +508,10 @@ export const unmergePhoto = async (
            tags = CASE WHEN tags IS ?9 THEN ?3 ELSE tags END,
            camera_id = CASE WHEN camera_id IS ?10 THEN ?4 ELSE camera_id END,
            tag_values = CASE WHEN tag_values IS ?11 THEN ?5 ELSE tag_values END,
+           tag_visibility = CASE WHEN tag_visibility IS ?13 THEN ?12
+             ELSE tag_visibility END,
+           tag_value_visibility = CASE WHEN tag_value_visibility IS ?15 THEN ?14
+             ELSE tag_value_visibility END,
            active_file_id = CASE
              WHEN active_file_id IN (SELECT value FROM json_each(?6))
                THEN (SELECT f.id FROM media_file f WHERE f.id = ?7 AND f.media_id = ?1
@@ -462,6 +532,10 @@ export const unmergePhoto = async (
         snap.set.tags,
         snap.set.camera_id,
         snap.set.tag_values,
+        snap.into.tag_visibility,
+        snap.set.tag_visibility,
+        snap.into.tag_value_visibility,
+        snap.set.tag_value_visibility,
       ),
     // The files leave it, copies before what they were made from.
     ...[...order]
