@@ -12,9 +12,15 @@ import { VisibilityBadge } from "./visibility-badge";
 // on the public site in a new tab. Old numeric /photo/<N> URLs are one
 // quiet row at the end, not a link.
 
+/** A picture over another. */
+const ALBUM_ICON =
+  "M8 3h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM3 7v13a1 1 0 0 0 1 1h13M7 14l4-4 3 3 2-2 5 5";
+
 /** Outline icons (24×24, stroked) for the pages that are not photos. */
 const ICON: Record<PageKind["kind"] | "external" | "gone", string> = {
   top: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z",
+  albums: ALBUM_ICON,
+  album: ALBUM_ICON,
   cameras:
     "M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Zm8 2a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z",
   camera:
@@ -198,7 +204,7 @@ export const PageRanking = component$<{
                   <Tile d={ICON.gone} quiet />
                   <span class="min-w-0 flex-1">
                     <span class={["block truncate text-sm", muted]}>
-                      {p.kind === "old" ? "旧 URL" : p.path}
+                      {p.kind === "old" ? "旧 URL" : p.label}
                     </span>
                     <Bar value={p.pageViews} max={max} quiet />
                   </span>

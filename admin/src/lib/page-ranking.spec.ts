@@ -4,6 +4,7 @@ import {
   lookupsOf,
   pageLabel,
   rankPaths,
+  rankingAlbums,
   rankingCameras,
   rankingPhotos,
   resolveRanking,
@@ -26,6 +27,11 @@ describe("classifyPath", () => {
     ["/photo/1/detail/", { kind: "other" }],
     ["/photo/aaaaaaaaa3/detail/x/", { kind: "other" }],
     ["/photo/", { kind: "other" }],
+    ["/album/", { kind: "albums" }],
+    ["/album/aaaaaaaaa3/", { kind: "album", publicId: "aaaaaaaaa3" }],
+    ["/album/aaaaaaaaa3", { kind: "album", publicId: "aaaaaaaaa3" }],
+    ["/album/AAAAAAAAA3/", { kind: "other" }],
+    ["/album/aaaaaaaaa3/x/", { kind: "other" }],
     ["/camera/", { kind: "cameras" }],
     ["/camera", { kind: "cameras" }],
     ["/camera/pentax-sp/", { kind: "camera", slug: "pentax-sp" }],
@@ -46,6 +52,8 @@ describe("pageLabel", () => {
   const cameras = new Map([["pentax-sp", "PENTAX SP"]]);
   it.each([
     ["/", "トップ"],
+    ["/album/", "アルバム"],
+    ["/album/aaaaaaaaa3/", null],
     ["/camera/", "カメラ"],
     ["/camera/pentax-sp/", "PENTAX SP"],
     ["/camera/gone/", null],
@@ -133,11 +141,12 @@ describe("rankPaths", () => {
     expect(splitRanking(pages, { photos: 1, pages: 0 }).others).toEqual([]);
   });
 
-  it("collects the photos and cameras to look up", () => {
+  it("collects the photos, albums and cameras to look up", () => {
     const ranked = rankPaths(
       [
         page("/photo/aaaaaaaaa3/", 3),
         page("/photo/aaaaaaaaa3", 1),
+        page("/album/aaaaaaaaa3/", 2),
         page("/camera/pentax-sp/", 2),
         page("/photo/1", 1),
       ],
@@ -145,6 +154,7 @@ describe("rankPaths", () => {
     );
     expect(lookupsOf(ranked)).toEqual({
       publicIds: ["aaaaaaaaa3"],
+      albumIds: ["aaaaaaaaa3"],
       slugs: ["pentax-sp"],
     });
   });
@@ -176,6 +186,7 @@ describe("resolveRanking", () => {
         ranked,
         [photo],
         [{ slug: "pentax-sp", name: "PENTAX SP" }],
+        [],
       ),
     ).toEqual([
       {
@@ -195,7 +206,7 @@ describe("resolveRanking", () => {
       },
       {
         kind: "gone",
-        path: "/photo/zzzzzzzzzz/",
+        label: "/photo/zzzzzzzzzz/",
         pageViews: 8,
         visits: 8,
       },
@@ -220,10 +231,63 @@ describe("resolveRanking", () => {
   });
 });
 
+describe("resolveRanking of albums", () => {
+  const counts = { pageViews: 2, visits: 2 };
+  const url = (id: string) => `https://gallery.sksat.net/album/${id}/`;
+  const ranked = rankPaths(
+    ["aaaaaaaaa3", "aaaaaaaaa4", "aaaaaaaaa5", "aaaaaaaaa6"].map((id) =>
+      page(`/album/${id}/`, 2),
+    ),
+    10,
+  );
+  it("links those that open, by title", () => {
+    expect(
+      resolveRanking(
+        ranked,
+        [],
+        [],
+        [
+          { public_id: "aaaaaaaaa3", title: "旅行", visibility: "public" },
+          { public_id: "aaaaaaaaa4", title: "限定", visibility: "unlisted" },
+          { public_id: "aaaaaaaaa5", title: "準備中", visibility: "private" },
+        ],
+      ),
+    ).toEqual([
+      {
+        kind: "page",
+        page: "album",
+        label: "旅行",
+        href: url("aaaaaaaaa3"),
+        ...counts,
+      },
+      {
+        kind: "page",
+        page: "album",
+        label: "限定",
+        href: url("aaaaaaaaa4"),
+        ...counts,
+      },
+      { kind: "gone", label: "準備中", ...counts },
+      { kind: "gone", label: "/album/aaaaaaaaa6/", ...counts },
+    ]);
+  });
+  it("keeps the links by their path without the lookup", () => {
+    expect(resolveRanking(ranked.slice(0, 1), [], [], null)).toEqual([
+      {
+        kind: "page",
+        page: "album",
+        label: "/album/aaaaaaaaa3/",
+        href: url("aaaaaaaaa3"),
+        ...counts,
+      },
+    ]);
+  });
+});
+
 describe("resolveRanking without the photo lookup", () => {
   it("keeps photo pages as links by their path", () => {
     const ranked = rankPaths([page("/photo/aaaaaaaaa3", 2)], 10);
-    expect(resolveRanking(ranked, null, [])).toEqual([
+    expect(resolveRanking(ranked, null, [], null)).toEqual([
       {
         kind: "page",
         page: "photo",
@@ -237,7 +301,7 @@ describe("resolveRanking without the photo lookup", () => {
 });
 
 describe("lookups on the real schema", () => {
-  it("finds listed photos only, and cameras by slug", async () => {
+  it("finds listed photos only, cameras by slug and albums by id", async () => {
     const db = migratedSqlite();
     db.exec(`INSERT INTO media (file, platform, public_id) VALUES
         ('/a.png', 'Real', 'aaaaaaaaa2'),
@@ -246,7 +310,8 @@ describe("lookups on the real schema", () => {
         ('/c.png', 'Real', 'aaaaaaaaa4', 'uploading');
       INSERT INTO media (file, platform, public_id, trashed_at) VALUES
         ('/d.png', 'Real', 'aaaaaaaaa5', '2026-01-01T00:00:00Z');
-      INSERT INTO camera (slug, name) VALUES ('pentax-sp', 'PENTAX SP');`);
+      INSERT INTO camera (slug, name) VALUES ('pentax-sp', 'PENTAX SP');
+      INSERT INTO album (public_id, title) VALUES ('aaaaaaaaa6', '旅行');`);
     const d1 = sqliteD1(db);
     const found = await rankingPhotos(d1, [
       "aaaaaaaaa3",
@@ -266,7 +331,11 @@ describe("lookups on the real schema", () => {
     expect(await rankingCameras(d1, ["pentax-sp", "x"])).toEqual([
       { slug: "pentax-sp", name: "PENTAX SP" },
     ]);
+    expect(await rankingAlbums(d1, ["aaaaaaaaa6", "aaaaaaaaa7"])).toEqual([
+      { public_id: "aaaaaaaaa6", title: "旅行", visibility: "private" },
+    ]);
     expect(await rankingPhotos(d1, [])).toEqual([]);
+    expect(await rankingAlbums(d1, [])).toEqual([]);
     expect(await rankingCameras(d1, [])).toEqual([]);
   });
 });

@@ -1,8 +1,8 @@
 // The dashboard's ranking of the public site's pages: each Web Analytics
-// path is classified (a photo, a camera, a calendar month, …), the forms
+// path is classified (a photo, an album, a camera, a calendar month, …), the forms
 // of one page (with and without the trailing slash; a photo's URL and its
 // /detail/ page as one photo) are added up, and the
-// top pages are named from D1 (photos by public id, cameras by slug, one
+// top pages are named from D1 (photos and albums by public id, cameras by slug, one
 // IN lookup each for the shown rows only). Old numeric /photo/<N> URLs
 // map to nothing (media.legacy_index was dropped in 0005), so they stay
 // what they are.
@@ -17,6 +17,8 @@ export type PageKind =
   | { kind: "top" }
   | { kind: "photo"; publicId: string }
   | { kind: "old-photo" }
+  | { kind: "albums" }
+  | { kind: "album"; publicId: string }
   | { kind: "cameras" }
   | { kind: "camera"; slug: string }
   | { kind: "calendar"; year?: number; month?: number }
@@ -40,6 +42,12 @@ export const classifyPath = (path: string): PageKind => {
       // Its detail page is a view of the same photo.
       if (a !== undefined && b === "detail" && PUBLIC_ID_RE.test(a)) {
         return { kind: "photo", publicId: a };
+      }
+      break;
+    case "album":
+      if (a === undefined) return { kind: "albums" };
+      if (b === undefined && PUBLIC_ID_RE.test(a)) {
+        return { kind: "album", publicId: a };
       }
       break;
     case "camera":
@@ -135,17 +143,23 @@ export const splitRanking = (
   };
 };
 
-/** The public ids and camera slugs to look up for these pages. */
+/** The photos' and albums' public ids and camera slugs to look up. */
 export const lookupsOf = (
   ranked: RankedPath[],
-): { publicIds: string[]; slugs: string[] } => {
+): { publicIds: string[]; albumIds: string[]; slugs: string[] } => {
   const publicIds = new Set<string>();
+  const albumIds = new Set<string>();
   const slugs = new Set<string>();
   for (const r of ranked) {
     if (r.page.kind === "photo") publicIds.add(r.page.publicId);
+    if (r.page.kind === "album") albumIds.add(r.page.publicId);
     if (r.page.kind === "camera") slugs.add(r.page.slug);
   }
-  return { publicIds: [...publicIds], slugs: [...slugs] };
+  return {
+    publicIds: [...publicIds],
+    albumIds: [...albumIds],
+    slugs: [...slugs],
+  };
 };
 
 export type RankingPhoto = {
@@ -158,6 +172,11 @@ export type RankingPhoto = {
 };
 
 export type RankingCamera = { slug: string; name: string };
+export type RankingAlbum = {
+  public_id: string;
+  title: string;
+  visibility: Visibility;
+};
 
 /** A row of the ranking, ready to render (serializable). */
 export type RankedPage = Counts &
@@ -165,8 +184,11 @@ export type RankedPage = Counts &
     | { kind: "photo"; photo: RankingPhoto; href: string }
     /** `page` is the page's kind (its icon). */
     | { kind: "page"; page: PageKind["kind"]; label: string; href: string }
-    /** A photo URL whose photo is not listed (deleted, trashed, unknown). */
-    | { kind: "gone"; path: string }
+    /**
+     * A URL that opens nothing (now): of a photo that is not listed (deleted,
+     * trashed, unknown), or an album that is deleted or private (by its title).
+     */
+    | { kind: "gone"; label: string }
     /** All old numeric /photo/<N> URLs together. */
     | { kind: "old" }
   );
@@ -179,6 +201,8 @@ export const pageLabel = (
   switch (page.kind) {
     case "top":
       return "トップ";
+    case "albums":
+      return "アルバム";
     case "cameras":
       return "カメラ";
     case "camera":
@@ -197,17 +221,19 @@ export const pageLabel = (
 };
 
 /**
- * Names the ranked pages from the looked-up rows. `photos` is null when
- * they could not be looked up (no D1, or the query failed): photo pages
- * then stay plain links by their path rather than look gone.
+ * Names the ranked pages from the looked-up rows. `photos` and `albums` are
+ * null when they could not be looked up (no D1, or the query failed): their
+ * pages then stay plain links by their path rather than look gone.
  */
 export const resolveRanking = (
   ranked: RankedPath[],
   photos: RankingPhoto[] | null,
   cameras: RankingCamera[],
+  albums: RankingAlbum[] | null,
 ): RankedPage[] => {
   const byPublic = new Map((photos ?? []).map((p) => [p.public_id, p]));
   const cameraNames = new Map(cameras.map((c) => [c.slug, c.name]));
+  const byAlbum = new Map((albums ?? []).map((a) => [a.public_id, a]));
   return ranked.map(({ path, page, pageViews, visits }): RankedPage => {
     const counts = { pageViews, visits };
     const href = `${PUBLIC_SITE_URL}${path}`;
@@ -215,7 +241,14 @@ export const resolveRanking = (
       const photo = byPublic.get(page.publicId);
       return photo
         ? { kind: "photo", photo, href, ...counts }
-        : { kind: "gone", path, ...counts };
+        : { kind: "gone", label: path, ...counts };
+    }
+    if (page.kind === "album" && albums) {
+      const album = byAlbum.get(page.publicId);
+      const label = album?.title ?? path;
+      return album && album.visibility !== "private"
+        ? { kind: "page", page: "album", label, href, ...counts }
+        : { kind: "gone", label, ...counts };
     }
     if (page.kind === "old-photo") return { kind: "old", ...counts };
     return {
@@ -246,6 +279,21 @@ export const rankingPhotos = async (
     )
     .bind(...publicIds)
     .all<RankingPhoto>();
+  return r.results;
+};
+
+/** The albums with these public ids, any visibility (one IN lookup). */
+export const rankingAlbums = async (
+  db: D1Database,
+  publicIds: string[],
+): Promise<RankingAlbum[]> => {
+  if (publicIds.length === 0) return [];
+  const r = await db
+    .prepare(
+      `SELECT public_id, title, visibility FROM album WHERE public_id IN (${placeholders(publicIds.length)})`,
+    )
+    .bind(...publicIds)
+    .all<RankingAlbum>();
   return r.results;
 };
 
