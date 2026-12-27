@@ -3,6 +3,7 @@ import { routeLoader$, type RequestHandler } from "@builder.io/qwik-city";
 
 import Header from "~/components/layout/header";
 import Footer from "~/components/layout/footer";
+import { SiteNav } from "~/components/layout/site-nav";
 import type { CameraJSON, MediaInfoJSON } from "~/components/gallery/types";
 import { loadCameras, loadMedia, UNAVAILABLE } from "~/lib/api";
 
@@ -51,9 +52,13 @@ export default component$(() => {
   return (
     <>
       <Header />
-      <main>
-        <Slot />
-      </main>
+      {/* `relative`: the menu's button is at the top left under the header. */}
+      <div class="relative">
+        <SiteNav />
+        <main>
+          <Slot />
+        </main>
+      </div>
       <Footer />
     </>
   );

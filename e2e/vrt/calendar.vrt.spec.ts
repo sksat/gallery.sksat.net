@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
-import { imagesSettled } from "./images";
+import { FULL_PAGE, imagesSettled } from "./images";
 
 /** Every thumbnail has loaded (they are lazy). */
 const imagesLoaded = (page: Page) => imagesSettled(page, "main img");
@@ -16,7 +16,7 @@ for (const { name, path, days } of shots) {
     await page.goto(path);
     await expect(page.getByTestId(days)).toHaveCount(5, { timeout: 10000 });
     await imagesLoaded(page);
-    await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true });
+    await expect(page).toHaveScreenshot(`${name}.png`, { ...FULL_PAGE });
   });
 
   test(`${name} (phone)`, async ({ page }) => {
@@ -25,7 +25,7 @@ for (const { name, path, days } of shots) {
     await expect(page.getByTestId(days)).toHaveCount(5, { timeout: 10000 });
     await imagesLoaded(page);
     await expect(page).toHaveScreenshot(`${name}-phone.png`, {
-      fullPage: true,
+      ...FULL_PAGE,
     });
   });
 }

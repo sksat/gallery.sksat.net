@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
+import { goToPlace } from "./places";
+
 // Test data: e2e/fixture.sql. Public photos on 2023-12-01 … 2023-12-05
 // (vrcxxxxxxb on its own +09:00 date, shown to the day only); the unlisted
 // (12-06) and private (12-07) photos must not be counted.
@@ -11,7 +13,7 @@ const dayDates = (page: Page) =>
 
 const calendarToFilteredGallery = async (page: Page) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "カレンダー", exact: true }).click();
+  await goToPlace(page, "カレンダー");
 
   // The newest month with photos.
   await expect(page).toHaveURL(/\/calendar\/$/);
@@ -46,7 +48,7 @@ const calendarToFilteredGallery = async (page: Page) => {
   await expect(page).toHaveURL(/\/\?date=2023-12-04$/);
 
   // Back to the month, then up to the year.
-  await page.getByRole("link", { name: "← カレンダー" }).click();
+  await page.getByRole("link", { name: "2023年12月のカレンダー" }).click();
   await expect(page).toHaveURL(/\/calendar\/2023\/12\/$/);
   await page.getByRole("link", { name: "2023年", exact: true }).click();
   await expect(page).toHaveURL(/\/calendar\/2023\/$/);
@@ -125,15 +127,10 @@ test("calendar: a day with no photos in the gallery is empty", async ({
   await page.goto("/?date=2023-12-06");
   await expect(page.getByTestId("date-heading")).toHaveText("2023年12月6日");
   await expect(page.getByTestId("result-count")).toHaveText("0 枚");
-  // A date's page belongs to the calendar: its back link leads there, and
-  // the site's links leave it out.
+  // A date's page belongs to the calendar.
   const site = page.getByRole("navigation", { name: "サイト" });
   await expect(site).toHaveCount(1);
-  await expect(site.getByRole("link")).toHaveText([
-    /アルバム/,
-    /地図/,
-    /カメラ/,
-  ]);
+  await expect(site.locator("[aria-current]")).toHaveText("カレンダー");
 });
 
 test("calendar: impossible dates are 404", async ({ request }) => {

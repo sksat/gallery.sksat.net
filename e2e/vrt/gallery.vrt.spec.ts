@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 import { openInOverlay } from "../open-photo";
-import { imagesSettled } from "./images";
+import { FULL_PAGE, imagesSettled } from "./images";
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -18,7 +18,7 @@ test("home: no tag selected", async ({ page }) => {
   const images = page.getByTestId("gallery-image");
   await expect(images).toHaveCount(5, { timeout: 10000 });
   await imagesLoaded(page);
-  await expect(page).toHaveScreenshot("home-all.png", { fullPage: true });
+  await expect(page).toHaveScreenshot("home-all.png", { ...FULL_PAGE });
 });
 
 test("home: two tags selected (OR)", async ({ page }) => {
@@ -28,7 +28,7 @@ test("home: two tags selected (OR)", async ({ page }) => {
     timeout: 10000,
   });
   await imagesLoaded(page);
-  await expect(page).toHaveScreenshot("home-tags-or.png", { fullPage: true });
+  await expect(page).toHaveScreenshot("home-tags-or.png", { ...FULL_PAGE });
 });
 
 // The gallery filtered by a camera and a tag, then the camera list open
@@ -113,7 +113,7 @@ const openDetail = async (page: Page) => {
 
 test("photo page", async ({ page }) => {
   await openDetail(page);
-  await expect(page).toHaveScreenshot("photo-page.png", { fullPage: true });
+  await expect(page).toHaveScreenshot("photo-page.png", { ...FULL_PAGE });
 });
 
 // The info under the photo, in one row.
@@ -137,7 +137,7 @@ test.describe("phone", () => {
   test("photo page", async ({ page }) => {
     await openDetail(page);
     await expect(page).toHaveScreenshot("photo-page-phone.png", {
-      fullPage: true,
+      ...FULL_PAGE,
     });
   });
 

@@ -6,6 +6,19 @@ body {
   overflow-x: hidden;
 }
 
+/* Room for the bar of the site's places at the bottom (site-nav.tsx; the
+   same condition as `bar` in global.css). */
+@media not ((min-width: 640px) and (hover: hover) and (pointer: fine)) {
+  :root {
+    --site-nav-h: 3.875rem;
+    scroll-padding-bottom: var(--site-nav-h);
+  }
+
+  body {
+    padding-bottom: var(--site-nav-h);
+  }
+}
+
 h2 {
   color: white;
   margin: 0;

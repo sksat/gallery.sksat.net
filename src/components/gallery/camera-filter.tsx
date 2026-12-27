@@ -17,7 +17,7 @@ import { listboxStep } from "./listbox";
 const S3_BASE = import.meta.env.VITE_S3_BASE_URL;
 const IMAGE_BASE = import.meta.env.VITE_IMAGE_BASE_URL;
 
-/** The camera icon of the site's navigation (site-nav.tsx). */
+/** The chip's icon, and every camera's in the list. */
 const CAMERA_ICON =
   "M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z";
 
@@ -110,7 +110,10 @@ export const CameraFilter = component$<CameraFilterProps>((props) => {
   return (
     <div
       ref={root}
-      class="relative"
+      // On phones the chip is in a row that scrolls sideways (gallery.tsx):
+      // the list opens from the filters' box around it, or the row would
+      // clip it.
+      class="sm:relative"
       data-testid="camera-filter"
       onFocusOut$={(e: FocusEvent) => {
         const to = e.relatedTarget as Node | null;

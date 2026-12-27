@@ -6,6 +6,12 @@
 /* Class strings shared with the admin (e.g. the photo overlay's look). */
 @source "../shared";
 
+/* Where the site's places are (components/layout/site-nav.tsx): in a menu
+   with a mouse, else in a bar at the bottom, also on a tablet. `bar` is
+   also in routes/styles.css. */
+@custom-variant menu (@media (min-width: 640px) and (hover: hover) and (pointer: fine));
+@custom-variant bar (@media not ((min-width: 640px) and (hover: hover) and (pointer: fine)));
+
 :root {
   color-scheme: dark;
   --color-bg: #151934;

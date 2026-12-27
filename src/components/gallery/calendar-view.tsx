@@ -7,7 +7,7 @@ import {
   type YearView,
 } from "@shared/calendar/calendar";
 
-import { TopLine } from "../layout/site-nav";
+import { PageTitle } from "../layout/page-title";
 import { calendarHref, dateGalleryHref } from "./calendar";
 import { imageUrl, type ImageSource } from "./images";
 
@@ -31,11 +31,11 @@ export const MonthCalendar = component$<{ view: MonthView<ImageSource> }>(
   ({ view }) => {
     const { year, month, prev, next } = view;
     return (
-      <div class="mx-auto max-w-3xl px-2 py-3 sm:px-3">
-        <TopLine />
+      <div class="mx-auto max-w-3xl px-2 py-2 sm:px-3">
         <nav
           aria-label="月を移動"
-          class="mb-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2"
+          // `menu:`: clear of the site's menu button (site-nav.tsx).
+          class="menu:max-[55rem]:pl-12 mt-1 mb-3 grid min-h-11 grid-cols-[1fr_auto_1fr] items-center gap-2"
         >
           <span>
             {prev && (
@@ -174,11 +174,10 @@ const HEAT = [
 export const YearCalendar = component$<{ view: YearView }>(({ view }) => {
   const { year, prev, next } = view;
   return (
-    <div class="mx-auto max-w-5xl px-2 py-3 sm:px-3">
-      <TopLine />
+    <div class="mx-auto max-w-5xl px-2 py-2 sm:px-3">
       <nav
         aria-label="年を移動"
-        class="mb-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2"
+        class="menu:max-xl:pl-12 mt-1 mb-3 grid min-h-11 grid-cols-[1fr_auto_1fr] items-center gap-2"
       >
         <span>
           {prev !== null && (
@@ -292,11 +291,8 @@ export const YearCalendar = component$<{ view: YearView }>(({ view }) => {
 
 /** No photo has a public date (or there are no photos). */
 export const EmptyCalendar = component$(() => (
-  <div class="mx-auto max-w-3xl px-2 py-3 sm:px-3">
-    <TopLine />
-    <h1 class="px-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-      カレンダー
-    </h1>
-    <p class="mt-4 opacity-80">撮影日のわかる写真がまだありません。</p>
+  <div class="mx-auto max-w-3xl px-2 py-2 sm:px-3">
+    <PageTitle title="カレンダー" />
+    <p class="opacity-80">撮影日のわかる写真がまだありません。</p>
   </div>
 ));

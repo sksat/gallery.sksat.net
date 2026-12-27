@@ -1,4 +1,12 @@
+import { fileURLToPath } from "node:url";
+
 import { expect, type Page } from "@playwright/test";
+
+/** The options of a full-page screenshot (see full-page.css). */
+export const FULL_PAGE = {
+  fullPage: true,
+  stylePath: fileURLToPath(new URL("full-page.css", import.meta.url)),
+};
 
 /**
  * Wait until the page's pictures are on screen as they will stay: every

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
-import { imagesSettled } from "./images";
+import { FULL_PAGE, imagesSettled } from "./images";
 
 // The map's own drawing (the WebGL canvas: the stub style's background and
 // the areas, which GPUs antialias differently) is hidden, not masked: a mask
@@ -28,7 +28,7 @@ for (const [label, viewport] of [
     await ready(page);
     await page.addStyleTag({ content: HIDE_CANVAS });
     await expect(page).toHaveScreenshot(`map-${label}.png`, {
-      fullPage: true,
+      ...FULL_PAGE,
     });
   });
 }

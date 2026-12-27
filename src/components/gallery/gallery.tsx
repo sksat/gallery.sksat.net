@@ -37,8 +37,7 @@ import {
 } from "./albums";
 import { DateHeader } from "./date-header";
 import { CameraFilter } from "./camera-filter";
-import { CHIP, CHIP_OFF, FilterChip } from "./filter-chip";
-import { SiteNav } from "../layout/site-nav";
+import { FilterChip } from "./filter-chip";
 import {
   cameraHref,
   cameraLabel,
@@ -195,6 +194,7 @@ export default component$<GalleryProps>((props) => {
   // Aspect ratios of loaded photos whose size the API did not give.
   const natural = useStore<Record<string, number>>({});
   const grid = useSignal<HTMLElement>();
+  const chips = useSignal<HTMLElement>();
   // How many tiles are shown, when not all (`limit`).
   const shown = useSignal<number | undefined>(props.limit);
   const sentinel = useSignal<HTMLElement>();
@@ -217,6 +217,18 @@ export default component$<GalleryProps>((props) => {
     );
     observer.observe(el);
     cleanup(() => observer.disconnect());
+  });
+  // On phones the filters are one line that scrolls: a tag chosen by the
+  // URL may be out of view.
+  // eslint-disable-next-line qwik/no-use-visible-task
+  useVisibleTask$(() => {
+    const row = chips.value;
+    const chip = row?.querySelector("[aria-pressed=true]");
+    if (!row || !chip) return;
+    const r = row.getBoundingClientRect();
+    const c = chip.getBoundingClientRect();
+    if (c.right > r.right || c.left < r.left)
+      row.scrollLeft += c.left - r.left - (r.width - c.width) / 2;
   });
   // Photos of unknown size that loaded before the page resumed (cached
   // ones) fired their load event before anything could hear it.
@@ -526,31 +538,152 @@ export default component$<GalleryProps>((props) => {
           return (
             <>
               {state.date !== null && <DateHeader date={state.date} />}
-              {album && <AlbumHeader album={album} />}
+              {album && (
+                <AlbumHeader
+                  album={album}
+                  shown={filteredMedia.length}
+                  total={album.photos.length}
+                />
+              )}
               {!cameraPage && (
-                <div class="mb-3 flex flex-col gap-3 px-1">
-                  <div class="flex min-h-8 flex-wrap items-center gap-4 text-sm">
+                // The count, the filters, and the sort at the right end. On phones:
+                // the count (with 「クリア」) and the sort, then the filters in one
+                // line that scrolls sideways.
+                <div
+                  class={[
+                    "mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-sm sm:flex-nowrap sm:items-start",
+                    // The page's first line: beside the site's menu button.
+                    !album && state.date === null && "menu:pl-13",
+                  ]}
+                >
+                  {!album && (
                     <span
                       data-testid="result-count"
                       aria-live="polite"
-                      // Room for 3 digits, so the controls after it stay put.
-                      class="min-w-[4.5em] tabular-nums"
+                      // Room for 3 digits, so the filters after it stay put.
+                      class="shrink-0 text-lg font-semibold tabular-nums max-sm:order-1 sm:flex sm:min-h-9 sm:min-w-[3.6em] sm:items-center"
                     >
                       {filteredMedia.length} 枚
                     </span>
-                    {!album && (
-                      <span class="relative flex items-center gap-1">
+                  )}
+                  <div class="contents sm:flex sm:min-w-0 sm:flex-1 sm:flex-wrap sm:items-center sm:gap-2">
+                    <div class="relative w-full max-sm:order-4 sm:contents">
+                      <div
+                        ref={chips}
+                        data-testid="filter-row"
+                        // Not positioned (the box around it is): it would
+                        // clip the camera's list, which opens out of it.
+                        class="-mx-2 flex [scrollbar-width:none] gap-2 overflow-x-auto px-2 py-1 sm:contents [&>*]:shrink-0"
+                      >
+                        {view.value.cameraChoices.length > 0 && (
+                          <CameraFilter
+                            choices={view.value.cameraChoices}
+                            selected={camera}
+                            total={view.value.cameraTotal}
+                            onChange$={setCamera}
+                          />
+                        )}
+                        <div
+                          role="group"
+                          aria-label="タグで絞り込む"
+                          class="contents [&>*]:shrink-0"
+                        >
+                          {tagCounts(scope.map((m) => m.value)).map(
+                            ({ tag, count }) => (
+                              <FilterChip
+                                key={tag}
+                                testId="tag-chip"
+                                label={tag}
+                                count={count}
+                                pressed={selectedTags.includes(tag)}
+                                onToggle$={() =>
+                                  setFilter({
+                                    tags: toggleTag(state.filter.tags, tag),
+                                    mode: state.filter.mode,
+                                  })
+                                }
+                              />
+                            ),
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    {selectedTags.length >= 2 && (
+                      <fieldset class="flex gap-3 max-sm:order-5 max-sm:w-full sm:ml-2">
+                        <legend class="sr-only">複数タグの条件</legend>
+                        {(["and", "or"] as const).map((mode) => (
+                          <label
+                            key={mode}
+                            class="flex min-h-10 items-center gap-1.5 sm:min-h-9"
+                          >
+                            <input
+                              type="radio"
+                              name="tag-mode"
+                              value={mode}
+                              checked={state.filter.mode === mode}
+                              onChange$={() =>
+                                setFilter({ tags: state.filter.tags, mode })
+                              }
+                            />
+                            {MODE_LABELS[mode]}
+                          </label>
+                        ))}
+                      </fieldset>
+                    )}
+                    {selectedTags.length > 0 && (
+                      <button
+                        type="button"
+                        class="min-h-10 opacity-70 hover:opacity-100 max-sm:order-2 sm:ml-2 sm:min-h-9"
+                        onClick$={() =>
+                          setFilter({ tags: [], mode: state.filter.mode })
+                        }
+                      >
+                        クリア
+                      </button>
+                    )}
+                  </div>
+                  {/* (An album's count is in its header, and it has its own
+                      order.) */}
+                  {!album && (
+                    <span class="flex shrink-0 items-center gap-1 max-sm:order-3 max-sm:ml-auto">
+                      {state.sort.kind === "random" && (
+                        <button
+                          type="button"
+                          data-testid="reshuffle"
+                          aria-label="シャッフル"
+                          title="シャッフル"
+                          class="inline-flex size-10 items-center justify-center rounded opacity-80 hover:opacity-100 sm:size-9"
+                          onClick$={() =>
+                            setSort({ kind: "random", seed: newSeed() })
+                          }
+                        >
+                          {/* Shuffle arrows */}
+                          <svg
+                            viewBox="0 0 24 24"
+                            width="18"
+                            height="18"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M16 3h5v5" />
+                            <path d="M4 20 21 3" />
+                            <path d="M21 16v5h-5" />
+                            <path d="m15 15 6 6" />
+                            <path d="M4 4l5 5" />
+                          </svg>
+                        </button>
+                      )}
+                      {/* As wide as the chosen label, where browsers can
+                            (else as the longest), with its own chevron. */}
+                      <span class="relative inline-flex">
                         <select
                           data-testid="sort-select"
                           aria-label="並び順"
-                          // Fixed width so the control doesn't resize with the
-                          // selected label. The filters' pill, with their
-                          // chevron (below).
-                          class={[
-                            CHIP,
-                            CHIP_OFF,
-                            "w-32 cursor-pointer appearance-none bg-transparent pr-8 pl-3.5 [&>option]:bg-[var(--color-bg)]",
-                          ]}
+                          class="field-sizing-content min-h-10 cursor-pointer appearance-none rounded bg-transparent pr-5 pl-6 focus-visible:outline-2 focus-visible:outline-white sm:min-h-9 [&>option]:bg-[var(--color-bg)]"
                           onChange$={(_, el) => {
                             const kind = el.value as SortKind;
                             setSort({
@@ -569,6 +702,21 @@ export default component$<GalleryProps>((props) => {
                             </option>
                           ))}
                         </select>
+                        {/* Two arrows, up and down: an order. */}
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="16"
+                          height="16"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                          class="pointer-events-none absolute top-1/2 left-0 -translate-y-1/2"
+                        >
+                          <path d="M7 5v14M4 8l3-3 3 3M17 19V5M14 16l3 3 3-3" />
+                        </svg>
                         <svg
                           viewBox="0 0 24 24"
                           width="14"
@@ -579,111 +727,13 @@ export default component$<GalleryProps>((props) => {
                           stroke-linecap="round"
                           stroke-linejoin="round"
                           aria-hidden="true"
-                          class="pointer-events-none absolute top-1/2 left-[6.5rem] -translate-y-1/2"
+                          class="pointer-events-none absolute top-1/2 right-0 -translate-y-1/2 opacity-70"
                         >
                           <path d="m6 9 6 6 6-6" />
                         </svg>
-                        {state.sort.kind === "random" && (
-                          <button
-                            type="button"
-                            data-testid="reshuffle"
-                            aria-label="シャッフル"
-                            title="シャッフル"
-                            class="rounded p-1 opacity-80 hover:opacity-100"
-                            onClick$={() =>
-                              setSort({ kind: "random", seed: newSeed() })
-                            }
-                          >
-                            {/* Shuffle arrows */}
-                            <svg
-                              viewBox="0 0 24 24"
-                              width="18"
-                              height="18"
-                              fill="none"
-                              stroke="currentColor"
-                              stroke-width="2"
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                              aria-hidden="true"
-                            >
-                              <path d="M16 3h5v5" />
-                              <path d="M4 20 21 3" />
-                              <path d="M21 16v5h-5" />
-                              <path d="m15 15 6 6" />
-                              <path d="M4 4l5 5" />
-                            </svg>
-                          </button>
-                        )}
                       </span>
-                    )}
-                    {/* The site's other places, at the right of the first
-                    line (on a date's or an album's page, in its header's). */}
-                    {state.date === null && !album && <SiteNav />}
-                  </div>
-                  {/* The filters: the camera, then the tags. */}
-                  <div class="flex flex-wrap items-center gap-2">
-                    {view.value.cameraChoices.length > 0 && (
-                      <CameraFilter
-                        choices={view.value.cameraChoices}
-                        selected={camera}
-                        total={view.value.cameraTotal}
-                        onChange$={setCamera}
-                      />
-                    )}
-                    <div
-                      role="group"
-                      aria-label="タグで絞り込む"
-                      class="contents"
-                    >
-                      {tagCounts(scope.map((m) => m.value)).map(
-                        ({ tag, count }) => (
-                          <FilterChip
-                            key={tag}
-                            testId="tag-chip"
-                            label={tag}
-                            count={count}
-                            pressed={selectedTags.includes(tag)}
-                            onToggle$={() =>
-                              setFilter({
-                                tags: toggleTag(state.filter.tags, tag),
-                                mode: state.filter.mode,
-                              })
-                            }
-                          />
-                        ),
-                      )}
-                      {selectedTags.length >= 2 && (
-                        <fieldset class="ml-2 flex items-center gap-3 text-sm">
-                          <legend class="sr-only">複数タグの条件</legend>
-                          {(["and", "or"] as const).map((mode) => (
-                            <label key={mode} class="flex items-center gap-1.5">
-                              <input
-                                type="radio"
-                                name="tag-mode"
-                                value={mode}
-                                checked={state.filter.mode === mode}
-                                onChange$={() =>
-                                  setFilter({ tags: state.filter.tags, mode })
-                                }
-                              />
-                              {MODE_LABELS[mode]}
-                            </label>
-                          ))}
-                        </fieldset>
-                      )}
-                      {selectedTags.length > 0 && (
-                        <button
-                          type="button"
-                          class="ml-2 text-sm underline opacity-80 hover:opacity-100"
-                          onClick$={() =>
-                            setFilter({ tags: [], mode: state.filter.mode })
-                          }
-                        >
-                          クリア
-                        </button>
-                      )}
-                    </div>
-                  </div>
+                    </span>
+                  )}
                 </div>
               )}
               {/*

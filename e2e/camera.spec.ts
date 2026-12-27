@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
+import { goToPlace } from "./places";
+
 // Test data: e2e/fixture.sql via the API (see public/test-media/README.md)
 //   reaxxxxxxa Real   pentax-sp
 //   vrcxxxxxxa VRChat virtuallens2
@@ -181,9 +183,9 @@ test("camera: a camera with no picture shows its details alone", async ({
   });
 });
 
-test("camera: the back link returns to every photo", async ({ page }) => {
+test("camera: the site's links lead to every photo", async ({ page }) => {
   await page.goto("/camera/pentax-sp/");
-  await page.getByRole("link", { name: "すべての写真" }).click();
+  await goToPlace(page, "写真");
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByTestId("gallery-image")).toHaveCount(5, {
     timeout: 10000,
@@ -195,16 +197,19 @@ test("camera list: site link, cards and navigation to a camera", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "カメラ", exact: true }).click();
+  await goToPlace(page, "カメラ");
   await expect(page).toHaveURL(/\/camera\/$/);
   await expect(page).toHaveTitle("カメラ | sksat gallery");
-  // The site's links leave out the page's own section.
+  // The site's places are the same on every page, with this one marked.
   const site = page.getByRole("navigation", { name: "サイト" });
-  await expect(site.getByRole("link")).toHaveText([
-    /アルバム/,
-    /カレンダー/,
-    /地図/,
+  await expect(site.locator("a")).toHaveText([
+    "写真",
+    "アルバム",
+    "カレンダー",
+    "地図",
+    "カメラ",
   ]);
+  await expect(site.locator("[aria-current=page]")).toHaveText("カメラ");
 
   // Most photos first: VirtualLens2 (2 public photos), then PENTAX SP (1).
   const cards = page.getByTestId("camera-card");
@@ -236,7 +241,8 @@ test("camera list: site link, cards and navigation to a camera", async ({
   });
 
   // And back to the list from the camera page.
-  await page.getByRole("link", { name: "← カメラ一覧" }).click();
+  await expect(site.locator("[aria-current=true]")).toHaveText("カメラ");
+  await page.getByRole("main").getByRole("link", { name: "カメラ", exact: true }).click();
   await expect(page).toHaveURL(/\/camera\/$/);
 });
 
@@ -465,11 +471,16 @@ test.describe("camera filter on a touch screen", () => {
     // A tap outside closes the list without choosing.
     await button.tap();
     await expect(list).toBeVisible();
-    await page.getByTestId("result-count").tap();
+    await page.touchscreen.tap(370, 60);
     await expect(list).toBeHidden();
     await expect(page).toHaveURL(/\/$/);
 
     await button.tap();
+    // Under the chip and in full, though the filters' line scrolls.
+    const row = await page.getByTestId("filter-row").boundingBox();
+    const opened = await list.boundingBox();
+    expect(opened!.y).toBeGreaterThanOrEqual(row!.y + row!.height);
+    expect(opened!.x + opened!.width).toBeLessThanOrEqual(390);
     const option = list.getByRole("option", { name: /PENTAX SP/ });
     expect((await option.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await option.tap();

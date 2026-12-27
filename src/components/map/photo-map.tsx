@@ -104,7 +104,7 @@ export const PhotoMap = component$<{
         aria-label="写真の地図"
         data-testid="photo-map"
         data-ready={ready.value ? "" : undefined}
-        class="h-[60vh] min-h-72 w-full overflow-hidden rounded bg-white/5"
+        class="isolate h-[60vh] min-h-72 w-full overflow-hidden rounded bg-white/5"
       />
       {failed.value && (
         <p class="absolute inset-0 grid place-items-center rounded bg-[var(--color-bg)] p-4 text-sm opacity-80">
