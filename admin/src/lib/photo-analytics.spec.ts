@@ -24,7 +24,7 @@ const D12a = "2026-11-11T15:00:00Z";
 const D12b = "2026-11-12T10:00:00Z";
 const D18 = "2026-11-18T01:00:00Z";
 const sample = body({
-  total: [g(14, 6)],
+  total: [g(19, 6)],
   previous: [g(7, 3)],
   series: [
     // Hours, added up into JST days: 11/12 00:00 and 19:00 JST …
@@ -34,6 +34,8 @@ const sample = body({
     // … and 11/18 10:00 JST.
     g(6, null, { bucket: D18, requestPath: `/photo/${ID}/` }),
     g(1, null, { bucket: D18, requestPath: `/photo/${ID}/detail` }),
+    g(3, null, { bucket: D18, requestPath: `/photo/${ID}/slideshow/` }),
+    g(2, null, { bucket: D18, requestPath: `/photo/${ID}/slideshow` }),
     // Before the window (11/11 23:00 JST): dropped.
     g(5, null, {
       bucket: "2026-11-11T14:00:00Z",
@@ -56,14 +58,16 @@ describe("photo paths", () => {
     [`/photo/${ID}/`, "viewer"],
     [`/photo/${ID}/detail`, "detail"],
     [`/photo/${ID}/detail/`, "detail"],
+    [`/photo/${ID}/slideshow`, "slideshow"],
+    [`/photo/${ID}/slideshow/`, "slideshow"],
     [`/photo/${ID}/x`, null],
     ["/photo/aaaaaaaaa2/", null],
     ["/", null],
   ])("%s", (path, page) => expect(photoPageOf(path, ID)).toBe(page));
 
-  it("filters on the four paths", () => {
+  it("filters on the six paths", () => {
     expect(photoAccessQuery("7d", ID)).toContain(
-      `requestPath_in: ["/photo/${ID}","/photo/${ID}/","/photo/${ID}/detail","/photo/${ID}/detail/"]`,
+      `requestPath_in: ["/photo/${ID}","/photo/${ID}/","/photo/${ID}/detail","/photo/${ID}/detail/","/photo/${ID}/slideshow","/photo/${ID}/slideshow/"]`,
     );
     expect(photoAccessQuery("24h", ID)).toContain(
       "dimensions { bucket: datetimeHour requestPath }",
@@ -72,16 +76,30 @@ describe("photo paths", () => {
 });
 
 describe("parsePhotoAccess", () => {
-  it("splits the viewer and the detail page per bucket", () => {
+  it("splits the photo's pages per bucket", () => {
     const s = parsePhotoAccess(sample, "7d", now, ID, HOST)!;
-    expect(s.total).toEqual({ pageViews: 14, visits: 6 });
+    expect(s.total).toEqual({ pageViews: 19, visits: 6 });
     expect(s.previous).toEqual({ pageViews: 7, visits: 3 });
     expect(s.series).toHaveLength(7);
-    expect(s.series[0]).toEqual({ key: "2026-11-12", viewer: 5, detail: 2 });
-    expect(s.series[1]).toEqual({ key: "2026-11-13", viewer: 0, detail: 0 });
-    expect(s.series[6]).toEqual({ key: "2026-11-18", viewer: 6, detail: 1 });
-    expect(s.viewer).toBe(11);
-    expect(s.detail).toBe(3);
+    expect(s.series[0]).toEqual({
+      key: "2026-11-12",
+      viewer: 5,
+      detail: 2,
+      slideshow: 0,
+    });
+    expect(s.series[1]).toEqual({
+      key: "2026-11-13",
+      viewer: 0,
+      detail: 0,
+      slideshow: 0,
+    });
+    expect(s.series[6]).toEqual({
+      key: "2026-11-18",
+      viewer: 6,
+      detail: 1,
+      slideshow: 5,
+    });
+    expect(s.pages).toEqual({ viewer: 11, detail: 3, slideshow: 5 });
     expect(s.countries).toEqual([{ country: "JP", pageViews: 10 }]);
     // The site itself is not a referrer.
     expect(s.referrers).toEqual([

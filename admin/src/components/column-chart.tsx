@@ -14,10 +14,11 @@ import { muted } from "./ui";
 // keys (the plot is focusable) show one bucket's numbers; the same numbers
 // are in a table for screen readers.
 
-/** Categorical slots 1 and 2 (validated together on the card surfaces). */
+/** Categorical slots 1 to 3 (validated together on the card surfaces). */
 export const SERIES_COLORS = [
   "bg-[#2a78d6] dark:bg-[#3987e5]",
   "bg-[#eb6834] dark:bg-[#d95926]",
+  "bg-[#1baf7a] dark:bg-[#199e70]",
 ] as const;
 
 /**
@@ -57,7 +58,7 @@ export type ChartBucket = {
 
 type Props = {
   buckets: ChartBucket[];
-  /** Series names, in stacking order; a legend shows when there are two. */
+  /** Series names, in stacking order; a legend shows from two on. */
   series: string[];
   /** Each series' total over the window, shown in the legend. */
   seriesTotals?: number[];

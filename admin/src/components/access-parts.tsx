@@ -262,7 +262,7 @@ export const PhotoRanking = component$<{
                 {p.kind === "page"
                   ? p.label
                   : p.kind === "gone"
-                    ? p.path
+                    ? p.label
                     : "旧 URL"}
               </span>
             </div>

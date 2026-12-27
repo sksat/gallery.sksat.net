@@ -1,11 +1,12 @@
 // Loads the site's access numbers for a page (the dashboard's summary and
 // /analytics/): the cached Web Analytics answer (web-analytics.ts) and its
-// most viewed photos and pages, named from D1 with one IN lookup for the
-// shown photos and one for the shown cameras. Without D1 (or if a lookup
-// fails) the rows still show, photos and cameras by their path.
+// most viewed photos and pages, named from D1 with one IN lookup each for the
+// shown photos, cameras and albums. Without D1 (or if a lookup fails) the
+// rows still show, by their path.
 
 import {
   lookupsOf,
+  rankingAlbums,
   rankingCameras,
   rankingPhotos,
   resolveRanking,
@@ -46,8 +47,8 @@ export const loadAccess = async (
     access.stats.pages,
     limits,
   );
-  const { publicIds, slugs } = lookupsOf([...photosR, ...pagesR]);
-  const [photos, cameras] = db
+  const { publicIds, albumIds, slugs } = lookupsOf([...photosR, ...pagesR]);
+  const [photos, cameras, albums] = db
     ? await Promise.all([
         rankingPhotos(db, publicIds).catch((err) => {
           console.error(`${label}: photo lookup failed:`, err);
@@ -57,12 +58,16 @@ export const loadAccess = async (
           console.error(`${label}: camera lookup failed:`, err);
           return [];
         }),
+        rankingAlbums(db, albumIds).catch((err) => {
+          console.error(`${label}: album lookup failed:`, err);
+          return null;
+        }),
       ])
-    : [null, []];
+    : [null, [], null];
   return {
     range,
     access: { kind: "ok", stats: { ...access.stats, pages: [] } },
-    photos: resolveRanking(photosR, photos, cameras),
-    pages: resolveRanking(pagesR, photos, cameras),
+    photos: resolveRanking(photosR, photos, cameras, albums),
+    pages: resolveRanking(pagesR, photos, cameras, albums),
   };
 };

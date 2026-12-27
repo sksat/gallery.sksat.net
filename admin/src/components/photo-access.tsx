@@ -26,8 +26,8 @@ import {
 import { ColumnChart } from "./column-chart";
 import { card, muted } from "./ui";
 
-// A photo's own access numbers on its edit page: its viewer URL and its
-// detail page, together and apart, over a chosen range, with the
+// A photo's own access numbers on its edit page: its viewer URL, its
+// detail page and its turns in slideshows, together and apart, over a chosen range, with the
 // referrers and countries of those views (lib/photo-analytics.ts). Asked
 // only once the card is on screen, and again when the range changes;
 // answers are cached for 5 minutes per photo and range.
@@ -162,11 +162,15 @@ export const PhotoAccess = component$<{ public_id: string }>(
               <ColumnChart
                 height="h-32"
                 label={`${unit}ごとのページビュー`}
-                series={["ビューア", "詳細ページ"]}
-                seriesTotals={[res.stats.viewer, res.stats.detail]}
+                series={["ビューア", "詳細ページ", "スライドショー"]}
+                seriesTotals={[
+                  res.stats.pages.viewer,
+                  res.stats.pages.detail,
+                  res.stats.pages.slideshow,
+                ]}
                 buckets={res.stats.series.map((b) => ({
                   key: b.key,
-                  values: [b.viewer, b.detail],
+                  values: [b.viewer, b.detail, b.slideshow],
                 }))}
               />
             </div>
