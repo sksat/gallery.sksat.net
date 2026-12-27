@@ -328,6 +328,14 @@ test("its URL plays the same list from that photo", async ({ page }) => {
   await expect(page.getByTestId("gallery-tile")).toHaveCount(3);
 });
 
+test("its URL with an unknown camera plays every photo", async ({ page }) => {
+  await page.goto("/photo/reaxxxxxxb/slideshow/?camera=nope");
+  await expect(top(page)).toHaveAttribute("data-photo-id", "reaxxxxxxb");
+  await expect(page).toHaveURL("/photo/reaxxxxxxb/slideshow/");
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL("/");
+});
+
 test("moving the mouse shows the pointer and the close button for a while", async ({
   page,
 }) => {

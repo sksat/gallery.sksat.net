@@ -359,12 +359,15 @@ export default component$<GalleryProps>((props) => {
       return;
     state.camera = null;
     const id = state.selectedImageId;
+    const played = slideshowIdFromPath(window.location.pathname);
     window.history.replaceState(
       window.history.state,
       "",
-      id === null
-        ? listUrl(state, null, props.album)
-        : overlayUrl(state, null, id, props.album),
+      played !== null
+        ? slideshowUrl(state, null, played, props.album)
+        : id === null
+          ? listUrl(state, null, props.album)
+          : overlayUrl(state, null, id, props.album),
     );
   });
 
