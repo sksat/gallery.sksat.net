@@ -197,10 +197,10 @@ importers:
     devDependencies:
       '@builder.io/qwik':
         specifier: ^1.20.4
-        version: 1.20.4(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))
+        version: 1.20.5(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))
       '@builder.io/qwik-city':
         specifier: ^1.20.4
-        version: 1.20.4(patch_hash=0f98a715582820c799f6ab6f0c250e2c7af1e97fd2cc1caa754f5c55fdc8e64c)(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(rollup@4.68.5)(supports-color@10.2.2)(tsx@4.23.16)(typescript@6.0.3)
+        version: 1.20.5(patch_hash=0f98a715582820c799f6ab6f0c250e2c7af1e97fd2cc1caa754f5c55fdc8e64c)(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(rollup@4.68.5)(supports-color@10.2.2)(tsx@4.23.16)(typescript@6.0.3)
       '@cloudflare/workers-types':
         specifier: ^5.0.0
         version: 5.20261217.1
@@ -264,12 +264,12 @@ importers:
 
 packages:
 
-  '@builder.io/qwik-city@1.20.4':
-    resolution: {integrity: sha512-6nB4S6Rympzw06kumMiSISOf2eg/ktY6yVhVJxkdowosktJc76wZx5di8RM6nywPxrchkdzE5oupJ3sBZ+h63g==}
+  '@builder.io/qwik-city@1.20.5':
+    resolution: {integrity: sha512-JPRqVy7kiOXR9KJMs8PnxAk+mqt9VG02O7CiIOZPYXoZb0riDZtmHYSxPpnP/ZU7jk2AFQNB8qZHRZwUC0bhJg==}
     engines: {node: '>=16.8.0 <18.0.0 || >=18.11'}
 
-  '@builder.io/qwik@1.20.4':
-    resolution: {integrity: sha512-DArNLx+z0P6eCTH66Akj3/qqTciPJ/jujzQVTxC+lxDRnd2GxYfqfpHBiMod+5XU81dtgzLHRCUf7ClF7FJmUA==}
+  '@builder.io/qwik@1.20.5':
+    resolution: {integrity: sha512-tCcxh282dmxRIv+7xNTWZefp/o/IGzSqUTfkjX9if+uqgUJ8078VX1qeVEVhJWfvZQIupZy/J2ryw11G+VpCSg==}
     engines: {node: '>=16.8.0 <18.0.0 || >=18.11'}
     hasBin: true
     peerDependencies:
@@ -1775,10 +1775,6 @@ packages:
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
-  undici@8.12.4:
-    resolution: {integrity: sha512-8Mx+uNKKER2bA4AdtedkqRbwUCIJFr2nJckXRe5yrDqzePqwLP7VNcctN8/XdmDSbF7mS+jJKIszlL+vbam1VA==}
-    engines: {node: '>=22.19.0'}
-
   undici@8.13.1:
     resolution: {integrity: sha512-Kt7EaPjh0s93lJH/PmW3d5rhkcpUa6fS3jqZ7+YGxNd9L7Xy/i827xe4C2uhhq+pJebM4tQOl5AgHmW11G5Skg==}
     engines: {node: '>=22.19.0'}
@@ -1981,13 +1977,13 @@ packages:
 
 snapshots:
 
-  '@builder.io/qwik-city@1.20.4(patch_hash=0f98a715582820c799f6ab6f0c250e2c7af1e97fd2cc1caa754f5c55fdc8e64c)(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(rollup@4.68.5)(supports-color@10.2.2)(tsx@4.23.16)(typescript@6.0.3)':
+  '@builder.io/qwik-city@1.20.5(patch_hash=0f98a715582820c799f6ab6f0c250e2c7af1e97fd2cc1caa754f5c55fdc8e64c)(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(rollup@4.68.5)(supports-color@10.2.2)(tsx@4.23.16)(typescript@6.0.3)':
     dependencies:
       '@mdx-js/mdx': 3.1.1(supports-color@10.2.2)
       '@types/mdx': 2.0.13
       source-map: 0.7.6
       svgo: 3.3.5
-      undici: 8.12.4
+      undici: 8.13.1
       valibot: 1.5.0(typescript@6.0.3)
       vfile: 6.0.3
       vite: 7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1)
@@ -2009,7 +2005,7 @@ snapshots:
       - tsx
       - typescript
 
-  '@builder.io/qwik@1.20.4(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))':
+  '@builder.io/qwik@1.20.5(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:
       csstype: 3.2.3
       launch-editor: 2.14.2
@@ -3573,8 +3569,6 @@ snapshots:
   typescript@6.0.3: {}
 
   undici-types@8.9.0: {}
-
-  undici@8.12.4: {}
 
   undici@8.13.1: {}
 
