@@ -399,7 +399,13 @@ export default component$<GalleryProps>((props) => {
   const startSlideshow = $(() => {
     playing.value = view.value.filteredMedia.map((m) => m.value);
     // Not on an iPhone, or refused: it covers the page all the same.
-    document.documentElement.requestFullscreen?.().catch(() => undefined);
+    document.documentElement
+      .requestFullscreen?.()
+      // Closed before the screen was full: the slideshow had none to leave.
+      .then(() =>
+        playing.value === null ? document.exitFullscreen() : undefined,
+      )
+      .catch(() => undefined);
   });
 
   // The photo shown has the URL, as in the overlay (to share, to reload, for

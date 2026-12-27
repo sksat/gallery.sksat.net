@@ -228,6 +228,29 @@ test("Esc and the close button end it, back on the button that started it", asyn
   }
 });
 
+test("closed before the screen is full, it does not stay full", async ({
+  page,
+}) => {
+  await page.goto(`/album/${TRIP}/`);
+  // Slow to get there.
+  await page.evaluate(() => {
+    const el = document.documentElement;
+    const real = el.requestFullscreen.bind(el);
+    el.requestFullscreen = async () => {
+      await new Promise((done) => setTimeout(done, 1000));
+      await real();
+      document.body.dataset.full = "was";
+    };
+  });
+  await start(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("slideshow")).toHaveCount(0);
+  await expect(page.locator("body")).toHaveAttribute("data-full", "was");
+  await expect
+    .poll(() => page.evaluate(() => document.fullscreenElement === null))
+    .toBe(true);
+});
+
 test("other keys and the wheel do nothing", async ({ page }) => {
   await page.goto("/");
   await start(page);
