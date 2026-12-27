@@ -594,13 +594,10 @@ test("a photo opened while the view reloads after an upload stays open", async (
   const tile = page.getByRole("option", { name: "a.png", exact: true });
   await expect(tile).toBeVisible();
   // The reload when the next batch ends (an action on this page) answers
-  // only once the photo's page is on screen, as on a slow connection. (The
-  // app makes the photo wait for the reload, so then it answers after 1 s.)
+  // only once the photo's page is on screen, as on a slow connection: the
+  // photo does not wait for it.
   await page.route(/qaction=/, async (route) => {
-    await page
-      .getByPlaceholder("タグを追加")
-      .waitFor({ timeout: 1000 })
-      .catch(() => {});
+    await page.getByPlaceholder("タグを追加").waitFor();
     await route.continue();
   });
   const reloaded = page.waitForResponse(/qaction=/);

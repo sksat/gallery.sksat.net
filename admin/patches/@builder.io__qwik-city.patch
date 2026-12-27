@@ -1,0 +1,135 @@
+diff --git a/lib/index.qwik.mjs b/lib/index.qwik.mjs
+index 7f3573b939f0c006329aff2626193c122399e32e..fab9e24a7117740daadb1b2d01573783c124b0ac 100644
+--- a/lib/index.qwik.mjs
++++ b/lib/index.qwik.mjs
+@@ -687,7 +687,10 @@ const saveScrollHistory = (scrollState) => {
+ const QWIK_CITY_SCROLLER = "_qCityScroller";
+ const preventNav = {};
+ const internalState = {
+-  navCount: 0
++  navCount: 0,
++  // gallery: the navigation still loading (routeInternal's value), browser only.
++  // routeLocation.url is the page on screen until it is there.
++  pending: void 0
+ };
+ const QwikCityProvider = component$((props) => {
+   useStyles$(`:root{view-transition-name:none}`);
+@@ -789,7 +792,7 @@ const QwikCityProvider = component$((props) => {
+       ].map((cb) => cb(dest)));
+       if (ourNavId !== internalState.navCount || prevents.some(Boolean)) {
+         if (ourNavId === internalState.navCount && type === "popstate") {
+-          history.pushState(null, "", lastDest);
++          history.pushState(null, "", internalState.pending ? routeLocation.url : lastDest);
+         }
+         return;
+       }
+@@ -806,7 +809,13 @@ const QwikCityProvider = component$((props) => {
+       }
+       return;
+     }
+-    if (!forceReload && isSamePath(dest, lastDest)) {
++    const pending = internalState.pending;
++    // gallery: pressed again while it loads. It is on its way: the URL must
++    // not say so before the page is there.
++    if (pending && !forceReload && type === pending.type && dest.href === lastDest.href) {
++      return;
++    }
++    if (!pending && !forceReload && isSamePath(dest, lastDest)) {
+       if (isBrowser) {
+         if (type === "link" && dest.href !== location.href) {
+           history.pushState(null, "", dest);
+@@ -832,6 +841,7 @@ const QwikCityProvider = component$((props) => {
+       scroll
+     };
+     if (isBrowser) {
++      internalState.pending = routeInternal.value;
+       loadClientData(dest, _getContextElement());
+       loadRoute(qwikCity.routes, qwikCity.menus, qwikCity.cacheModules, dest.pathname);
+     }
+@@ -866,7 +876,8 @@ const QwikCityProvider = component$((props) => {
+         loadedRoute = env.loadedRoute;
+         clientPageData = env.response;
+       } else {
+-        trackUrl = new URL(navigation.dest, location);
++        // gallery: an action goes to the page on screen, not to the one loading.
++        trackUrl = new URL(action && internalState.pending ? routeLocation.url : navigation.dest, location);
+         if (trackUrl.pathname.endsWith("/")) {
+           if (!qwikCity.trailingSlash) {
+             trackUrl.pathname = trackUrl.pathname.slice(0, -1);
+@@ -876,15 +887,46 @@ const QwikCityProvider = component$((props) => {
+         }
+         let loadRoutePromise = loadRoute(qwikCity.routes, qwikCity.menus, qwikCity.cacheModules, trackUrl.pathname);
+         elm = _getContextElement();
+-        const pageData = clientPageData = await loadClientData(trackUrl, elm, {
+-          action,
+-          clearCache: true
+-        });
+-        if (!pageData) {
++        // gallery: only the last navigation is shown, and an action's answer
++        // only while its page is on screen and no other one is loading.
++        const superseded = () => action ? internalState.pending || !isSamePath(routeLocation.url, prevUrl) : internalState.pending !== navigation;
++        const stay = () => {
++          internalState.pending = void 0;
+           routeInternal.untrackedValue = {
+             type: navType,
+-            dest: trackUrl
++            dest: prevUrl
+           };
++        };
++        let pageData;
++        try {
++          pageData = clientPageData = await loadClientData(trackUrl, elm, {
++            action,
++            clearCache: true
++          });
++        } catch (e) {
++          // gallery: a page that failed to load (offline) can be asked for
++          // again; after Back the URL is its already, so load that.
++          if (!action && !superseded()) {
++            stay();
++            routeLocation.isNavigating = false;
++            CLIENT_DATA_CACHE.clear();
++            if (navType === "popstate") {
++              location.reload();
++            }
++            navResolver.r?.();
++          }
++          throw e;
++        }
++        if (superseded()) {
++          // gallery: the action's page is still there while another one loads
++          // (and stays if that fails): show what the action changed on it.
++          if (action && pageData && isSamePath(routeLocation.url, prevUrl)) {
++            Object.assign(loaderState, pageData.loaders);
++          }
++          return;
++        }
++        if (!pageData) {
++          stay();
+           return;
+         }
+         const newHref = pageData.href;
+@@ -905,9 +947,15 @@ const QwikCityProvider = component$((props) => {
+           loadedRoute = await loadRoutePromise;
+         } catch (e) {
+           console.error(e);
++          if (superseded()) {
++            return;
++          }
+           window.location.href = newHref;
+           return;
+         }
++        if (superseded()) {
++          return;
++        }
+       }
+       if (loadedRoute) {
+         const [routeName, params, mods, menu] = loadedRoute;
+@@ -927,6 +975,7 @@ const QwikCityProvider = component$((props) => {
+           type: navType,
+           dest: trackUrl
+         };
++        internalState.pending = void 0;
+         const resolvedHead = resolveHead(clientPageData, routeLocation, contentModules, locale);
+         content.headings = pageModule.headings;
+         content.menu = menu;

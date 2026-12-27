@@ -184,6 +184,9 @@ settings:
 overrides:
   vite-imagetools>sharp: ^0.35.5
 
+patchedDependencies:
+  '@builder.io/qwik-city': 0f98a715582820c799f6ab6f0c250e2c7af1e97fd2cc1caa754f5c55fdc8e64c
+
 importers:
 
   .:
@@ -197,7 +200,7 @@ importers:
         version: 1.20.4(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1))
       '@builder.io/qwik-city':
         specifier: ^1.20.4
-        version: 1.20.4(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(rollup@4.68.5)(supports-color@10.2.2)(tsx@4.23.16)(typescript@6.0.3)
+        version: 1.20.4(patch_hash=0f98a715582820c799f6ab6f0c250e2c7af1e97fd2cc1caa754f5c55fdc8e64c)(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(rollup@4.68.5)(supports-color@10.2.2)(tsx@4.23.16)(typescript@6.0.3)
       '@cloudflare/workers-types':
         specifier: ^5.0.0
         version: 5.20261217.1
@@ -1978,7 +1981,7 @@ packages:
 
 snapshots:
 
-  '@builder.io/qwik-city@1.20.4(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(rollup@4.68.5)(supports-color@10.2.2)(tsx@4.23.16)(typescript@6.0.3)':
+  '@builder.io/qwik-city@1.20.4(patch_hash=0f98a715582820c799f6ab6f0c250e2c7af1e97fd2cc1caa754f5c55fdc8e64c)(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(rollup@4.68.5)(supports-color@10.2.2)(tsx@4.23.16)(typescript@6.0.3)':
     dependencies:
       '@mdx-js/mdx': 3.1.1(supports-color@10.2.2)
       '@types/mdx': 2.0.13
