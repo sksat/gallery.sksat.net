@@ -14,6 +14,7 @@ import { useGalleryIndex } from "~/routes/layout";
 import {
   transformMediaInfo,
   type CameraJSON,
+  type MediaInfo,
   type MediaInfoJSON,
 } from "./types";
 import {
@@ -26,6 +27,14 @@ import {
   visibleMedia,
   type GalleryUrlState,
 } from "./logic";
+import { AlbumHeader } from "./album-header";
+import {
+  albumIdFromPath,
+  albumPhotoDetailUrl,
+  albumPhotoUrl,
+  albumUrl,
+  type Album,
+} from "./albums";
 import { DateHeader } from "./date-header";
 import { CameraFilter } from "./camera-filter";
 import { CHIP, CHIP_OFF, FilterChip } from "./filter-chip";
@@ -47,7 +56,13 @@ import {
 } from "./tile";
 import { PhotoOverlay } from "./photo-overlay";
 import { OPEN_PREVIEW } from "./hover-card";
-import { SORT_LABELS, sortMedia, type SortKind, type SortOrder } from "./sort";
+import {
+  DEFAULT_SORT,
+  SORT_LABELS,
+  sortMedia,
+  type SortKind,
+  type SortOrder,
+} from "./sort";
 import {
   DEFAULT_TAG_MODE,
   mediaTags,
@@ -82,6 +97,12 @@ type GalleryProps = {
    * shows for it when it is in no list (unlisted).
    */
   photo?: MediaInfoJSON;
+  /**
+   * The album of an /album/<id>/ page, or the public one a photo is open
+   * over (`?album=`): the gallery is then its photos alone, in its order,
+   * with the tag and camera filters.
+   */
+  album?: Album;
 };
 
 const SORT_KINDS: SortKind[] = ["new", "old", "random"];
@@ -111,16 +132,43 @@ const OVERLAY_ENTRY = "galleryOverlay";
  * camera: an unknown `?camera=` is dropped rather than turned into a 404
  * page.
  */
-const listUrl = (s: GalleryState, camera: string | null) =>
-  galleryUrl(s.filter, s.sort, camera, s.date);
+const listUrl = (s: GalleryState, camera: string | null, album?: Album) =>
+  album
+    ? albumUrl(album.id, s.filter, camera)
+    : galleryUrl(s.filter, s.sort, camera, s.date);
 
 /**
  * The URL of a photo open over the list: the photo's URL with the list in
  * its query, so a reload or a shared link opens the same, and Cloudflare
  * Web Analytics (which records the path, not the query) counts the view.
+ * (Over an unlisted album, the photo's URL alone: albums.ts.)
  */
-const overlayUrl = (s: GalleryState, camera: string | null, imageId: string) =>
-  photoUrl(imageId, s.filter, s.sort, camera, s.date);
+const overlayUrl = (
+  s: GalleryState,
+  camera: string | null,
+  imageId: string,
+  album?: Album,
+) =>
+  album
+    ? albumPhotoUrl(imageId, album, s.filter, camera)
+    : photoUrl(imageId, s.filter, s.sort, camera, s.date);
+
+/** The open photo's detail page, in the same list. */
+const detailUrl = (
+  s: GalleryState,
+  camera: string | null,
+  imageId: string,
+  album?: Album,
+) =>
+  album
+    ? albumPhotoDetailUrl(imageId, album, s.filter, camera)
+    : photoDetailUrl(imageId, s.filter, s.sort, camera, s.date);
+
+/** What a URL says to show; an album has its own order and no date. */
+const stateFromUrl = (url: URL, album?: Album): GalleryState => {
+  const state = galleryStateFromUrl(url);
+  return album ? { ...state, sort: DEFAULT_SORT, date: null } : state;
+};
 
 const isOverlayEntry = () =>
   (window.history.state as Record<string, unknown> | null)?.[OVERLAY_ENTRY] ===
@@ -143,7 +191,7 @@ export default component$<GalleryProps>((props) => {
     ),
   );
   useContextProvider(CAMERA_PREVIEWS, cameraCards);
-  const state = useStore<GalleryState>(galleryStateFromUrl(location.url));
+  const state = useStore<GalleryState>(stateFromUrl(location.url, props.album));
   // Aspect ratios of loaded photos whose size the API did not give.
   const natural = useStore<Record<string, number>>({});
   const grid = useSignal<HTMLElement>();
@@ -187,7 +235,12 @@ export default component$<GalleryProps>((props) => {
 
   // What to show for the current URL state.
   const view = useComputed$(() => {
-    const media = index.value.media.map(transformMediaInfo);
+    const { album } = props;
+    // Every photo there is here: the album's, or the public ones.
+    const media = (album?.photos ?? index.value.media).map(transformMediaInfo);
+    // An album is in its own order already.
+    const inOrder = (entries: { index: number; value: MediaInfo }[]) =>
+      album ? entries : sortMedia(entries, state.sort);
     // The open photo: from the list, or the photo of this /photo/<id>/ page
     // when it is in none (unlisted: open over the list it is not in, with
     // no previous / next). Any other photo not in the list is not opened.
@@ -216,17 +269,15 @@ export default component$<GalleryProps>((props) => {
       camera,
       state.date,
     );
-    const filteredMedia = sortMedia(
+    const filteredMedia = inOrder(
       visibleMedia(media, state.filter, camera, state.date),
-      state.sort,
     );
     // Every listed photo's id in display order (the arrows' fallback): the
     // date's when the photo is on it, else the whole camera or gallery.
-    const allIds = sortMedia(
+    const allIds = inOrder(
       selected && scope.some((m) => m.value.id === selected.id)
         ? scope
         : visibleMedia(media, { tags: [], mode: state.filter.mode }, camera),
-      state.sort,
     ).map((m) => m.value.id);
     const filteredIds = filteredMedia.map((m) => m.value.id);
     const around =
@@ -277,7 +328,7 @@ export default component$<GalleryProps>((props) => {
       state.camera !== loaded ||
       findCamera(
         index.value.cameras,
-        index.value.media.map(transformMediaInfo),
+        (props.album?.photos ?? index.value.media).map(transformMediaInfo),
         loaded,
       ) !== null
     )
@@ -287,7 +338,9 @@ export default component$<GalleryProps>((props) => {
     window.history.replaceState(
       window.history.state,
       "",
-      id === null ? listUrl(state, null) : overlayUrl(state, null, id),
+      id === null
+        ? listUrl(state, null, props.album)
+        : overlayUrl(state, null, id, props.album),
     );
   });
 
@@ -296,17 +349,25 @@ export default component$<GalleryProps>((props) => {
   // are behind the overlay, so the list is what is shown.
   const setFilter = $((filter: TagFilter) => {
     state.filter = filter;
-    window.history.replaceState(null, "", listUrl(state, view.value.camera));
+    window.history.replaceState(
+      null,
+      "",
+      listUrl(state, view.value.camera, props.album),
+    );
   });
 
   const setSort = $((sort: SortOrder) => {
     state.sort = sort;
-    window.history.replaceState(null, "", listUrl(state, view.value.camera));
+    window.history.replaceState(
+      null,
+      "",
+      listUrl(state, view.value.camera, props.album),
+    );
   });
 
   const setCamera = $((camera: string | null) => {
     state.camera = camera;
-    window.history.replaceState(null, "", listUrl(state, camera));
+    window.history.replaceState(null, "", listUrl(state, camera, props.album));
   });
 
   // Opening a photo pushes its URL over the list's.
@@ -320,7 +381,7 @@ export default component$<GalleryProps>((props) => {
     window.history.pushState(
       { [OVERLAY_ENTRY]: true },
       "",
-      overlayUrl(state, view.value.camera, imageId),
+      overlayUrl(state, view.value.camera, imageId, props.album),
     );
   });
 
@@ -334,14 +395,24 @@ export default component$<GalleryProps>((props) => {
     state.selectedImageId = null;
     if (isOverlayEntry()) window.history.back();
     else
-      window.history.replaceState(null, "", listUrl(state, view.value.camera));
+      window.history.replaceState(
+        null,
+        "",
+        listUrl(state, view.value.camera, props.album),
+      );
   });
 
   // A tag in the info panel: close the photo and show the photos with
   // that tag (of the camera, when there is one), as a new history entry
-  // (Back returns to the photo). A camera page leaves for the gallery.
+  // (Back returns to the photo). A camera page and an album leave for the
+  // gallery.
   const filterByTag = $((tag: string) => {
     const filter = tagOnly(tag);
+    if (props.album) {
+      // Of every photo: the album's own filters are over its grid.
+      window.location.assign(galleryUrl(filter));
+      return;
+    }
     // An unknown `?camera=` is dropped.
     const camera = view.value.camera;
     const url = galleryUrl(filter, state.sort, camera);
@@ -364,13 +435,28 @@ export default component$<GalleryProps>((props) => {
     window.history.replaceState(
       window.history.state,
       "",
-      overlayUrl(state, view.value.camera, imageId),
+      overlayUrl(state, view.value.camera, imageId, props.album),
     );
   });
 
   // Back/Forward: restore the photo and filter from the URL we pushed.
   const onPopState = $(() => {
-    Object.assign(state, galleryStateFromUrl(new URL(window.location.href)));
+    const url = new URL(window.location.href);
+    const { album } = props;
+    const albumId = albumIdFromPath(url.pathname);
+    if (albumId !== null && albumId !== album?.id) {
+      // Back to an album from its photo's URL after that was reloaded: an
+      // unlisted album is not in the URL, so this page does not have it.
+      window.location.reload();
+      return;
+    }
+    const next = stateFromUrl(url, album);
+    // Nor are its filters in the URL of an open photo: they stay.
+    if (album?.unlisted && next.selectedImageId !== null) {
+      state.selectedImageId = next.selectedImageId;
+      return;
+    }
+    Object.assign(state, next);
   });
 
   // ←/→ and swipes. A photo opened from a URL may not match the filter;
@@ -415,13 +501,7 @@ export default component$<GalleryProps>((props) => {
       // entry over the overlay's: Back from it returns to the photo open
       // over its list. A focused link or button keeps its own Enter.
       window.location.assign(
-        photoDetailUrl(
-          current,
-          state.filter,
-          state.sort,
-          view.value.camera,
-          state.date,
-        ),
+        detailUrl(state, view.value.camera, current, props.album),
       );
     }
   });
@@ -441,10 +521,12 @@ export default component$<GalleryProps>((props) => {
           const { selected, camera, scope, filteredMedia } = view.value;
           const selectedTags = state.filter.tags;
           const cameraPage = props.camera !== undefined;
+          const { album } = props;
 
           return (
             <>
               {state.date !== null && <DateHeader date={state.date} />}
+              {album && <AlbumHeader album={album} />}
               {!cameraPage && (
                 <div class="mb-3 flex flex-col gap-3 px-1">
                   <div class="flex min-h-8 flex-wrap items-center gap-4 text-sm">
@@ -456,85 +538,87 @@ export default component$<GalleryProps>((props) => {
                     >
                       {filteredMedia.length} 枚
                     </span>
-                    <span class="relative flex items-center gap-1">
-                      <select
-                        data-testid="sort-select"
-                        aria-label="並び順"
-                        // Fixed width so the control doesn't resize with the
-                        // selected label. The filters' pill, with their
-                        // chevron (below).
-                        class={[
-                          CHIP,
-                          CHIP_OFF,
-                          "w-32 cursor-pointer appearance-none bg-transparent pr-8 pl-3.5 [&>option]:bg-[var(--color-bg)]",
-                        ]}
-                        onChange$={(_, el) => {
-                          const kind = el.value as SortKind;
-                          setSort({
-                            kind,
-                            seed: kind === "random" ? newSeed() : 0,
-                          });
-                        }}
-                      >
-                        {SORT_KINDS.map((kind) => (
-                          <option
-                            key={kind}
-                            value={kind}
-                            selected={state.sort.kind === kind}
-                          >
-                            {SORT_LABELS[kind]}
-                          </option>
-                        ))}
-                      </select>
-                      <svg
-                        viewBox="0 0 24 24"
-                        width="14"
-                        height="14"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                        class="pointer-events-none absolute top-1/2 left-[6.5rem] -translate-y-1/2"
-                      >
-                        <path d="m6 9 6 6 6-6" />
-                      </svg>
-                      {state.sort.kind === "random" && (
-                        <button
-                          type="button"
-                          data-testid="reshuffle"
-                          aria-label="シャッフル"
-                          title="シャッフル"
-                          class="rounded p-1 opacity-80 hover:opacity-100"
-                          onClick$={() =>
-                            setSort({ kind: "random", seed: newSeed() })
-                          }
+                    {!album && (
+                      <span class="relative flex items-center gap-1">
+                        <select
+                          data-testid="sort-select"
+                          aria-label="並び順"
+                          // Fixed width so the control doesn't resize with the
+                          // selected label. The filters' pill, with their
+                          // chevron (below).
+                          class={[
+                            CHIP,
+                            CHIP_OFF,
+                            "w-32 cursor-pointer appearance-none bg-transparent pr-8 pl-3.5 [&>option]:bg-[var(--color-bg)]",
+                          ]}
+                          onChange$={(_, el) => {
+                            const kind = el.value as SortKind;
+                            setSort({
+                              kind,
+                              seed: kind === "random" ? newSeed() : 0,
+                            });
+                          }}
                         >
-                          {/* Shuffle arrows */}
-                          <svg
-                            viewBox="0 0 24 24"
-                            width="18"
-                            height="18"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            aria-hidden="true"
+                          {SORT_KINDS.map((kind) => (
+                            <option
+                              key={kind}
+                              value={kind}
+                              selected={state.sort.kind === kind}
+                            >
+                              {SORT_LABELS[kind]}
+                            </option>
+                          ))}
+                        </select>
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="14"
+                          height="14"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                          class="pointer-events-none absolute top-1/2 left-[6.5rem] -translate-y-1/2"
+                        >
+                          <path d="m6 9 6 6 6-6" />
+                        </svg>
+                        {state.sort.kind === "random" && (
+                          <button
+                            type="button"
+                            data-testid="reshuffle"
+                            aria-label="シャッフル"
+                            title="シャッフル"
+                            class="rounded p-1 opacity-80 hover:opacity-100"
+                            onClick$={() =>
+                              setSort({ kind: "random", seed: newSeed() })
+                            }
                           >
-                            <path d="M16 3h5v5" />
-                            <path d="M4 20 21 3" />
-                            <path d="M21 16v5h-5" />
-                            <path d="m15 15 6 6" />
-                            <path d="M4 4l5 5" />
-                          </svg>
-                        </button>
-                      )}
-                    </span>
+                            {/* Shuffle arrows */}
+                            <svg
+                              viewBox="0 0 24 24"
+                              width="18"
+                              height="18"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M16 3h5v5" />
+                              <path d="M4 20 21 3" />
+                              <path d="M21 16v5h-5" />
+                              <path d="m15 15 6 6" />
+                              <path d="M4 4l5 5" />
+                            </svg>
+                          </button>
+                        )}
+                      </span>
+                    )}
                     {/* The site's other places, at the right of the first
-                    line (on a date's page, in its header's). */}
-                    {state.date === null && <SiteNav compact />}
+                    line (on a date's or an album's page, in its header's). */}
+                    {state.date === null && !album && <SiteNav />}
                   </div>
                   {/* The filters: the camera, then the tags. */}
                   <div class="flex flex-wrap items-center gap-2">
@@ -623,16 +707,12 @@ export default component$<GalleryProps>((props) => {
                       src={{ id: selected.id, file: selected.file }}
                       onClose$={closeImage}
                       info={selected}
-                      detailHref={photoDetailUrl(
-                        selected.id,
-                        state.filter,
-                        state.sort,
-                        camera,
-                        state.date,
-                      )}
+                      detailHref={detailUrl(state, camera, selected.id, album)}
                       tagLinks={mediaTags(selected).map((tag) => ({
                         tag,
-                        href: galleryUrl(tagOnly(tag), state.sort, camera),
+                        href: album
+                          ? galleryUrl(tagOnly(tag))
+                          : galleryUrl(tagOnly(tag), state.sort, camera),
                       }))}
                       onTag$={filterByTag}
                       neighbors={view.value.neighbors}

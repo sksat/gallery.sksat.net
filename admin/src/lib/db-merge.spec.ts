@@ -235,7 +235,10 @@ describe("mergePhotos", () => {
       expect(own(raw)).toEqual(before);
       // (Its files come back with new ids.)
       const same = { updated_at: null, resized_at: null, active_file_id: null };
-      expect({ ...photo(raw, 2), ...same }).toEqual({ ...beforePhoto, ...same });
+      expect({ ...photo(raw, 2), ...same }).toEqual({
+        ...beforePhoto,
+        ...same,
+      });
       expect((await listPhotoFiles(db, 2)).find((f) => f.shown)?.key).toBe(
         "/x/b_own.jpg",
       );
@@ -339,6 +342,123 @@ describe("mergePhotos", () => {
     expect(
       raw.prepare("SELECT public_id, media_id FROM media_alias").all(),
     ).toEqual([{ public_id: "5678923456", media_id: 2 }]);
+  });
+
+  describe("albums (0024)", () => {
+    // Photo 1 (the original) is private, photo 2 (the retouch) public.
+    const withAlbums = () => {
+      const s = setup();
+      s.raw.exec(`
+        INSERT INTO album (id, public_id, title, visibility, sort, cover_media_id) VALUES
+          (1, 'abxxxxxxxa', 'A', 'public', 'manual', 2),
+          (2, 'abxxxxxxxb', 'B', 'private', 'taken', NULL);
+        INSERT INTO album_media (album_id, media_id, position, added_at) VALUES
+          (1, 3, 0, 't0'), (1, 2, 1, 't1'),
+          (2, 1, NULL, 't2'), (2, 2, NULL, 't3');`);
+      return s;
+    };
+    const state = (raw: ReturnType<typeof migratedSqlite>) => ({
+      photos: raw
+        .prepare("SELECT * FROM album_media ORDER BY album_id, media_id")
+        .all(),
+      covers: raw.prepare("SELECT id, cover_media_id FROM album").all(),
+    });
+
+    it("gives the merged photo the retouch's places and cover, and back on undo", async () => {
+      const { raw, db } = withAlbums();
+      const before = state(raw);
+      const { alias } = await mergePhotos(db, {
+        into: 1,
+        from: 2,
+        visibility: "public",
+      });
+      expect(state(raw)).toEqual({
+        photos: [
+          { album_id: 1, media_id: 1, position: 1, added_at: "t1" },
+          { album_id: 1, media_id: 3, position: 0, added_at: "t0" },
+          { album_id: 2, media_id: 1, position: null, added_at: "t2" },
+        ],
+        covers: [
+          { id: 1, cover_media_id: 1 },
+          { id: 2, cover_media_id: null },
+        ],
+      });
+      await unmergePhoto(db, alias);
+      expect(state(raw)).toEqual(before);
+    });
+
+    it("shows no photo in an album that did not show the retouch", async () => {
+      const { raw, db } = withAlbums();
+      raw.exec(`UPDATE media SET visibility = 'private' WHERE id = 2;
+        UPDATE media SET visibility = 'public' WHERE id = 1;`);
+      const before = state(raw);
+      const { alias } = await mergePhotos(db, { into: 1, from: 2 });
+      expect(photo(raw, 1)?.visibility).toBe("public");
+      expect(
+        raw
+          .prepare("SELECT media_id FROM album_media WHERE album_id = 1")
+          .all(),
+      ).toEqual([{ media_id: 3 }]);
+      await unmergePhoto(db, alias);
+      expect(state(raw)).toEqual(before);
+    });
+
+    it("keeps what was done to the album after the merge when it is undone", async () => {
+      const album1 = "SELECT media_id FROM album_media WHERE album_id = 1";
+      // Taken out: the retouch does not come back into it.
+      const out = withAlbums();
+      const m1 = await mergePhotos(out.db, { into: 1, from: 2 });
+      out.raw.exec(
+        "DELETE FROM album_media WHERE album_id = 1 AND media_id = 1",
+      );
+      await unmergePhoto(out.db, m1.alias);
+      expect(out.raw.prepare(album1).all()).toEqual([{ media_id: 3 }]);
+      // Taken out and added again: that one stays.
+      const again = withAlbums();
+      const m2 = await mergePhotos(again.db, { into: 1, from: 2 });
+      again.raw.exec(
+        "UPDATE album_media SET added_at = 't9' WHERE album_id = 1 AND media_id = 1",
+      );
+      await unmergePhoto(again.db, m2.alias);
+      expect(again.raw.prepare(album1).all()).toEqual([
+        { media_id: 1 },
+        { media_id: 3 },
+      ]);
+      // Moved: the retouch takes the place it has now.
+      const moved = withAlbums();
+      const m3 = await mergePhotos(moved.db, { into: 1, from: 2 });
+      moved.raw.exec(
+        "UPDATE album_media SET position = 5 WHERE album_id = 1 AND media_id = 1",
+      );
+      await unmergePhoto(moved.db, m3.alias);
+      expect(
+        moved.raw
+          .prepare(
+            "SELECT position FROM album_media WHERE media_id = 2 AND album_id = 1",
+          )
+          .get(),
+      ).toEqual({ position: 5 });
+    });
+
+    it("counts as a change of the albums, for their own undo", async () => {
+      const { raw, db } = withAlbums();
+      raw.exec("UPDATE album SET updated_at = 'before'");
+      const { alias } = await mergePhotos(db, { into: 1, from: 2 });
+      const at = () =>
+        raw.prepare("SELECT DISTINCT updated_at AS at FROM album").all();
+      expect(at()).not.toContainEqual({ at: "before" });
+      raw.exec("UPDATE album SET updated_at = 'before'");
+      await unmergePhoto(db, alias);
+      expect(at()).not.toContainEqual({ at: "before" });
+    });
+
+    it("leaves an album deleted since the merge alone when it is undone", async () => {
+      const { raw, db } = withAlbums();
+      const { alias } = await mergePhotos(db, { into: 1, from: 2 });
+      raw.exec("DELETE FROM album WHERE id = 1");
+      await unmergePhoto(db, alias);
+      expect(state(raw).photos).toHaveLength(2);
+    });
   });
 
   it("refuses itself, a photo gone, a camera picture and an unfinished upload", async () => {

@@ -31,7 +31,13 @@
  * version to fall back on.
  */
 import { readContentVersion } from "./query";
-import { parseRoute, CACHE_CONTROL, jsonResponse, type Route } from "./route";
+import {
+  ALBUM_CACHE_CONTROL,
+  parseRoute,
+  CACHE_CONTROL,
+  jsonResponse,
+  type Route,
+} from "./route";
 
 /** Marks an answer served while D1 fails. */
 export const STALE_HEADER = "X-Stale";
@@ -266,7 +272,8 @@ export const handleGet = async (
   if (!got) return unavailable();
   const headers: Record<string, string> = {
     "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": CACHE_CONTROL,
+    "Cache-Control":
+      route.kind === "album" ? ALBUM_CACHE_CONTROL : CACHE_CONTROL,
     "X-Content-Type-Options": "nosniff",
   };
   if (got.stale) headers[STALE_HEADER] = "d1-error";

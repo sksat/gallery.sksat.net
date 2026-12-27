@@ -6,6 +6,7 @@
  */
 import type { DocumentHeadValue } from "@builder.io/qwik-city";
 
+import { ALBUM_LIST_HREF, albumUrl, type AlbumSummary } from "./gallery/albums";
 import {
   CAMERA_LIST_HREF,
   cameraHref,
@@ -199,6 +200,28 @@ export const cameraListOgp = (
   title: `カメラ | ${SITE_NAME}`,
   description: `${SITE_NAME} の写真を撮ったカメラの一覧です。`,
   url: SITE_URL + CAMERA_LIST_HREF,
+});
+
+/** Card for the album list (/album/): the site card, like the top. */
+export const albumListOgp = (
+  bases: ImageBases,
+  media: MediaInfoJSON[],
+): Ogp => ({
+  ...topOgp(bases, media),
+  title: `アルバム | ${SITE_NAME}`,
+  description: `${SITE_NAME} のアルバムの一覧です。`,
+  url: SITE_URL + ALBUM_LIST_HREF,
+});
+
+/** Card for /album/<id>/: its cover, as the plain `og-site` card. */
+export const albumOgp = (bases: ImageBases, album: AlbumSummary): Ogp => ({
+  title: `${album.title} | ${SITE_NAME}`,
+  description:
+    album.description?.split("\n")[0] ||
+    [album.period, `写真 ${album.count} 枚。`].filter(Boolean).join("、"),
+  url: SITE_URL + albumUrl(album.id),
+  type: "website",
+  image: ogImage(bases, album.cover, album.title, "og-site"),
 });
 
 /** Card for the calendar (/calendar/…): the site card, like the top. */

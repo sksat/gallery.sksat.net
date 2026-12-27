@@ -139,6 +139,8 @@ import {
 import { Toast, type ToastState } from "~/components/toast";
 import { getDB, getImageBase } from "~/lib/env";
 import { contentChanged } from "~/lib/last-good";
+import { albumAddedMessage, type AlbumUndo } from "~/lib/album";
+import { addPhotosToAlbum, undoAlbumChange } from "~/lib/album-server";
 import {
   buildFolderTree,
   defaultFolderName,
@@ -1072,6 +1074,15 @@ export default component$(() => {
   const restoreTagValuesAction = useRestoreTagValues();
   /** The last タグの項目 change (what the photos had), for undo. */
   const lastTagValues = useSignal<PhotoPatch[] | null>(null);
+  /** The last アルバムに追加, for undo, and the toast it goes with. */
+  const lastAlbum = useSignal<{ message: string; undo: AlbumUndo } | null>(
+    null,
+  );
+  // Any later change shows a toast of its own: 元に戻す is then for that.
+  useTask$(({ track }) => {
+    const t = track(() => toast.value);
+    if (t && t.message !== lastAlbum.value?.message) lastAlbum.value = null;
+  });
   /** A selection action going through in chunks: photos done of total. */
   const progress = useSignal<{ done: number; total: number } | null>(null);
   const nav = useNavigate();
@@ -1083,6 +1094,26 @@ export default component$(() => {
         data.value.kind === "ok" && data.value.files
           ? data.value.files.dir
           : "/";
+      if (a.kind === "album") {
+        const r = await addPhotosToAlbum(a.target, items.photos).catch(
+          () => null,
+        );
+        if (!r?.ok) {
+          toast.value = {
+            tone: "error",
+            message: r?.error ?? "アルバムに追加できませんでした",
+          };
+          return false;
+        }
+        const message = albumAddedMessage(
+          r.title,
+          r.added,
+          "title" in a.target,
+        );
+        lastAlbum.value = { message, undo: r.undo };
+        toast.value = { tone: "success", message, actionLabel: "元に戻す" };
+        return true;
+      }
       lastTagValues.value = null;
       if (a.kind === "tag-values") {
         // Like the metadata levels: in chunks, the undo of what went
@@ -1573,6 +1604,15 @@ export default component$(() => {
       : { tone: "success", message: "元に戻しました。" };
   });
   const undo = $(async () => {
+    const album = lastAlbum.value;
+    if (album) {
+      lastAlbum.value = null;
+      const r = await undoAlbumChange(album.undo).catch(() => null);
+      toast.value = r?.ok
+        ? { tone: "success", message: "元に戻しました。" }
+        : { tone: "error", message: r?.error ?? "元に戻せませんでした" };
+      return;
+    }
     const merge = lastMerge.value;
     lastMerge.value = null;
     if (merge) {

@@ -146,3 +146,32 @@ export type CameraJSON = {
    */
   tags: string[];
 };
+
+/**
+ * One album of the list (admin 0024): only public ones, and only what
+ * their shown photos say. `/album/<id>` is its page.
+ */
+export type AlbumSummaryJSON = {
+  id: string;
+  title: string;
+  description: string | null;
+  /** How many photos it shows. */
+  count: number;
+  /**
+   * The first and last dates of its photos, as precise as public
+   * ("2026-10-01", "2026-10" or "2026"); null when none is known.
+   */
+  first: string | null;
+  last: string | null;
+  /** The chosen cover, or its first photo: what an image URL needs. */
+  cover: Pick<MediaItemJSON, "id" | "file" | "width" | "height" | "rotation">;
+  /** The public tag it took the place of: links to that tag lead here. */
+  replaced_tag: string | null;
+};
+
+/** One public or unlisted album, with the photos it shows in its order. */
+export type AlbumJSON = AlbumSummaryJSON & {
+  /** An unlisted album is in no list, and shows its unlisted photos too. */
+  visibility: "public" | "unlisted";
+  photos: MediaItemJSON[];
+};

@@ -1,6 +1,7 @@
 // The photo's detail page (/photo/<id>/detail/): where its back link and previous / next
 // go, from the list it was opened from (carried in its query).
 import { findCamera } from "./cameras";
+import { albumPhotoDetailUrl, albumUrl, type Album } from "./albums";
 import {
   dateParam,
   galleryUrl,
@@ -8,9 +9,9 @@ import {
   photoDetailUrl,
   visibleMedia,
 } from "./logic";
-import { parseSort, sortMedia, type SortOrder } from "./sort";
+import { DEFAULT_SORT, parseSort, sortMedia, type SortOrder } from "./sort";
 import { parseTagFilter, type TagFilter } from "./tags";
-import type { CameraJSON, MediaIndex } from "./types";
+import { transformMediaInfo, type CameraJSON, type MediaIndex } from "./types";
 
 export type PhotoContext = {
   filter: TagFilter;
@@ -63,6 +64,41 @@ export const photoContext = (
     camera,
     date,
     backHref: galleryUrl(filter, sort, camera, date),
+    prevHref: href(around.prev),
+    nextHref: href(around.next),
+  };
+};
+
+/**
+ * The same within a public album (`?album=`): its photos in its order. A
+ * tag or camera of the info leads out of it, to every photo.
+ */
+export const albumPhotoContext = (
+  album: Album,
+  cameras: CameraJSON[],
+  id: string,
+  params: URLSearchParams,
+): PhotoContext => {
+  const media = album.photos.map(transformMediaInfo);
+  const filter = parseTagFilter(params);
+  const slug = params.get("camera");
+  const camera =
+    slug && findCamera(cameras, media, slug) !== null ? slug : null;
+  const ids = (f: TagFilter, c: string | null) =>
+    visibleMedia(media, f, c).map((m) => m.value.id);
+  const around = neighborIds(
+    id,
+    ids(filter, camera),
+    ids({ tags: [], mode: filter.mode }, null),
+  );
+  const href = (other: string | null) =>
+    other === null ? null : albumPhotoDetailUrl(other, album, filter, camera);
+  return {
+    filter,
+    sort: DEFAULT_SORT,
+    camera: null,
+    date: null,
+    backHref: albumUrl(album.id, filter, camera),
     prevHref: href(around.prev),
     nextHref: href(around.next),
   };

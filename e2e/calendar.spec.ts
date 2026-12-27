@@ -129,7 +129,11 @@ test("calendar: a day with no photos in the gallery is empty", async ({
   // the site's links leave it out.
   const site = page.getByRole("navigation", { name: "サイト" });
   await expect(site).toHaveCount(1);
-  await expect(site.getByRole("link")).toHaveText([/地図/, /カメラ/]);
+  await expect(site.getByRole("link")).toHaveText([
+    /アルバム/,
+    /地図/,
+    /カメラ/,
+  ]);
 });
 
 test("calendar: impossible dates are 404", async ({ request }) => {

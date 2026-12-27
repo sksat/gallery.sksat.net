@@ -9,6 +9,14 @@
 import type { RequestEventBase } from "@builder.io/qwik-city";
 
 import {
+  albumUrl,
+  goneTag,
+  parseAlbum,
+  parseAlbumList,
+  type Album,
+  type AlbumSummary,
+} from "~/components/gallery/albums";
+import {
   parseMediaItem,
   parseMediaList,
   type CameraJSON,
@@ -81,6 +89,17 @@ export const loadCameras = async (
 ): Promise<CameraJSON[]> =>
   parseCameras(await getList(event, "/camera")) ?? [];
 
+/** Every public album that has a photo to show. */
+export const loadAlbums = async (
+  event: Pick<RequestEventBase, "platform">,
+): Promise<AlbumSummary[]> => parseAlbumList(await getList(event, "/album"));
+
+/** A public or unlisted album; null if there is none (or it is private). */
+export const loadAlbum = async (
+  event: Pick<RequestEventBase, "platform">,
+  id: string,
+): Promise<Album | null> => parseAlbum(await getJson(event, `/album/${id}`));
+
 /** A public or unlisted photo; null if there is none (or it is private). */
 export const loadPhoto = async (
   event: Pick<RequestEventBase, "platform">,
@@ -96,3 +115,24 @@ export const loadCamera = async (
   parseCameras([await getJson(event, `/camera/${encodeURIComponent(slug)}`)])?.at(
     0,
   ) ?? null;
+
+/**
+ * The album a shared `/?tag=<name>` link leads to, when one took the
+ * place of the tag (album.replaced_tag). The albums are read only for a tag
+ * no photo has.
+ */
+export const replacedTagUrl = async (
+  event: Pick<RequestEventBase, "platform" | "query">,
+  media: MediaInfoJSON[],
+): Promise<string | null> => {
+  const tag = goneTag(event.query, media);
+  if (tag === null) return null;
+  try {
+    const album = (await loadAlbums(event)).find((a) => a.replacedTag === tag);
+    return album ? albumUrl(album.id) : null;
+  } catch (error) {
+    // The filter then finds no photo, as for any unknown tag.
+    console.error("Failed to load the albums:", error);
+    return null;
+  }
+};

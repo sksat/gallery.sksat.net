@@ -1,12 +1,19 @@
 import { component$ } from "@builder.io/qwik";
 import { useLocation } from "@builder.io/qwik-city";
 
+import { ALBUM_LIST_HREF } from "~/components/gallery/albums";
 import { CALENDAR_HREF } from "~/components/gallery/calendar";
 import { CAMERA_LIST_HREF } from "~/components/gallery/cameras";
 import { MAP_HREF } from "~/components/map/places";
 
 /** The site's other places, with 24×24 stroke icons. */
 const NAV = [
+  {
+    href: ALBUM_LIST_HREF,
+    label: "アルバム",
+    // A photo in front of another.
+    icon: "M4 8h13v12H4zM8 8V4h12v12h-3M4 17l4-4 3 3 2-2 4 4",
+  },
   {
     href: CALENDAR_HREF,
     label: "カレンダー",
@@ -46,47 +53,41 @@ export const TopLine = component$(() => (
  * Quiet links to the site's other places, for the right end of a page's
  * first line (next to its back link, or the gallery's count and sort).
  * The section the page belongs to is left out (`section`, else the
- * path's), so it is never a tab bar. `compact`: icons only on phones
- * (where the line is shared with more than a short back link).
+ * path's), so it is never a tab bar. Icons only on phones, where the
+ * words of all of them do not fit next to a back link.
  */
-export const SiteNav = component$<{ section?: string; compact?: boolean }>(
-  ({ section, compact }) => {
-    const path = useLocation().url.pathname;
-    const here = section ?? path;
-    return (
-      <nav aria-label="サイト" class="ml-auto flex shrink-0 justify-end">
-        {/* Plain <a>s: see the note in components/layout/header.tsx. */}
-        {NAV.filter(({ href }) => !here.startsWith(href)).map(
-          ({ href, label, icon }) => (
-            <a
-              key={href}
-              href={href}
-              title={compact ? label : undefined}
-              class={[
-                "inline-flex min-h-11 items-center gap-1 rounded text-sm whitespace-nowrap opacity-80 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-white sm:min-h-8 sm:px-2",
-                compact ? "min-w-11 justify-center" : "px-2",
-              ]}
+export const SiteNav = component$<{ section?: string }>(({ section }) => {
+  const path = useLocation().url.pathname;
+  const here = section ?? path;
+  return (
+    <nav aria-label="サイト" class="ml-auto flex shrink-0 justify-end">
+      {/* Plain <a>s: see the note in components/layout/header.tsx. */}
+      {NAV.filter(({ href }) => !here.startsWith(href)).map(
+        ({ href, label, icon }) => (
+          <a
+            key={href}
+            href={href}
+            title={label}
+            // (Four of them fit next to the count and the sort at 390 px.)
+            class="inline-flex min-h-11 min-w-9 items-center justify-center gap-1 rounded text-sm whitespace-nowrap opacity-80 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-white sm:min-h-8 sm:px-2"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
             >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                width="14"
-                height="14"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d={icon} />
-              </svg>
-              <span class={compact ? "max-sm:sr-only" : undefined}>
-                {label}
-              </span>
-            </a>
-          ),
-        )}
-      </nav>
-    );
-  },
-);
+              <path d={icon} />
+            </svg>
+            <span class="max-sm:sr-only">{label}</span>
+          </a>
+        ),
+      )}
+    </nav>
+  );
+});

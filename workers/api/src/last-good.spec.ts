@@ -560,3 +560,42 @@ describe("CPU", () => {
     });
   }
 });
+
+describe("an album", () => {
+  const PATH = "/api/album/abxxxxxxxc";
+  const withAlbum = () => {
+    const s = setup();
+    s.raw.exec(`
+      INSERT INTO album (id, public_id, title, visibility, cover_media_id)
+        VALUES (1, 'abxxxxxxxc', 'T', 'unlisted', 2);
+      INSERT INTO album_media (album_id, media_id) VALUES (1, 1), (1, 2), (1, 3);`);
+    return s;
+  };
+  type Json = { count: number; cover: { id: string }; photos: { id: string }[] };
+
+  it("drops its unlisted photos from the kept answer when it becomes public", async () => {
+    const { raw, get, bump, later } = withAlbum();
+    const was = (await (await get(PATH)).json()) as Json;
+    expect(was.photos.map((p) => p.id)).toEqual(["aaaaaaaaa2", "aaaaaaaaa3"]);
+    expect(was.cover.id).toBe("aaaaaaaaa3");
+    raw.exec("UPDATE album SET visibility = 'public'");
+    bump("2");
+    later();
+    const now = (await (await get(PATH)).json()) as Json;
+    expect(now.photos.map((p) => p.id)).toEqual(["aaaaaaaaa2"]);
+    expect(now).toMatchObject({ count: 1, cover: { id: "aaaaaaaaa2" } });
+    raw.exec("UPDATE album SET visibility = 'private'");
+    bump("3");
+    later();
+    expect((await get(PATH)).status).toBe(404);
+  });
+
+  it("is kept by no browser or shared cache, whatever the answer", async () => {
+    const { get } = withAlbum();
+    for (const path of [PATH, "/api/album/zzzzzzzzzz"]) {
+      expect((await get(path)).headers.get("Cache-Control")).toBe(
+        "private, no-store",
+      );
+    }
+  });
+});

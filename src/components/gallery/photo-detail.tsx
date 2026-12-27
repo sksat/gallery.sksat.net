@@ -18,7 +18,8 @@ import {
   cameraPreviews,
   findCamera,
 } from "./cameras";
-import { photoContext } from "./detail";
+import type { Album } from "./albums";
+import { albumPhotoContext, photoContext } from "./detail";
 import { imageUrl, photoSize } from "./images";
 import { isTextTarget } from "./keys";
 import { galleryUrl } from "./logic";
@@ -102,7 +103,11 @@ const StepLink = component$<{ dir: "prev" | "next"; href: string }>(
  * Server-rendered in full; the arrow keys and swipes step like the
  * overlay's.
  */
-export const PhotoDetail = component$<{ photo: MediaInfoJSON }>((props) => {
+export const PhotoDetail = component$<{
+  photo: MediaInfoJSON;
+  /** The public album it was opened from (`?album=`). */
+  album?: Album;
+}>((props) => {
   const location = useLocation();
   const index = useGalleryIndex();
   // Its スキャン機材 link previews the device (camera-link.tsx).
@@ -117,12 +122,20 @@ export const PhotoDetail = component$<{ photo: MediaInfoJSON }>((props) => {
   const page = useComputed$(() => {
     const media = index.value.media.map(transformMediaInfo);
     const photo = transformMediaInfo(props.photo);
-    const ctx = photoContext(
-      media,
-      index.value.cameras,
-      photo.id,
-      location.url.searchParams,
-    );
+    const { album } = props;
+    const ctx = album
+      ? albumPhotoContext(
+          album,
+          index.value.cameras,
+          photo.id,
+          location.url.searchParams,
+        )
+      : photoContext(
+          media,
+          index.value.cameras,
+          photo.id,
+          location.url.searchParams,
+        );
     const camera =
       photo.camera === null
         ? null
@@ -138,10 +151,11 @@ export const PhotoDetail = component$<{ photo: MediaInfoJSON }>((props) => {
       // lens).
       info: { ...info, camera: camera ? null : info.camera },
       backLabel:
-        ctx.camera === null
+        album?.title ??
+        (ctx.camera === null
           ? "写真一覧"
           : (findCamera(index.value.cameras, media, ctx.camera)?.name ??
-            ctx.camera),
+            ctx.camera)),
       tagLinks: mediaTags(photo).map((tag) => ({
         tag,
         href: galleryUrl(
@@ -208,7 +222,7 @@ export const PhotoDetail = component$<{ photo: MediaInfoJSON }>((props) => {
           <span class="truncate">{backLabel}</span>
         </a>
         <span class="ml-auto flex shrink-0 items-center gap-1">
-          <SiteNav compact />
+          <SiteNav />
           <ShareButton photoId={photo.id} variant="inline" />
         </span>
       </div>

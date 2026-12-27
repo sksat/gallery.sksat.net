@@ -203,7 +203,7 @@ const changed = (db: D1Database, n: number): D1PreparedStatement =>
     .bind(n);
 
 /** Run the batch; false when a check failed (nothing was written). */
-const commit = async (
+export const commit = async (
   db: D1Database,
   stmts: D1PreparedStatement[],
 ): Promise<boolean> => {
@@ -219,7 +219,7 @@ const commit = async (
   }
 };
 
-const CONFLICT = {
+export const CONFLICT = {
   ok: false as const,
   code: "conflict" as const,
   error: "ほかの変更と重なりました。もう一度試してください",

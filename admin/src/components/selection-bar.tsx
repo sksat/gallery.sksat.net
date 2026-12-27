@@ -22,6 +22,8 @@ import {
 import { formatDecimalBytes } from "~/lib/storage";
 import type { MediaPlatform, Visibility } from "~/lib/types";
 import { usePlatformList } from "~/routes/layout";
+import type { AlbumTarget } from "~/lib/album-server";
+import { AlbumPicker } from "./album-picker";
 import { BulkInfoDialog } from "./bulk-info-dialog";
 import { BulkMetadataDialog } from "./bulk-metadata-dialog";
 import { BulkTagFieldDialog } from "./bulk-tag-field-dialog";
@@ -71,6 +73,7 @@ export type SelectionAction =
   /** 左に回転 (-90) / 右に回転 (90): each photo from its own rotation. */
   | { kind: "rotate"; by: -90 | 90 }
   | { kind: "info"; edit: InfoEdit }
+  | { kind: "album"; target: AlbumTarget }
   | { kind: "trash" }
   | { kind: "clear" };
 
@@ -147,6 +150,9 @@ const INFO_ICON =
 /** Bin (ゴミ箱へ). */
 const TRASH_ICON =
   "M8.75 2.5A1.75 1.75 0 0 0 7 4.25V5H4a.75.75 0 0 0 0 1.5h.3l.8 9.6A2 2 0 0 0 7.1 18h5.8a2 2 0 0 0 2-1.9l.8-9.6h.3a.75.75 0 0 0 0-1.5h-3v-.75A1.75 1.75 0 0 0 11.25 2.5h-2.5ZM11.5 5v-.75a.25.25 0 0 0-.25-.25h-2.5a.25.25 0 0 0-.25.25V5h3Z";
+/** A picture in front of another (アルバム). */
+const ALBUM_ICON =
+  "M6.5 2A1.5 1.5 0 0 0 5 3.5V5H3.5A1.5 1.5 0 0 0 2 6.5v10A1.5 1.5 0 0 0 3.5 18h10a1.5 1.5 0 0 0 1.5-1.5V15h1.5a1.5 1.5 0 0 0 1.5-1.5v-10A1.5 1.5 0 0 0 16.5 2h-10ZM15 13.5h1.5v-10h-10V5h7A1.5 1.5 0 0 1 15 6.5v7Zm-11.5 3v-2.2l2.7-2.7 2.3 2.3 1.7-1.7 3.3 3.3v1h-10Z";
 /** ✕ (選択解除). */
 const CLEAR_ICON =
   "M5.22 5.22a.75.75 0 0 1 1.06 0L10 8.94l3.72-3.72a.75.75 0 1 1 1.06 1.06L11.06 10l3.72 3.72a.75.75 0 1 1-1.06 1.06L10 11.06l-3.72 3.72a.75.75 0 0 1-1.06-1.06L8.94 10 5.22 6.28a.75.75 0 0 1 0-1.06Z";
@@ -177,6 +183,7 @@ export const SelectionBar = component$<Props>(
     const metadataOpen = useSignal(false);
     const infoOpen = useSignal(false);
     const tagFieldsOpen = useSignal(false);
+    const albumOpen = useSignal(false);
     // Tags of the selection that have fields: 「フィルムの項目…」 for one.
     const fieldTags = tagsWithFields(
       photos.map((p) => p.tags),
@@ -244,6 +251,7 @@ export const SelectionBar = component$<Props>(
     const perform = $(async (c: PhotoCommand) => {
       if (c.kind === "metadata") metadataOpen.value = true;
       else if (c.kind === "info") infoOpen.value = true;
+      else if (c.kind === "album") albumOpen.value = true;
       else if (c.kind === "tag-fields") {
         // (Offered before a folder's photos were known: none may have
         // any. Read from the props, not this render's.)
@@ -451,7 +459,7 @@ export const SelectionBar = component$<Props>(
         <div
           class={[
             "col-span-full grid gap-1 sm:contents",
-            folderOnly ? "grid-cols-3" : "grid-cols-5",
+            folderOnly ? "grid-cols-4" : "grid-cols-6",
           ]}
         >
           {!folderOnly && (
@@ -473,6 +481,17 @@ export const SelectionBar = component$<Props>(
             // arrows alone keep the bar on one row.
             labelClass="sm:sr-only"
           />
+          <button
+            type="button"
+            disabled={busy.value || noPhotos}
+            title="アルバムに追加"
+            onClick$={() => perform({ kind: "album" })}
+            class={quietTool}
+          >
+            <Icon d={ALBUM_ICON} />
+            {/* From sm the icon alone, as the arrows. */}
+            <span class="sm:sr-only">アルバム…</span>
+          </button>
           <button
             type="button"
             disabled={busy.value || noPhotos}
@@ -580,6 +599,14 @@ export const SelectionBar = component$<Props>(
                 tagFieldsOpen.value = false;
               }
             }}
+          />
+        )}
+        {albumOpen.value && (
+          <AlbumPicker
+            ids={photos.map((p) => p.id)}
+            imageBase={imageBase}
+            onClose$={() => (albumOpen.value = false)}
+            onPick$={(target) => onAction$({ kind: "album", target })}
           />
         )}
         {infoOpen.value && (

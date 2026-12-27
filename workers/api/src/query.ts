@@ -4,6 +4,8 @@
  *
  * - lists contain `public` photos only;
  * - a single photo (by public id) may also be `unlisted`;
+ * - an album (album.ts) has photos of its own visibility: an unlisted
+ *   one, opened by its URL, its unlisted photos too;
  * - `private` photos are never returned;
  * - nor are photos whose upload has not completed (`status <> 'ready'`)
  *   or that are in the trash (`trashed_at`).
@@ -134,7 +136,7 @@ export type Context = {
   platforms: ReadonlyMap<string, { name: string; kind: PlatformKind }>;
 };
 
-const MEDIA_SELECT = `
+export const MEDIA_SELECT = `
   SELECT m.public_id, m.file, m.path, m.platform, m.timestamp, m.tags,
          m.camera_id,
          m.metadata_visibility, m.latitude, m.longitude,
@@ -224,7 +226,7 @@ export const levelSql = (field: MetadataField): string =>
  * but may have no file yet; trashed ones are on their way out. Neither is
  * ever served.
  */
-const READY = "m.status = 'ready' AND m.trashed_at IS NULL";
+export const READY = "m.status = 'ready' AND m.trashed_at IS NULL";
 
 /** Photos that are listed. */
 const LISTED = `${READY} AND m.visibility = 'public'`;
@@ -252,7 +254,7 @@ const parseTags = (raw: string): string[] => {
 };
 
 /** The statements whose results make a Context (run them in the batch). */
-const contextStatements = (db: D1Database, withFields = true) => [
+export const contextStatements = (db: D1Database, withFields = true) => [
   db.prepare(
     `SELECT key, value FROM setting
      WHERE key IN ('metadata_visibility', 'embed_exif')`,
@@ -281,9 +283,9 @@ const contextStatements = (db: D1Database, withFields = true) => [
 ];
 
 /** How many results of a batch contextStatements makes. */
-const CONTEXT_SIZE = 5;
+export const CONTEXT_SIZE = 5;
 
-const toContext = (results: readonly D1Result<unknown>[]): Context => {
+export const toContext = (results: readonly D1Result<unknown>[]): Context => {
   const [settings, tags, fields, cameraTags, platforms] = results;
   const rows = (settings.results ?? []) as { key: string; value: string }[];
   const value = (key: string) => rows.find((r) => r.key === key)?.value;
@@ -379,7 +381,7 @@ const digitizedAt = (
  * the list does not parse the same two JSON strings for every photo.
  */
 const levelsMemo = new Map<string, ReturnType<typeof effectiveLevels>>();
-const levelsOf = (site: string | null, photo: string | null) => {
+export const levelsOf = (site: string | null, photo: string | null) => {
   const key = `${site ?? ""}\u0000${photo ?? ""}`;
   let levels = levelsMemo.get(key);
   if (!levels) {
