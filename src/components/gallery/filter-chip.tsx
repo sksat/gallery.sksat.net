@@ -12,6 +12,10 @@ export const CHIP_OFF = "border-transparent bg-white/[0.09] hover:bg-white/15";
 export const CHIP_ON =
   "border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-bg)]";
 
+/** A button beside the filters: as big, with a border to tell it apart. */
+export const CHIP_BUTTON =
+  "border-white/30 bg-white/[0.09] hover:border-white/70 hover:bg-white/15";
+
 /** A chip's count, after its label (an inline component). */
 export const ChipCount = (props: { count: number }) => (
   <span class="ml-1.5 tabular-nums opacity-70">{props.count}</span>

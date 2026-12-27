@@ -231,7 +231,7 @@ test("gallery: the photo URL loaded as it is opens the photo over the list", asy
   await page.goto("/photo/vrcxxxxxxb/?tag=VRChat&sort=old");
   await expect(overlay).toBeVisible({ timeout: 10000 });
   await expect(images).toHaveCount(3);
-  await expect(page.getByTestId("sort-select")).toHaveValue("old");
+  await expect(page.getByTestId("sort-button")).toHaveText("並び順: 古い順");
   await overlay.click({ position: { x: 5, y: 5 } });
   await expect(page).toHaveURL(/\/\?tag=VRChat&sort=old$/);
 });
@@ -330,30 +330,80 @@ test("gallery: sort order is selectable and kept in the URL", async ({
   await expect(images).toHaveCount(5, { timeout: 10000 });
   const order = () =>
     images.evaluateAll((els) => els.map((el) => el.getAttribute("src")));
-  const select = page.getByTestId("sort-select");
+  const button = page.getByTestId("sort-button");
+  const list = page.getByRole("listbox", { name: "並び順" });
+  const choose = async (name: string) => {
+    await button.click();
+    await list.getByRole("option", { name }).click();
+    await expect(list).toBeHidden();
+    await expect(button).toHaveText(`並び順: ${name}`);
+  };
 
   // Default: newest first (fixture dates run 12-01 … 12-05 by index).
-  await expect(select).toHaveValue("new");
+  await expect(button).toHaveText("並び順: 新しい順");
+  await expect(page.getByTestId("reshuffle")).toHaveCount(0);
   const newest = await order();
   expect(newest[0]).toContain("vrchat3");
 
-  await select.selectOption("old");
+  await choose("古い順");
   await expect(page).toHaveURL(/\/\?sort=old$/);
   await expect.poll(order).toEqual([...newest].reverse());
 
   // Random: a seed goes into the URL, and reloading keeps the same order.
-  await select.selectOption("random");
+  await choose("ランダム");
   await expect(page).toHaveURL(/\/\?sort=random&seed=\d+$/);
   const shuffled = await order();
   expect([...shuffled].sort()).toEqual([...newest].sort());
   await page.reload();
-  await expect(select).toHaveValue("random");
+  await expect(button).toHaveText("並び順: ランダム");
   await expect.poll(order).toEqual(shuffled);
-  await expect(page.getByTestId("reshuffle")).toBeVisible();
+
+  // The part beside it shuffles again, with another seed.
+  const before = page.url();
+  await page.getByRole("button", { name: "シャッフル" }).click();
+  await expect(page).not.toHaveURL(before);
+  await expect(page).toHaveURL(/\/\?sort=random&seed=\d+$/);
+
+  // And back to a date order: no shuffling left.
+  await choose("新しい順");
+  await expect(page).toHaveURL(/\/$/);
+  await expect.poll(order).toEqual(newest);
+  await expect(page.getByTestId("reshuffle")).toHaveCount(0);
+  await choose("ランダム");
 
   // Opening a photo keeps the sort in the photo URL too.
   await images.first().dispatchEvent("click");
   await expect(page).toHaveURL(/\/photo\/[a-z2-9]{10}\/\?sort=random&seed=\d+$/);
+});
+
+test("gallery: the order's menu works with the keyboard", async ({ page }) => {
+  await page.goto("/");
+  const button = page.getByTestId("sort-button");
+  const list = page.getByRole("listbox", { name: "並び順" });
+  await button.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(list).toBeFocused();
+  await expect(list.getByRole("option", { name: "新しい順" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  // Esc leaves it as it was.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Escape");
+  await expect(list).toBeHidden();
+  await expect(button).toBeFocused();
+  await expect(page).toHaveURL(/\/$/);
+  await page.keyboard.press("Enter");
+  await expect(list).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/\?sort=old$/);
+  await expect(button).toBeFocused();
+  // A click anywhere else closes it.
+  await button.click();
+  await expect(list).toBeVisible();
+  await page.getByTestId("result-count").click();
+  await expect(list).toBeHidden();
 });
 
 test("gallery: direct navigation to /photo/{id}", async ({ page }) => {
