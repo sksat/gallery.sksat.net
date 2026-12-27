@@ -1,9 +1,10 @@
 // One photo's access numbers for its edit page (components/photo-access.tsx),
 // from the same Web Analytics dataset as the dashboard (web-analytics.ts)
 // but filtered on the photo's own paths: /photo/<public_id>/ (the viewer
-// over a list, which the beacon counts on SPA navigation too) and
-// /photo/<public_id>/detail/ (its detail page), each with and without the
-// trailing slash. One request per photo and range, cached like the
+// over a list, which the beacon counts on SPA navigation too),
+// /photo/<public_id>/detail/ (its detail page) and
+// /photo/<public_id>/slideshow/ (its turn in a slideshow), each with and
+// without the trailing slash. One request per photo and range, cached like the
 // dashboard's (cf-graphql.ts), asked only when the card is on screen.
 
 import {
@@ -33,28 +34,31 @@ import {
   type WebAnalyticsConfig,
 } from "./web-analytics";
 
-/** The viewer's and the detail page's paths, each in both forms. */
-export const photoPaths = (publicId: string) => ({
+export type PhotoPage = "viewer" | "detail" | "slideshow";
+
+/** The paths of the photo's pages, each in both forms. */
+export const photoPaths = (publicId: string): Record<PhotoPage, string[]> => ({
   viewer: [`/photo/${publicId}`, `/photo/${publicId}/`],
   detail: [`/photo/${publicId}/detail`, `/photo/${publicId}/detail/`],
+  slideshow: [`/photo/${publicId}/slideshow`, `/photo/${publicId}/slideshow/`],
 });
 
 /** Which of the photo's pages a path is; null for any other path. */
 export const photoPageOf = (
   path: string,
   publicId: string,
-): "viewer" | "detail" | null => {
+): PhotoPage | null => {
   const p = photoPaths(publicId);
-  return p.viewer.includes(path)
-    ? "viewer"
-    : p.detail.includes(path)
-      ? "detail"
-      : null;
+  return (
+    (["viewer", "detail", "slideshow"] as const).find((page) =>
+      p[page].includes(path),
+    ) ?? null
+  );
 };
 
-// Series rows: one per hour and path (up to 720 × 4; most hours have
+// Series rows: one per hour and path (up to 720 × 6; most hours have
 // none, and the answer holds only the rows that have views).
-const SERIES_LIMIT = SERIES_ROWS * 4;
+const SERIES_LIMIT = SERIES_ROWS * 6;
 const REFERRER_LIMIT = 20;
 
 /**
@@ -64,7 +68,7 @@ const REFERRER_LIMIT = 20;
  */
 export const photoAccessQuery = (range: AccessRange, publicId: string) => {
   const p = photoPaths(publicId);
-  const paths = JSON.stringify([...p.viewer, ...p.detail]);
+  const paths = JSON.stringify([...p.viewer, ...p.detail, ...p.slideshow]);
   const base = `siteTag: $siteTag, requestHost: $host, requestPath_in: ${paths}`;
   const f = `filter: { ${base}, datetime_geq: $since, datetime_leq: $until }`;
   return `query PhotoAccess($accountTag: string!, $siteTag: string!, $host: string!, $since: Time!, $until: Time!, $prevSince: Time!, $prevUntil: Time!) {
@@ -99,11 +103,10 @@ export type PhotoAccessStats = {
   range: AccessRange;
   total: Counts;
   previous: Counts;
-  /** Page views per bucket, of the viewer and of the detail page. */
-  series: { key: string; viewer: number; detail: number }[];
+  /** Page views per bucket and page. */
+  series: ({ key: string } & Record<PhotoPage, number>)[];
   /** Page views of the whole window, per page. */
-  viewer: number;
-  detail: number;
+  pages: Record<PhotoPage, number>;
   countries: AccessStats["countries"];
   referrers: AccessStats["referrers"];
 };
@@ -133,7 +136,7 @@ export const parsePhotoAccess = (
   if (!total || !previous || !countries || !referrers) return null;
 
   const keys = bucketKeys(range, now);
-  const byKey = new Map(keys.map((k) => [k, { viewer: 0, detail: 0 }]));
+  const byKey = new Map(keys.map((k) => [k, { viewer: 0, detail: 0, slideshow: 0 }]));
   for (const g of seriesG) {
     const v = dimOf(g, "bucket");
     const b = v === null ? null : bucketOfValue(range, v);
@@ -150,8 +153,11 @@ export const parsePhotoAccess = (
     total,
     previous,
     series,
-    viewer: series.reduce((s, b) => s + b.viewer, 0),
-    detail: series.reduce((s, b) => s + b.detail, 0),
+    pages: {
+      viewer: series.reduce((s, b) => s + b.viewer, 0),
+      detail: series.reduce((s, b) => s + b.detail, 0),
+      slideshow: series.reduce((s, b) => s + b.slideshow, 0),
+    },
     countries,
     referrers,
   };

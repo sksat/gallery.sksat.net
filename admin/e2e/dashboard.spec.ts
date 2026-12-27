@@ -199,6 +199,7 @@ test("analytics page: ranges, photos, pages, referrers", async ({ page }) => {
     "トップ（新しいタブ）120",
     "カメラ（新しいタブ）15",
     "VirtualLens2（新しいタブ）14",
+    "スライドショー11",
     "2023年12月（新しいタブ）8",
     "地図（新しいタブ）6",
     "旧 URL6",
@@ -211,7 +212,7 @@ test("analytics page: ranges, photos, pages, referrers", async ({ page }) => {
   );
   await expect(camera).toHaveAttribute("target", "_blank");
   await expect(camera).toHaveAttribute("rel", "noopener noreferrer");
-  await expect(rows.nth(5).getByRole("link")).toHaveCount(0);
+  await expect(rows.nth(6).getByRole("link")).toHaveCount(0);
 
   const refs = page.getByRole("region", { name: "参照元" });
   await expect(refs).toContainText("t.co");
@@ -354,23 +355,24 @@ test("media edit page: the photo's access, loaded when shown", async ({
   );
   await expect(card.locator("tbody tr")).toHaveCount(7);
 
-  // Its viewer and detail pages, together and apart; the change against
+  // Its viewer, detail page and slideshows, together and apart; the change against
   // the 7 days before.
-  await expect(card).toContainText("ページビュー30▼ −50% 前の 7 日比");
+  await expect(card).toContainText("ページビュー36▼ −50% 前の 7 日比");
   await expect(card).toContainText("訪問数9±0% 前の 7 日比");
   await expect(card).toContainText("ビューア27");
   await expect(card).toContainText("詳細ページ3");
+  await expect(card).toContainText("スライドショー6");
   await expect(card).toContainText("bsky.app");
   await expect(card).toContainText("台湾");
   // The site itself is not a referrer.
   await expect(card).not.toContainText("gallery.sksat.net");
 
-  // Hovering a column shows both pages and their sum.
+  // Hovering a column shows each page and their sum.
   const chart = card.getByTestId("column-chart");
   const box = (await chart.boundingBox())!;
   await page.mouse.move(box.x + box.width * (1.5 / 7), box.y + box.height - 2);
   await expect(card.getByTestId("chart-tooltip")).toContainText(
-    /合計5ビューア4詳細ページ1/,
+    /合計6ビューア4詳細ページ1スライドショー1/,
   );
 });
 

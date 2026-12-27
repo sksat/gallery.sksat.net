@@ -9,8 +9,8 @@ import { VisibilityBadge } from "./visibility-badge";
 
 // The dashboard's most viewed pages, one list: a photo opens its edit page
 // (with a small link to its public page beside it); any other page opens
-// on the public site in a new tab. Old numeric /photo/<N> URLs are one
-// quiet row at the end, not a link.
+// on the public site in a new tab. The slideshows are one row, not a link;
+// old numeric /photo/<N> URLs one quiet row at the end.
 
 /** A picture over another. */
 const ALBUM_ICON =
@@ -30,6 +30,8 @@ const ICON: Record<PageKind["kind"] | "external" | "gone", string> = {
   map: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-14a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z",
   other: "M6 3h8l4 4v14H6Zm8 0v4h4",
   photo: "M6 3h8l4 4v14H6Zm8 0v4h4",
+  // As on the button that starts one.
+  slideshow: "M2.5 4h19M4 4v11h16V4M9 15l-2 6M15 15l2 6M10.5 7.2v4.6l3.8-2.3z",
   "old-photo":
     "M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1M4 4l16 16",
   gone: "M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1M4 4l16 16",
@@ -201,12 +203,29 @@ export const PageRanking = component$<{
                     "hover:bg-transparent dark:hover:bg-transparent",
                   ]}
                 >
-                  <Tile d={ICON.gone} quiet />
+                  {p.kind === "slideshow" ? (
+                    <Tile d={ICON.slideshow} />
+                  ) : (
+                    <Tile d={ICON.gone} quiet />
+                  )}
                   <span class="min-w-0 flex-1">
-                    <span class={["block truncate text-sm", muted]}>
-                      {p.kind === "old" ? "旧 URL" : p.label}
+                    <span
+                      class={[
+                        "block truncate text-sm",
+                        p.kind !== "slideshow" && muted,
+                      ]}
+                    >
+                      {p.kind === "slideshow"
+                        ? "スライドショー"
+                        : p.kind === "old"
+                          ? "旧 URL"
+                          : p.label}
                     </span>
-                    <Bar value={p.pageViews} max={max} quiet />
+                    <Bar
+                      value={p.pageViews}
+                      max={max}
+                      quiet={p.kind !== "slideshow"}
+                    />
                   </span>
                   <Count value={p.pageViews} />
                   <span class="size-11 shrink-0 sm:size-8" />

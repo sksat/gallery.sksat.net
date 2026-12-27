@@ -72,6 +72,9 @@ const access = (vars) => {
       // Fixture photos 1 and 3, a few views each (one on its detail page).
       g(3, 3, { requestPath: "/photo/aaaaaaaaa2/" }),
       g(2, 2, { requestPath: "/photo/aaaaaaaaa4/detail/" }),
+      // Shown by slideshows: one row together, 11.
+      g(7, 1, { requestPath: "/photo/aaaaaaaaa2/slideshow/" }),
+      g(4, 1, { requestPath: "/photo/aaaaaaaaa3/slideshow/" }),
       // Old numeric URLs: one row together, 6.
       g(3, 3, { requestPath: "/photo/1" }),
       g(2, 2, { requestPath: "/photo/0" }),
@@ -125,6 +128,7 @@ const photoAccess = (query, vars) => {
       g(2 + (i % 3), null, { bucket, requestPath: `/photo/${id}/` }),
       g(1, null, { bucket, requestPath: `/photo/${id}` }),
       g(i % 2, null, { bucket, requestPath: `/photo/${id}/detail/` }),
+      g(i % 3, null, { bucket, requestPath: `/photo/${id}/slideshow/` }),
     );
   }
   const total = series.reduce((s, x) => s + x.count, 0);

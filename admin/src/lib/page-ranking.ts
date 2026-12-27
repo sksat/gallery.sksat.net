@@ -16,6 +16,7 @@ import type { AccessStats, Counts } from "./web-analytics";
 export type PageKind =
   | { kind: "top" }
   | { kind: "photo"; publicId: string }
+  | { kind: "slideshow" }
   | { kind: "old-photo" }
   | { kind: "albums" }
   | { kind: "album"; publicId: string }
@@ -42,6 +43,10 @@ export const classifyPath = (path: string): PageKind => {
       // Its detail page is a view of the same photo.
       if (a !== undefined && b === "detail" && PUBLIC_ID_RE.test(a)) {
         return { kind: "photo", publicId: a };
+      }
+      // Its turn in a slideshow is not one somebody chose to see.
+      if (a !== undefined && b === "slideshow" && PUBLIC_ID_RE.test(a)) {
+        return { kind: "slideshow" };
       }
       break;
     case "album":
@@ -76,21 +81,25 @@ export const classifyPath = (path: string): PageKind => {
 /**
  * One page per entry: the canonical path (with the trailing slash, as the
  * site links it), what it is, and the page views and visits of all its
- * forms. Every old numeric /photo/<N> URL is one entry together, with
+ * forms. The photos shown by slideshows are one entry together
+ * (SLIDESHOW_PATH). Every old numeric /photo/<N> URL is one entry together, with
  * OLD_PHOTO_PATH as its path: they were never shared and lead nowhere.
  */
 export type RankedPath = { path: string; page: PageKind } & Counts;
 
 export const OLD_PHOTO_PATH = "/photo/<N>/";
+export const SLIDESHOW_PATH = "/photo/<id>/slideshow/";
 
 const canonicalPath = (path: string, page: PageKind): string =>
   page.kind === "old-photo"
     ? OLD_PHOTO_PATH
-    : page.kind === "photo"
-      ? `/photo/${page.publicId}/`
-      : page.kind === "other" || path.endsWith("/")
-        ? path
-        : `${path}/`;
+    : page.kind === "slideshow"
+      ? SLIDESHOW_PATH
+      : page.kind === "photo"
+        ? `/photo/${page.publicId}/`
+        : page.kind === "other" || path.endsWith("/")
+          ? path
+          : `${path}/`;
 
 /**
  * The top `limit` pages by page views (most first, then by path), forms
@@ -189,6 +198,8 @@ export type RankedPage = Counts &
      * trashed, unknown), or an album that is deleted or private (by its title).
      */
     | { kind: "gone"; label: string }
+    /** The photos shown by slideshows, together. */
+    | { kind: "slideshow" }
     /** All old numeric /photo/<N> URLs together. */
     | { kind: "old" }
   );
@@ -250,6 +261,7 @@ export const resolveRanking = (
         ? { kind: "page", page: "album", label, href, ...counts }
         : { kind: "gone", label, ...counts };
     }
+    if (page.kind === "slideshow") return { kind: "slideshow", ...counts };
     if (page.kind === "old-photo") return { kind: "old", ...counts };
     return {
       kind: "page",

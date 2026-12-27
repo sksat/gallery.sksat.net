@@ -24,6 +24,9 @@ describe("classifyPath", () => {
     ["/photo/aaaaaaaaa3/x/", { kind: "other" }],
     ["/photo/aaaaaaaaa3/detail/", { kind: "photo", publicId: "aaaaaaaaa3" }],
     ["/photo/aaaaaaaaa3/detail", { kind: "photo", publicId: "aaaaaaaaa3" }],
+    ["/photo/aaaaaaaaa3/slideshow/", { kind: "slideshow" }],
+    ["/photo/aaaaaaaaa3/slideshow", { kind: "slideshow" }],
+    ["/photo/1/slideshow/", { kind: "other" }],
     ["/photo/1/detail/", { kind: "other" }],
     ["/photo/aaaaaaaaa3/detail/x/", { kind: "other" }],
     ["/photo/", { kind: "other" }],
@@ -115,6 +118,30 @@ describe("rankPaths", () => {
       ["map", 2],
       ["old-photo", 11],
     ]);
+  });
+
+  it("adds the slideshows up into one page, not to their photos", () => {
+    const s = splitRanking(
+      [
+        page("/photo/aaaaaaaaa3/", 4),
+        page("/photo/aaaaaaaaa3/slideshow/", 9),
+        page("/photo/aaaaaaaaa2/slideshow", 6),
+        page("/map/", 8),
+      ],
+      { photos: 5, pages: 5 },
+    );
+    expect(s.photos.map((r) => [r.path, r.pageViews])).toEqual([
+      ["/photo/aaaaaaaaa3/", 4],
+    ]);
+    expect(s.others.map((r) => [r.page.kind, r.pageViews])).toEqual([
+      ["slideshow", 15],
+      ["map", 8],
+    ]);
+    expect(resolveRanking(s.others, [], [], [])[0]).toEqual({
+      kind: "slideshow",
+      pageViews: 15,
+      visits: 15,
+    });
   });
 
   it("splits the photos from the other pages, each its own top", () => {
