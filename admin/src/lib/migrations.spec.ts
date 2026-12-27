@@ -13,6 +13,7 @@ import {
   parseTagVisibility,
   tagShown,
 } from "@shared/tag-field/tag-field";
+import { migratedSqlite } from "./sqlite-d1";
 
 const migration = (name: string) =>
   readFileSync(resolve(__dirname, "../../migrations", name), "utf8");
@@ -2088,5 +2089,85 @@ describe("0023_retouch.sql: each image's rotation", () => {
     expect(() =>
       db.exec("UPDATE media_file SET rotation = 90 WHERE id = 101"),
     ).toThrow(/CHECK/);
+  });
+});
+
+describe("0025_video.sql", () => {
+  it("makes every row a photo, and checks a video's columns", () => {
+    const db = migratedSqlite();
+    db.exec(
+      "INSERT INTO media (file, platform, visibility) VALUES ('/a.png', 'Real', 'public')",
+    );
+    expect(
+      db.prepare("SELECT kind, width, duration_ms FROM media").get(),
+    ).toEqual({ kind: "image", width: null, duration_ms: null });
+    db.exec(`INSERT INTO media (file, platform, kind, width, height, duration_ms, video_codec)
+             VALUES ('/v.mp4', 'Real', 'video', 320, 180, 2000, 'vp09')`);
+    for (const bad of [
+      "UPDATE media SET kind = 'audio' WHERE file = '/v.mp4'",
+      "UPDATE media SET width = 0 WHERE file = '/v.mp4'",
+      "UPDATE media SET height = -1 WHERE file = '/v.mp4'",
+      "UPDATE media SET duration_ms = -1 WHERE file = '/v.mp4'",
+      `UPDATE media SET video_codec = '${"x".repeat(65)}' WHERE file = '/v.mp4'`,
+    ]) {
+      expect(() => db.exec(bad), bad).toThrow(/CHECK/);
+    }
+    // Its poster (B2) and playback copy (R2) are files made from the
+    // original (0013).
+    db.exec(`INSERT INTO media_file (media_id, role, storage, object_key, source_file_id, status)
+             SELECT media_id, 'poster', 'b2', '/.poster/p.jpg', id, 'ready'
+             FROM media_file WHERE object_key = '/v.mp4';
+             INSERT INTO media_file (media_id, role, storage, object_key, source_file_id, status)
+             SELECT media_id, 'play', 'r2', '/v/c.mp4', id, 'ready'
+             FROM media_file WHERE object_key = '/v.mp4'`);
+    expect(
+      db
+        .prepare(
+          "SELECT role, storage FROM media_file WHERE media_id = 2 ORDER BY id",
+        )
+        .all(),
+    ).toEqual([
+      { role: "original", storage: "b2" },
+      { role: "poster", storage: "b2" },
+      { role: "play", storage: "r2" },
+    ]);
+  });
+
+  it("puts a video back to waiting for its copies when its poster changes, and only then", () => {
+    const db = migratedSqlite();
+    db.exec(`
+      INSERT INTO media (id, file, platform, kind) VALUES (1, '/v.mp4', 'Real', 'video');
+      INSERT INTO album (id, public_id, title) VALUES (1, 'aaaaaaaaa2', 'A');
+      INSERT INTO album_media (album_id, media_id, position) VALUES (1, 1, 1)`);
+    const DONE = "2100-01-01T00:00:00.000Z";
+    const waiting = (sql: string) => {
+      db.exec(`UPDATE media SET resized_at = '${DONE}'; ${sql}`);
+      return (
+        db.prepare("SELECT resized_at FROM media WHERE id = 1").get() as {
+          resized_at: string | null;
+        }
+      ).resized_at;
+    };
+    const original = "(SELECT id FROM media_file WHERE role = 'original')";
+    expect(
+      waiting(`INSERT INTO media_file (id, media_id, role, object_key, source_file_id, status)
+        VALUES (50, 1, 'poster', '/.poster/p.jpg', ${original}, 'uploading')`),
+    ).toBe(DONE);
+    expect(
+      waiting("UPDATE media_file SET status = 'ready' WHERE id = 50"),
+    ).toBeNull();
+    // Its playback copy is no source of theirs.
+    expect(
+      waiting(`INSERT INTO media_file (id, media_id, role, storage, object_key, source_file_id, status)
+        VALUES (51, 1, 'play', 'r2', '/v/c.mp4', ${original}, 'ready')`),
+    ).toBe(DONE);
+    expect(waiting("DELETE FROM media_file WHERE id = 50")).toBeNull();
+    // The row is as 0022 to 0024 want a photo's: unturned, no retouch shown.
+    expect(
+      db.prepare("SELECT rotation, active_file_id FROM media").get(),
+    ).toEqual({ rotation: 0, active_file_id: null });
+    expect(() =>
+      db.exec("UPDATE media SET active_file_id = 51 WHERE id = 1"),
+    ).toThrow(/active_file_id/);
   });
 });

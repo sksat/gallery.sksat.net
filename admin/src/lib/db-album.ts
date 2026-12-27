@@ -25,7 +25,7 @@ import { commit, CONFLICT } from "./db-tag-rename";
 import { contentVersionStatement } from "./last-good";
 import { parseOverrides, siteDefaults, type MetadataLevels } from "./metadata";
 import { generatePublicId } from "./public-id";
-import type { MediaPlatform, Visibility } from "./types";
+import type { MediaPlatform, MediaRow, Visibility } from "./types";
 
 type AlbumRow = {
   id: number;
@@ -51,6 +51,8 @@ type PhotoRow = {
   timestamp: string | null;
   metadata_visibility: string | null;
   rotation: number;
+  kind: MediaRow["kind"];
+  duration_ms: number | null;
   position: number | null;
 };
 
@@ -65,6 +67,8 @@ export type AlbumPhoto = {
   trashed: boolean;
   timestamp: string | null;
   rotation: number;
+  kind: MediaRow["kind"];
+  duration_ms: number | null;
 };
 
 type Cover = { file: string; platform: MediaPlatform; rotation: number };
@@ -95,7 +99,7 @@ export type AlbumDetail = AlbumListItem & {
 
 const PHOTO_COLUMNS = `m.id, m.public_id, m.file, m.path, m.platform,
   m.visibility, m.status, m.trashed_at, m.timestamp, m.metadata_visibility,
-  m.rotation, am.position`;
+  m.rotation, m.kind, m.duration_ms, am.position`;
 
 const SITE_LEVELS = `SELECT value FROM setting WHERE key = 'metadata_visibility'`;
 
@@ -129,6 +133,8 @@ const describeAlbum = (
     trashed: r.trashed_at !== null,
     timestamp: r.timestamp,
     rotation: r.rotation,
+    kind: r.kind,
+    duration_ms: r.duration_ms,
   }));
   const live = ordered.filter(
     (r) => r.status === "ready" && r.trashed_at === null,

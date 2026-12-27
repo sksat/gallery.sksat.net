@@ -196,8 +196,10 @@ export const UploadButton = component$<{
   dir: string;
   /** The button's text (default アップロード). */
   label?: string;
+  /** What the file picker offers (default: photos and videos). */
+  accept?: string;
   class?: string;
-}>(({ uploader, dir, label, class: extra }) => (
+}>(({ uploader, dir, label, accept, class: extra }) => (
   <label
     class={[
       buttonPrimary,
@@ -210,7 +212,7 @@ export const UploadButton = component$<{
     <input
       type="file"
       multiple
-      accept={UPLOAD_ACCEPT}
+      accept={accept ?? UPLOAD_ACCEPT}
       aria-label={label ?? "写真をアップロード"}
       data-testid="upload-input"
       // The folder its handler uploads into (rendered with it).

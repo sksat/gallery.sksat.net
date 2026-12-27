@@ -114,13 +114,25 @@ const tagFieldsAction = (label: string): PhotoAction => ({
 });
 
 /**
+ * Whether `photos` are all videos (0025), which are not turned (one that is
+ * among photos is left as it is).
+ */
+export const onlyVideos = (
+  photos: readonly { kind?: string | null }[],
+): boolean => photos.length > 0 && photos.every((p) => p.kind === "video");
+
+/**
  * `actions` as menu items (those of `group` only, when given; else all,
  * a separator between groups), disabled when there is no photo to act on
- * (`none`).
+ * (`none`); the turns also when there are only videos (`videos`).
  */
 export const photoMenuItems = (
   actions: readonly PhotoAction[],
-  { none = false, group }: { none?: boolean; group?: PhotoActionGroup } = {},
+  {
+    none = false,
+    videos = false,
+    group,
+  }: { none?: boolean; videos?: boolean; group?: PhotoActionGroup } = {},
 ): MenuItem[] => {
   const out: MenuItem[] = [];
   let last: PhotoActionGroup | null = null;
@@ -137,7 +149,7 @@ export const photoMenuItems = (
       ...(a.command.kind === "visibility"
         ? { visibility: a.command.visibility }
         : {}),
-      disabled: none,
+      disabled: none || (videos && a.group === "rotate"),
     });
   }
   return out;

@@ -324,6 +324,36 @@ describe("the claim", () => {
     expect(photos[0].source.id).toBe(51);
   });
 
+  it("makes a video's copies from its poster, and none without one (0025)", async () => {
+    const { raw, db } = await setup();
+    raw.exec(`
+      INSERT INTO media (id, public_id, file, platform, visibility, kind)
+        VALUES (40, 'vvvvvvvvv2', '/v/a.mp4', 'Real', 'public', 'video');
+    `);
+    // No poster: nothing to make, and no daily retry.
+    expect((await claimResized(db, { ids: [40], nowMs: NOW })).photos).toEqual(
+      [],
+    );
+    expect(stateOf(raw, 40)).toMatch(/^\d/);
+    // A poster that becomes ready puts it back to waiting.
+    raw.exec(`
+      INSERT INTO media_file (id, media_id, role, object_key, source_file_id, status)
+        VALUES (41, 40, 'poster', '/.poster/p.jpg', ${originalOf(raw, 40)}, 'uploading');
+    `);
+    expect(stateOf(raw, 40)).toMatch(/^\d/);
+    raw.exec("UPDATE media_file SET status = 'ready' WHERE id = 41");
+    expect(stateOf(raw, 40)).toBeNull();
+    const { photos } = await claimResized(db, { ids: [40], nowMs: NOW });
+    expect(photos[0].source).toEqual({
+      id: 41,
+      storage: "b2",
+      key: "/.poster/p.jpg",
+      role: "poster",
+    });
+    raw.exec("DELETE FROM media_file WHERE id = 41");
+    expect(stateOf(raw, 40)).toBeNull();
+  });
+
   it("is finished only while it holds", async () => {
     const { raw, db } = await setup();
     const [p] = (await claimResized(db, { ids: [2], nowMs: NOW })).photos;
@@ -590,6 +620,25 @@ describe("storeResized", () => {
 
 describe("og cards asked for again", () => {
   const CAPTION = { primary: "2023-12-16 23:12 JST", secondary: "#VRChat" };
+
+  it("are a video's from its poster, and none without one (0025)", async () => {
+    const { raw, db } = await setup();
+    const b = bucket();
+    raw.exec(`
+      INSERT INTO media (id, public_id, file, platform, visibility, kind, resized_at) VALUES
+        (40, 'vvvvvvvvv2', '/v/a.mp4', 'Real', 'public', 'video', NULL),
+        (42, 'wwwwwwwww2', '/v/b.mp4', 'Real', 'public', 'video', NULL);
+      INSERT INTO media_file (id, media_id, role, object_key, source_file_id, status)
+        SELECT 41, 40, 'poster', '/.poster/p.jpg', id, 'ready' FROM media_file
+        WHERE media_id = 40 AND role = 'original';
+      UPDATE media SET resized_at = '2100-01-01T00:00:00.000Z' WHERE id IN (40, 42);
+    `);
+    for (const id of ["vvvvvvvvv2", "wwwwwwwww2"]) {
+      await b.put(`og-wanted/${id}`, new Uint8Array());
+    }
+    const { cards } = await wantedCards(db, b, async () => CAPTION);
+    expect(cards.map((c) => [c.id, c.sourceFileId])).toEqual([[40, 41]]);
+  });
 
   it("are listed for photos with copies, and stored with their caption", async () => {
     const { raw, db } = await setup();

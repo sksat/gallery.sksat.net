@@ -285,6 +285,9 @@ export const mergePhotos = async (
   const from = (photos.results ?? []).find((r) => r.id === opts.from);
   if (!into || !from)
     throw new MergeError("写真がもうありません。再読み込みしてください");
+  // A video is no retouched image, and has none (0025).
+  if (into.kind === "video" || from.kind === "video")
+    throw new MergeError("動画は統合できません");
   if ((pictures.results ?? []).length > 0) {
     throw new MergeError(
       `${from.path} はカメラの写真に使われています。先にカメラのページで外してください`,
@@ -757,7 +760,8 @@ export type MergeCandidate = {
  * the Files view reads for the whole library).
  */
 export const NAMES_SQL = `SELECT id, path FROM media
-  WHERE trashed_at IS NULL AND status = 'ready' ORDER BY path`;
+  WHERE trashed_at IS NULL AND status = 'ready' AND kind = 'image'
+  ORDER BY path`;
 
 /** The candidates' details, by id (a few dozen ids at most). */
 const DETAILS_SQL = `SELECT m.id, m.public_id, m.file, m.path, m.platform,
@@ -858,7 +862,7 @@ export const similarLookups = (file: string) => {
     stem,
     sql: `SELECT id, file, path, platform, timestamp, camera_id FROM media
           WHERE trashed_at IS NULL AND path >= ?1 AND path < ?2
-            AND status = 'ready' AND id <> ?3`,
+            AND status = 'ready' AND kind = 'image' AND id <> ?3`,
     lo: `${dir}/${stem}.`,
     hi: `${dir}/${stem}/`,
   }));

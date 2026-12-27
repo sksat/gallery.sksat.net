@@ -4,10 +4,11 @@
 
 import {
   checkUploadLimits,
+  imageContentType,
   resizeLimitsProblem,
   MAX_FILE_NAME_LEN,
+  NOT_IMAGE,
   safeSegment,
-  uploadContentType,
   type TargetResult,
 } from "./upload";
 import {
@@ -33,9 +34,7 @@ export const cameraPictureTarget = (
   if (!raw) return { ok: false, error: "ファイル名がありません" };
   const name = safeSegment(raw, MAX_FILE_NAME_LEN);
   if (!name) return { ok: false, error: `使えないファイル名です: ${raw}` };
-  if (!uploadContentType(name, "")) {
-    return { ok: false, error: "PNG / JPEG ではありません" };
-  }
+  if (!imageContentType(name, "")) return { ok: false, error: NOT_IMAGE };
   const base = dir.endsWith("/") ? dir : `${dir}/`;
   const file = base + name;
   if (file.length > MAX_IMAGE_FILE_LEN) {
@@ -128,9 +127,9 @@ export const validateCameraUpload = (
   if (refused) return { ok: false, error: refused };
   const contentType =
     typeof o.contentType === "string"
-      ? uploadContentType(file.file, o.contentType)
+      ? imageContentType(file.file, o.contentType)
       : null;
-  if (!contentType) return { ok: false, error: "PNG / JPEG ではありません" };
+  if (!contentType) return { ok: false, error: NOT_IMAGE };
   if (typeof o.sha256 !== "string" || !SHA256_RE.test(o.sha256)) {
     return { ok: false, error: "ハッシュ (SHA-256) の形式が正しくありません" };
   }

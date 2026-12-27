@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { photoActions, photoCommandOf, photoMenuItems } from "./photo-actions";
+import {
+  onlyVideos,
+  photoActions,
+  photoCommandOf,
+  photoMenuItems,
+} from "./photo-actions";
 
 const labels = (fieldTags: string[] | null, anyFields = true) =>
   photoActions({ fieldTags, anyFields }).map((a) => a.label);
@@ -50,6 +55,19 @@ describe("photoActions", () => {
     expect(
       items.filter((i) => i.kind === "item").every((i) => i.disabled),
     ).toBe(true);
+  });
+
+  it("disables only the turns when there are only videos", () => {
+    expect(onlyVideos([{ kind: "video" }, { kind: "video" }])).toBe(true);
+    expect(onlyVideos([{ kind: "video" }, { kind: "image" }])).toBe(false);
+    expect(onlyVideos([])).toBe(false);
+    const items = photoMenuItems(
+      photoActions({ fieldTags: [], anyFields: false }),
+      { videos: true },
+    );
+    expect(
+      items.flatMap((i) => (i.kind === "item" && i.disabled ? [i.label] : [])),
+    ).toEqual(["左に回転", "右に回転"]);
   });
 
   it("reads a picked item back as its command", () => {

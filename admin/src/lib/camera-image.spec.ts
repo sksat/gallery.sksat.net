@@ -28,10 +28,12 @@ describe("cameraPictureTarget", () => {
   });
 
   it("refuses what is not a PNG / JPEG or has no usable name", () => {
-    expect(cameraPictureTarget("/camera/x/", "a.heic")).toEqual({
-      ok: false,
-      error: "PNG / JPEG ではありません",
-    });
+    for (const name of ["a.heic", "a.mp4"]) {
+      expect(cameraPictureTarget("/camera/x/", name)).toEqual({
+        ok: false,
+        error: "PNG / JPEG ではありません",
+      });
+    }
     expect(cameraPictureTarget("/camera/x/", "").ok).toBe(false);
     expect(cameraPictureTarget("/camera/x/", "カメラ").ok).toBe(false);
   });

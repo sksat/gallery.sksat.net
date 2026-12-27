@@ -24,13 +24,25 @@ export const CameraGlyph = ({ class: cls }: { class?: string }) => (
 // Plain function components (not component$), like VisibilityBadge: they
 // render as part of their row, so a bulk camera change shows at once.
 
-/** Over the bottom of a thumbnail (its box `relative`), on a shade. */
-export const CameraOverlay = ({ name }: { name: string | null }) =>
+/**
+ * Over the bottom of a thumbnail (its box `relative`), on a shade. A
+ * video's leaves room for its VideoBadge at the right.
+ */
+export const CameraOverlay = ({
+  name,
+  video = false,
+}: {
+  name: string | null;
+  video?: boolean;
+}) =>
   name ? (
     <span
       data-testid="camera-label"
       title={name}
-      class="absolute inset-x-0 bottom-0 flex items-center gap-1 bg-linear-to-t from-black/70 via-black/40 to-transparent px-2 pt-5 pb-1 text-xs font-medium text-white"
+      class={[
+        "absolute inset-x-0 bottom-0 flex items-center gap-1 bg-linear-to-t from-black/70 via-black/40 to-transparent pt-5 pb-1 pl-2 text-xs font-medium text-white",
+        video ? "pr-16" : "pr-2",
+      ]}
     >
       <CameraGlyph class="size-3.5 opacity-90" />
       <span class="sr-only">カメラ: </span>

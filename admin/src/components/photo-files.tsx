@@ -2,7 +2,7 @@ import { $, component$, useSignal, type QRL } from "@builder.io/qwik";
 import type { PhotoFile } from "~/lib/db-retouch";
 import { formatJst } from "~/lib/format";
 import type { MediaPlatform } from "~/lib/types";
-import { formatUploadSize, UPLOAD_ACCEPT } from "~/lib/upload";
+import { formatUploadSize, IMAGE_ACCEPT } from "~/lib/upload";
 import type { PickedFile } from "~/lib/upload-client";
 import { summaryView } from "~/lib/xmp-summary";
 import { Thumb } from "./thumb";
@@ -71,7 +71,7 @@ export const PhotoFiles = component$<Props>((props) => {
             <input
               type="file"
               multiple
-              accept={UPLOAD_ACCEPT}
+              accept={IMAGE_ACCEPT}
               data-testid="edit-upload-input"
               class="sr-only"
               onChange$={(_, el) => {

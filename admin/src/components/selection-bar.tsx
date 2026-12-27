@@ -36,6 +36,7 @@ import {
   photoActions,
   photoCommandOf,
   photoMenuItems,
+  onlyVideos,
   type PhotoCommand,
 } from "./photo-actions";
 import { RotateButtons } from "./rotate-buttons";
@@ -218,6 +219,8 @@ export const SelectionBar = component$<Props>(
     const renamable = count === 1 && !folderOnly;
     /** No photo to act on (yet: a folder's are still being counted). */
     const noPhotos = photos.length === 0 || counting || countError !== null;
+    /** Nothing to turn. */
+    const videosOnly = onlyVideos(photos);
     const visible = confirming.value
       ? exposing(visibilityPending(photos, confirming.value))
       : [];
@@ -263,7 +266,8 @@ export const SelectionBar = component$<Props>(
       } else if (c.kind === "camera" || c.kind === "platform") {
         picker.value = c.kind;
       } else if (c.kind === "rotate") {
-        await onAction$({ kind: "rotate", by: c.by });
+        // (Offered before a folder's photos were known.)
+        if (!onlyVideos(photos)) await onAction$({ kind: "rotate", by: c.by });
       } else await pickVisibility(c.visibility);
     });
     // From the context menu. After render: the bar may have just appeared
@@ -474,7 +478,7 @@ export const SelectionBar = component$<Props>(
             </button>
           )}
           <RotateButtons
-            disabled={busy.value || noPhotos}
+            disabled={busy.value || noPhotos || videosOnly}
             onRotate$={(by) => perform({ kind: "rotate", by })}
             class={quietTool}
             // Phones: under the arrow, as the other tools; from sm the
