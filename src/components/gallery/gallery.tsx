@@ -37,6 +37,7 @@ import {
 } from "./albums";
 import { DateHeader } from "./date-header";
 import { CameraFilter } from "./camera-filter";
+import { SectionHeading } from "./digitized-list";
 import { FilterChip } from "./filter-chip";
 import {
   cameraHref,
@@ -55,6 +56,8 @@ import {
 } from "./tile";
 import { PhotoOverlay } from "./photo-overlay";
 import { OPEN_PREVIEW } from "./hover-card";
+import { SlideshowButton } from "./slideshow-button";
+import { Slideshow } from "./slideshow-view";
 import {
   DEFAULT_SORT,
   SORT_LABELS,
@@ -198,6 +201,8 @@ export default component$<GalleryProps>((props) => {
   // How many tiles are shown, when not all (`limit`).
   const shown = useSignal<number | undefined>(props.limit);
   const sentinel = useSignal<HTMLElement>();
+  /** The photos the slideshow plays, while it does. */
+  const playing = useSignal<MediaInfo[] | null>(null);
   const showMore = $(() => {
     if (shown.value !== undefined && props.limit !== undefined)
       shown.value += props.limit;
@@ -397,6 +402,19 @@ export default component$<GalleryProps>((props) => {
     );
   });
 
+  // The photos listed now, in the same order, over the whole screen.
+  const startSlideshow = $(() => {
+    playing.value = view.value.filteredMedia.map((m) => m.value);
+    // Not on an iPhone, or refused: it covers the page all the same.
+    document.documentElement.requestFullscreen?.().catch(() => undefined);
+  });
+
+  // Closing the slideshow by a press on its photo opens that photo.
+  const endSlideshow = $((photoId?: string) => {
+    playing.value = null;
+    if (photoId !== undefined) openImage(photoId);
+  });
+
   // Closing returns to the list entry the overlay was pushed over, so
   // Forward reopens the photo and Back leaves the list. A photo URL that
   // was loaded as it is (a shared link, a reload) has no list entry under
@@ -543,12 +561,26 @@ export default component$<GalleryProps>((props) => {
                   album={album}
                   shown={filteredMedia.length}
                   total={album.photos.length}
+                  onSlideshow$={startSlideshow}
                 />
               )}
+              {cameraPage && (
+                <div class="-mt-2 px-1 pb-2">
+                  <SectionHeading
+                    id="camera-photos"
+                    // With the gallery's tag filter and sort order.
+                    href={props.moreHref}
+                    linkText="ギャラリーで見る"
+                    onSlideshow$={startSlideshow}
+                  >
+                    このカメラで撮影した写真
+                  </SectionHeading>
+                </div>
+              )}
               {!cameraPage && (
-                // The count, the filters, and the sort at the right end. On phones:
-                // the count (with 「クリア」) and the sort, then the filters in one
-                // line that scrolls sideways.
+                // The count, the filters, and at the right end the slideshow and
+                // the sort. On phones: all but the filters in the first line (with
+                // 「クリア」), then the filters in one that scrolls sideways.
                 <div
                   class={[
                     "mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-sm sm:flex-nowrap sm:items-start",
@@ -644,8 +676,21 @@ export default component$<GalleryProps>((props) => {
                   </div>
                   {/* (An album's count is in its header, and it has its own
                       order.) */}
+                  {album && filteredMedia.length > 0 && (
+                    // On phones it is in the header: the filters scroll there.
+                    <SlideshowButton
+                      onStart$={startSlideshow}
+                      class="max-sm:hidden"
+                    />
+                  )}
                   {!album && (
                     <span class="flex shrink-0 items-center gap-1 max-sm:order-3 max-sm:ml-auto">
+                      {filteredMedia.length > 0 && (
+                        <SlideshowButton
+                          onStart$={startSlideshow}
+                          class="mr-2"
+                        />
+                      )}
                       {state.sort.kind === "random" && (
                         <button
                           type="button"
@@ -873,6 +918,9 @@ export default component$<GalleryProps>((props) => {
           );
         })()}
       </div>
+      {playing.value && (
+        <Slideshow photos={playing.value} onClose$={endSlideshow} />
+      )}
     </>
   );
 });

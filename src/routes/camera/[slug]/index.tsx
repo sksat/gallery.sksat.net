@@ -11,10 +11,7 @@ import {
   digitizedWith,
   takenWith,
 } from "~/components/gallery/cameras";
-import {
-  DigitizedList,
-  SectionHeading,
-} from "~/components/gallery/digitized-list";
+import { DigitizedList } from "~/components/gallery/digitized-list";
 import Gallery from "~/components/gallery/gallery";
 import { galleryUrl } from "~/components/gallery/logic";
 import { DEFAULT_SORT } from "~/components/gallery/sort";
@@ -117,16 +114,6 @@ export default component$(() => {
           data-testid="camera-photos"
           class="mt-8"
         >
-          <div class="px-2 sm:px-3">
-            <SectionHeading
-              id="camera-photos"
-              // With the gallery's tag filter and sort order.
-              href={galleryHref}
-              linkText="ギャラリーで見る"
-            >
-              このカメラで撮影した写真
-            </SectionHeading>
-          </div>
           <Gallery camera={camera} limit={PAGE} moreHref={galleryHref} />
         </section>
       )}
