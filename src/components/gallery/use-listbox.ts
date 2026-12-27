@@ -6,14 +6,11 @@ export const LISTBOX =
   "absolute top-full z-30 mt-2 rounded-xl bg-[#0c0f22] p-1.5 text-sm text-white shadow-2xl ring-1 ring-white/15 outline-none";
 
 /**
- * No page scroll for the keys the button (the arrows) and the list use. Apart
- * from useListbox's handlers: Qwik cannot serialize a sync$ a hook returns.
+ * No page scroll for the arrows on the button. Apart from useListbox's
+ * handlers: Qwik cannot serialize a sync$ a hook returns.
  */
-export const stayPut = sync$((e: KeyboardEvent, el: Element) => {
-  const keys = ["ArrowDown", "ArrowUp"];
-  if (el.role === "listbox")
-    keys.push("Home", "End", "PageUp", "PageDown", "Enter", " ", "Escape");
-  if (keys.includes(e.key)) e.preventDefault();
+export const stayPut = sync$((e: KeyboardEvent) => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") e.preventDefault();
 });
 
 /** The id of the list's option `i`. */
@@ -23,7 +20,7 @@ export const optionId = (list: string, i: number) => `${list}-${i}`;
  * A button that opens a list to choose one option from, like a select:
  * arrows, Home/End, Enter/Space, Esc, and a click or tap. Give `root` to
  * the element around both, `trigger` to the button and `list` to the
- * listbox, each with its handlers. The key handlers go after `stayPut`.
+ * listbox, each with its handlers; `stayPut` goes before the button's keys.
  */
 export const useListbox = (options: {
   length: number;
@@ -40,19 +37,6 @@ export const useListbox = (options: {
   const open = useSignal(false);
   const active = useSignal(-1);
 
-  const show = $(() => {
-    active.value = selected;
-    open.value = true;
-    // Shown now (not after the render) so that it can take the focus.
-    const el = list.value;
-    if (el) {
-      el.hidden = false;
-      el.focus();
-      document
-        .getElementById(optionId(listId, active.value))
-        ?.scrollIntoView({ block: "nearest" });
-    }
-  });
   const hide = $((refocus: boolean) => {
     open.value = false;
     if (refocus) trigger.value?.focus();
@@ -60,6 +44,39 @@ export const useListbox = (options: {
   const choose = $(async (i: number) => {
     await hide(true);
     if (i !== selected) await onChoose$(i);
+  });
+  const show = $(() => {
+    // Not a Qwik handler: those of two keys in quick succession may run in
+    // the other order (Enter before the arrow that moved to the option).
+    const onKey = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
+      if (e.key === "Tab") return void hide(false);
+      if (e.key === "Escape") void hide(true);
+      else if (e.key === "Enter" || e.key === " ") {
+        if (active.value >= 0) void choose(active.value);
+      } else {
+        const next = listboxStep(e.key, active.value, length);
+        if (next === null) return;
+        active.value = next;
+        document
+          .getElementById(optionId(listId, next))
+          ?.scrollIntoView({ block: "nearest" });
+      }
+      // No page scroll.
+      e.preventDefault();
+    };
+    active.value = selected;
+    open.value = true;
+    // Shown now (not after the render) so that it can take the focus.
+    const el = list.value;
+    if (el) {
+      el.hidden = false;
+      el.onkeydown = onKey;
+      el.focus();
+      document
+        .getElementById(optionId(listId, active.value))
+        ?.scrollIntoView({ block: "nearest" });
+    }
   });
 
   return {
@@ -83,21 +100,6 @@ export const useListbox = (options: {
     /** The arrows open the list, as on a select. */
     onTriggerKeyDown$: $((e: KeyboardEvent) => {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") void show();
-    }),
-    onListKeyDown$: $((e: KeyboardEvent) => {
-      if (e.isComposing) return;
-      if (e.key === "Escape") void hide(true);
-      else if (e.key === "Tab") void hide(false);
-      else if (e.key === "Enter" || e.key === " ") {
-        if (active.value >= 0) void choose(active.value);
-      } else {
-        const next = listboxStep(e.key, active.value, length);
-        if (next === null) return;
-        active.value = next;
-        document
-          .getElementById(optionId(listId, next))
-          ?.scrollIntoView({ block: "nearest" });
-      }
     }),
   };
 };

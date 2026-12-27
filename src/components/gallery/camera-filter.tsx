@@ -64,7 +64,6 @@ export const CameraFilter = component$<CameraFilterProps>((props) => {
     onDocumentPointerDown$,
     onTriggerClick$,
     onTriggerKeyDown$,
-    onListKeyDown$,
   } = useListbox({
     length: slugs.length,
     selected: selectedIndex,
@@ -159,7 +158,6 @@ export const CameraFilter = component$<CameraFilterProps>((props) => {
           LISTBOX,
           "left-0 max-h-[min(26rem,65vh)] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto",
         ]}
-        onKeyDown$={[stayPut, onListKeyDown$]}
       >
         {slugs.map((slug, i) => {
           const choice = i === 0 ? null : props.choices[i - 1];
