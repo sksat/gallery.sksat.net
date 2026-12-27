@@ -406,6 +406,21 @@ test("gallery: the order's menu works with the keyboard", async ({ page }) => {
   await expect(list).toBeHidden();
 });
 
+test("gallery: keys in quick succession are taken in their order", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByTestId("sort-button").click();
+  const list = page.getByRole("listbox", { name: "並び順" });
+  await expect(list).toBeFocused();
+  // With no time between them, as when their handler is still loading.
+  await list.evaluate((el) => {
+    for (const key of ["ArrowDown", "ArrowDown", "ArrowUp", "Enter"])
+      el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+  });
+  await expect(page).toHaveURL(/\/\?sort=old$/);
+});
+
 test("gallery: direct navigation to /photo/{id}", async ({ page }) => {
   // Navigate directly to a photo (VRChat image in test fixture)
   await page.goto("/photo/vrcxxxxxxa/detail/");

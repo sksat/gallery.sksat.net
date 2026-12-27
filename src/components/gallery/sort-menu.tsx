@@ -28,7 +28,6 @@ export const SortMenu = component$<SortMenuProps>((props) => {
     onDocumentPointerDown$,
     onTriggerClick$,
     onTriggerKeyDown$,
-    onListKeyDown$,
   } = useListbox({
     length: SORT_KINDS.length,
     selected: SORT_KINDS.indexOf(props.kind),
@@ -92,7 +91,6 @@ export const SortMenu = component$<SortMenuProps>((props) => {
           open.value ? optionId(listId, active.value) : undefined
         }
         class={[LISTBOX, "right-0 w-44"]}
-        onKeyDown$={[stayPut, onListKeyDown$]}
       >
         {SORT_KINDS.map((kind, i) => {
           const selected = kind === props.kind;
