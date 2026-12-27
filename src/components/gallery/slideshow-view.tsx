@@ -22,6 +22,12 @@ const TAP_PX = 12;
 /** A finger's way across that steps. */
 const SWIPE_PX = 40;
 
+/**
+ * Whether the screen of a closed slideshow is still being left. That takes
+ * a moment, and the next one (Forward) may be on by then.
+ */
+const screen = { leaving: false };
+
 type Slide = {
   photo: MediaInfo;
   src: string;
@@ -228,11 +234,14 @@ export const Slideshow = component$<SlideshowProps>((props) => {
     void stayOn();
     document.addEventListener("visibilitychange", stayOn, { signal });
 
-    // Leaving full screen (Esc there sends no key) ends it too.
+    // Leaving full screen (Esc there sends no key) ends it too; not when it
+    // was the screen of the one before.
+    let full = document.fullscreenElement !== null && !screen.leaving;
     document.addEventListener(
       "fullscreenchange",
       () => {
-        if (!document.fullscreenElement) close();
+        if (document.fullscreenElement) full = true;
+        else if (full) close();
       },
       { signal },
     );
@@ -350,8 +359,14 @@ export const Slideshow = component$<SlideshowProps>((props) => {
       window.clearTimeout(sleep);
       page.style.overflow = "";
       void lock?.release();
-      if (document.fullscreenElement)
-        document.exitFullscreen().catch(() => undefined);
+      if (document.fullscreenElement) {
+        screen.leaving = true;
+        const left = () => {
+          screen.leaving = false;
+        };
+        document.addEventListener("fullscreenchange", left, { once: true });
+        document.exitFullscreen().catch(left);
+      }
       // An open photo has the keys then, not the button behind it.
       if (!opens) before?.focus({ preventScroll: true });
     });
