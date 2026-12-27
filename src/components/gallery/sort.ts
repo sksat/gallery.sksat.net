@@ -6,6 +6,9 @@ import type { MediaInfo } from "./types";
 
 export type SortKind = "new" | "old" | "random";
 
+/** In the order the menu lists them. */
+export const SORT_KINDS: SortKind[] = ["new", "old", "random"];
+
 export type SortOrder = {
   kind: SortKind;
   /** Only used by "random": the same seed gives the same order. */

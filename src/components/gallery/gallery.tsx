@@ -57,14 +57,9 @@ import {
 import { PhotoOverlay } from "./photo-overlay";
 import { OPEN_PREVIEW } from "./hover-card";
 import { SlideshowButton } from "./slideshow-button";
+import { SortMenu } from "./sort-menu";
 import { Slideshow } from "./slideshow-view";
-import {
-  DEFAULT_SORT,
-  SORT_LABELS,
-  sortMedia,
-  type SortKind,
-  type SortOrder,
-} from "./sort";
+import { DEFAULT_SORT, sortMedia, type SortOrder } from "./sort";
 import {
   DEFAULT_TAG_MODE,
   mediaTags,
@@ -106,8 +101,6 @@ type GalleryProps = {
    */
   album?: Album;
 };
-
-const SORT_KINDS: SortKind[] = ["new", "old", "random"];
 
 /** The filter a tag in the info panel sets: that tag alone. */
 const tagOnly = (tag: string): TagFilter => ({
@@ -583,7 +576,7 @@ export default component$<GalleryProps>((props) => {
                 // 「クリア」), then the filters in one that scrolls sideways.
                 <div
                   class={[
-                    "mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-sm sm:flex-nowrap sm:items-start",
+                    "mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-sm sm:flex-nowrap sm:items-start sm:gap-x-4",
                     // The page's first line: beside the site's menu button.
                     !album && state.date === null && "menu:pl-13",
                   ]}
@@ -684,99 +677,19 @@ export default component$<GalleryProps>((props) => {
                     />
                   )}
                   {!album && (
-                    <span class="flex shrink-0 items-center gap-1 max-sm:order-3 max-sm:ml-auto">
+                    <span class="flex shrink-0 items-center gap-2 max-sm:order-3 max-sm:ml-auto">
                       {filteredMedia.length > 0 && (
-                        <SlideshowButton
-                          onStart$={startSlideshow}
-                          class="mr-2"
-                        />
+                        <SlideshowButton onStart$={startSlideshow} />
                       )}
-                      {state.sort.kind === "random" && (
-                        <button
-                          type="button"
-                          data-testid="reshuffle"
-                          aria-label="シャッフル"
-                          title="シャッフル"
-                          class="inline-flex size-10 items-center justify-center rounded opacity-80 hover:opacity-100 sm:size-9"
-                          onClick$={() =>
-                            setSort({ kind: "random", seed: newSeed() })
-                          }
-                        >
-                          {/* Shuffle arrows */}
-                          <svg
-                            viewBox="0 0 24 24"
-                            width="18"
-                            height="18"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            aria-hidden="true"
-                          >
-                            <path d="M16 3h5v5" />
-                            <path d="M4 20 21 3" />
-                            <path d="M21 16v5h-5" />
-                            <path d="m15 15 6 6" />
-                            <path d="M4 4l5 5" />
-                          </svg>
-                        </button>
-                      )}
-                      {/* As wide as the chosen label, where browsers can
-                            (else as the longest), with its own chevron. */}
-                      <span class="relative inline-flex">
-                        <select
-                          data-testid="sort-select"
-                          aria-label="並び順"
-                          class="field-sizing-content min-h-10 cursor-pointer appearance-none rounded bg-transparent pr-5 pl-6 focus-visible:outline-2 focus-visible:outline-white sm:min-h-9 [&>option]:bg-[var(--color-bg)]"
-                          onChange$={(_, el) => {
-                            const kind = el.value as SortKind;
-                            setSort({
-                              kind,
-                              seed: kind === "random" ? newSeed() : 0,
-                            });
-                          }}
-                        >
-                          {SORT_KINDS.map((kind) => (
-                            <option
-                              key={kind}
-                              value={kind}
-                              selected={state.sort.kind === kind}
-                            >
-                              {SORT_LABELS[kind]}
-                            </option>
-                          ))}
-                        </select>
-                        {/* Two arrows, up and down: an order. */}
-                        <svg
-                          viewBox="0 0 24 24"
-                          width="16"
-                          height="16"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          aria-hidden="true"
-                          class="pointer-events-none absolute top-1/2 left-0 -translate-y-1/2"
-                        >
-                          <path d="M7 5v14M4 8l3-3 3 3M17 19V5M14 16l3 3 3-3" />
-                        </svg>
-                        <svg
-                          viewBox="0 0 24 24"
-                          width="14"
-                          height="14"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          aria-hidden="true"
-                          class="pointer-events-none absolute top-1/2 right-0 -translate-y-1/2 opacity-70"
-                        >
-                          <path d="m6 9 6 6 6-6" />
-                        </svg>
-                      </span>
+                      <SortMenu
+                        kind={state.sort.kind}
+                        onChange$={(kind) =>
+                          setSort({
+                            kind,
+                            seed: kind === "random" ? newSeed() : 0,
+                          })
+                        }
+                      />
                     </span>
                   )}
                 </div>

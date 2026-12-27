@@ -1,9 +1,8 @@
 import type { QRL } from "@builder.io/qwik";
-import { CHIP } from "./filter-chip";
+import { CHIP, CHIP_BUTTON } from "./filter-chip";
 
 /**
- * Plays the photos the page lists (slideshow-view.tsx). As big as the
- * filters' chips, with a border: a button, not one more filter. The icon is
+ * Plays the photos the page lists (slideshow-view.tsx). The icon is
  * not a bare ▶, which is a video's; on phones it stands alone.
  */
 export const SlideshowButton = ({
@@ -20,7 +19,8 @@ export const SlideshowButton = ({
     title="スライドショー"
     class={[
       CHIP,
-      "shrink-0 gap-1.5 border-white/30 bg-white/[0.09] px-3.5 whitespace-nowrap hover:border-white/70 hover:bg-white/15",
+      CHIP_BUTTON,
+      "shrink-0 gap-1.5 px-3.5 whitespace-nowrap",
       extra,
     ]}
     onClick$={onStart$}
