@@ -47,10 +47,22 @@ const browseMap = async (page: Page) => {
     await expect(list.locator(`a[href="/photo/${id}/"]`)).toHaveCount(0);
   }
 
+  // A pin's picture fills its circle, whatever the photo's shape (this one
+  // is a portrait).
+  const pin = page.locator(
+    '[data-testid=map-marker][data-place="exact:35.68124,139.76713"]',
+  );
+  await expect
+    .poll(() =>
+      pin.locator("img").evaluate((img: HTMLImageElement) => ({
+        portrait: img.naturalHeight > img.naturalWidth,
+        size: [img.offsetWidth, img.offsetHeight],
+      })),
+    )
+    .toEqual({ portrait: true, size: [40, 40] });
+
   // A pin → its photos → the photo's page.
-  await page
-    .locator('[data-testid=map-marker][data-place="exact:35.68124,139.76713"]')
-    .click();
+  await pin.click();
   const popup = page.getByTestId("map-popup");
   await expect(popup).toBeVisible();
   await expect(popup).toContainText("35.6812°N 139.7671°E");
