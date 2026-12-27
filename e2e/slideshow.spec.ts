@@ -280,15 +280,18 @@ test("a press opens the photo shown, over the list it was played from", async ({
   await expect(page).toHaveURL(`/album/${TRIP}/`);
 });
 
-test("the photo shown has the URL, and Back ends it", async ({ page }) => {
+/** The slideshow's URL showing `id`, of the album. */
+const urlOf = (id: string) => `/photo/${id}/slideshow/?album=${TRIP}`;
+
+test("its URL follows the photo shown, and Back ends it", async ({ page }) => {
   await page.goto(`/album/${TRIP}/`);
   const length = await page.evaluate(() => history.length);
   await start(page);
-  await expect(page).toHaveURL(`/photo/reaxxxxxxa/?album=${TRIP}`);
+  await expect(page).toHaveURL(urlOf("reaxxxxxxa"));
   await page.keyboard.press("ArrowRight");
-  await expect(page).toHaveURL(`/photo/vrcxxxxxxa/?album=${TRIP}`);
+  await expect(page).toHaveURL(urlOf("vrcxxxxxxa"));
   await page.keyboard.press("ArrowRight");
-  await expect(page).toHaveURL(`/photo/reaxxxxxxb/?album=${TRIP}`);
+  await expect(page).toHaveURL(urlOf("reaxxxxxxb"));
   // One entry over the list's, however many photos.
   expect(await page.evaluate(() => history.length)).toBe(length + 1);
 
@@ -296,19 +299,33 @@ test("the photo shown has the URL, and Back ends it", async ({ page }) => {
   await expect(page.getByTestId("slideshow")).toHaveCount(0);
   await expect(page.getByTestId("overlay")).toHaveCount(0);
   await expect(page).toHaveURL(`/album/${TRIP}/`);
+  // And Forward goes on from there.
+  await page.goForward();
+  await expect(top(page)).toHaveAttribute("data-photo-id", "reaxxxxxxb");
 
   // Closed by hand, it is the list again too, not an entry more.
-  await start(page);
-  await expect(page).toHaveURL(`/photo/reaxxxxxxa/?album=${TRIP}`);
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(`/album/${TRIP}/`);
+  await expect(page.getByTestId("slideshow")).toHaveCount(0);
   await expect(page.getByTestId("overlay")).toHaveCount(0);
+  expect(await page.evaluate(() => history.length)).toBe(length + 1);
+});
 
-  // Reloaded, the photo is open.
-  await start(page);
-  await expect(page).toHaveURL(`/photo/reaxxxxxxa/?album=${TRIP}`);
+test("its URL plays the same list from that photo", async ({ page }) => {
+  await page.goto(urlOf("reaxxxxxxb"));
+  await expect(top(page)).toHaveAttribute("data-photo-id", "reaxxxxxxb");
+  // The last of the album: round to the first.
+  await page.keyboard.press("ArrowRight");
+  await expect(top(page)).toHaveAttribute("data-photo-id", "reaxxxxxxa");
+  await expect(page).toHaveURL(urlOf("reaxxxxxxa"));
+  // Reloaded, it goes on.
   await page.reload();
-  await expect(page.getByTestId("overlay")).toBeVisible();
+  await expect(top(page)).toHaveAttribute("data-photo-id", "reaxxxxxxa");
+  // Closed, the list is there, though no entry was under it.
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(`/album/${TRIP}/`);
+  await expect(page.getByTestId("slideshow")).toHaveCount(0);
+  await expect(page.getByTestId("gallery-tile")).toHaveCount(3);
 });
 
 test("moving the mouse shows the pointer and the close button for a while", async ({

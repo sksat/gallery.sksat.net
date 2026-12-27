@@ -145,6 +145,9 @@ export const albumPhotoUrl = photoPath("");
 /** The photo's detail page within the album. */
 export const albumPhotoDetailUrl = photoPath("detail/");
 
+/** The slideshow of the album, showing the photo. */
+export const albumPhotoSlideshowUrl = photoPath("slideshow/");
+
 /** The album of an `/album/<id>/` path, if any. */
 export const albumIdFromPath = (pathname: string): string | null => {
   const match = /^\/album\/([^/]+)\/?$/.exec(pathname);

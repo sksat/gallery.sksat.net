@@ -19,8 +19,8 @@ type PhotoPage = {
 };
 
 /**
- * The photo of both its pages, `/photo/<id>/` (the photo open over its
- * list) and `/photo/<id>/detail/`, from the API: public or unlisted (an
+ * The photo of its pages, `/photo/<id>/` (the photo open over its list),
+ * `/photo/<id>/slideshow/` and `/photo/<id>/detail/`, from the API: public or unlisted (an
  * unlisted photo opens by its URL but is in no list), 404 for a private or
  * unknown one.
  */
@@ -88,8 +88,8 @@ export const usePhotoAlbum = routeLoader$<Album | null>(async (event) => {
 });
 
 /**
- * The head of both pages: the photo's card, its URL (`/photo/<id>/`, the
- * one shared) as the canonical URL of both, and noindex when unlisted.
+ * The head of these pages: the photo's card, its URL (`/photo/<id>/`, the
+ * one shared) as the canonical URL of all, and noindex when unlisted.
  */
 export const photoHead = ({
   resolveValue,
