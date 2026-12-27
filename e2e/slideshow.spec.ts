@@ -355,6 +355,25 @@ test("its URL plays the same list from that photo", async ({ page }) => {
   await expect(page.getByTestId("gallery-tile")).toHaveCount(3);
 });
 
+test("its URL is the last photo's, however late its code loads", async ({
+  page,
+}) => {
+  let late = 0;
+  await page.route(/showInSlideshow/, async (route) => {
+    late++;
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  await page.goto(urlOf("reaxxxxxxb"));
+  await expect(top(page)).toHaveAttribute("data-photo-id", "reaxxxxxxb");
+  await page.keyboard.press("ArrowRight");
+  await expect(top(page)).toHaveAttribute("data-photo-id", "reaxxxxxxa");
+  await expect(page).toHaveURL(urlOf("reaxxxxxxa"));
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(urlOf("reaxxxxxxa"));
+  expect(late).toBeGreaterThan(0);
+});
+
 test("its URL with an unknown camera plays every photo", async ({ page }) => {
   await page.goto("/photo/reaxxxxxxb/slideshow/?camera=nope");
   await expect(top(page)).toHaveAttribute("data-photo-id", "reaxxxxxxb");
