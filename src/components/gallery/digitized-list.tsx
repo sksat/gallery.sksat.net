@@ -1,6 +1,7 @@
-import { component$, Slot } from "@builder.io/qwik";
+import { component$, Slot, type QRL } from "@builder.io/qwik";
 
 import { GRID_CANDIDATES, imageUrl, srcSet } from "./images";
+import { SlideshowButton } from "./slideshow-button";
 import type { MediaIndex } from "./types";
 
 const S3_BASE = import.meta.env.VITE_S3_BASE_URL;
@@ -42,24 +43,34 @@ export const DigitizedList = component$<{ media: MediaIndex }>(({ media }) =>
 
 /**
  * A section of a camera page below its profile: a rule, the title, and
- * room for a link at the right. (Its profile says how many.)
+ * at the right room for a play button and a link. (Its profile says how
+ * many.)
  */
 export const SectionHeading = component$<{
   id: string;
   href?: string;
   linkText?: string;
-}>(({ id, href, linkText }) => (
-  <div class="mb-3 flex flex-wrap items-baseline gap-x-3 border-t border-white/15 px-1 pt-4">
+  /** Play the photos of the section. */
+  onSlideshow$?: QRL<() => void>;
+}>(({ id, href, linkText, onSlideshow$ }) => (
+  <div class="mb-3 flex flex-wrap items-center gap-x-4 border-t border-white/15 px-1 pt-4">
     {/* "!": styles.css sizes every h2 for the site's banner. */}
     <h2 id={id} class="!text-lg !font-semibold">
       <Slot />
     </h2>
+    {onSlideshow$ && (
+      <SlideshowButton onStart$={onSlideshow$} class="ml-auto" />
+    )}
     {href && (
       // Plain <a>: see the note in components/layout/header.tsx.
       <a
         href={href}
         data-testid="camera-all-photos"
-        class="ml-auto inline-flex min-h-11 items-center text-sm sm:min-h-8"
+        class={[
+          "inline-flex min-h-11 items-center text-sm sm:min-h-8",
+          // With the button: on phones in a line of its own.
+          onSlideshow$ ? "max-sm:w-full max-sm:justify-end" : "ml-auto",
+        ]}
       >
         {linkText}
       </a>
