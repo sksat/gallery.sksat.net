@@ -88,7 +88,7 @@ Baselines are platform-sensitive (sub-pixel font rendering). Always regenerate t
 docker run --rm -it \
   -v "$(pwd):/work" -w /work \
   -e CI=true \
-  mcr.microsoft.com/playwright:v1.65.1-noble \
+  mcr.microsoft.com/playwright:v1.66.1-noble \
   bash -c "npm install -g \"\$(node -p 'require(\"./package.json\").packageManager')\" && pnpm install --frozen-lockfile && pnpm run test.vrt.update"
 ```
 
