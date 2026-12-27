@@ -45,6 +45,8 @@ body {
 .photo-map-marker {
   position: relative;
   display: grid;
+  /* Not auto: a portrait photo would make the row taller than the pin. */
+  grid-template: 100% / 100%;
   place-items: center;
   width: 44px;
   height: 44px;
