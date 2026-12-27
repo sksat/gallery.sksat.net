@@ -257,6 +257,37 @@ test("a press opens the photo shown, over the list it was played from", async ({
   await expect(page).toHaveURL(`/album/${TRIP}/`);
 });
 
+test("the photo shown has the URL, and Back ends it", async ({ page }) => {
+  await page.goto(`/album/${TRIP}/`);
+  const length = await page.evaluate(() => history.length);
+  await start(page);
+  await expect(page).toHaveURL(`/photo/reaxxxxxxa/?album=${TRIP}`);
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(`/photo/vrcxxxxxxa/?album=${TRIP}`);
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(`/photo/reaxxxxxxb/?album=${TRIP}`);
+  // One entry over the list's, however many photos.
+  expect(await page.evaluate(() => history.length)).toBe(length + 1);
+
+  await page.goBack();
+  await expect(page.getByTestId("slideshow")).toHaveCount(0);
+  await expect(page.getByTestId("overlay")).toHaveCount(0);
+  await expect(page).toHaveURL(`/album/${TRIP}/`);
+
+  // Closed by hand, it is the list again too, not an entry more.
+  await start(page);
+  await expect(page).toHaveURL(`/photo/reaxxxxxxa/?album=${TRIP}`);
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(`/album/${TRIP}/`);
+  await expect(page.getByTestId("overlay")).toHaveCount(0);
+
+  // Reloaded, the photo is open.
+  await start(page);
+  await expect(page).toHaveURL(`/photo/reaxxxxxxa/?album=${TRIP}`);
+  await page.reload();
+  await expect(page.getByTestId("overlay")).toBeVisible();
+});
+
 test("moving the mouse shows the pointer and the close button for a while", async ({
   page,
 }) => {

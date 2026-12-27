@@ -402,10 +402,29 @@ export default component$<GalleryProps>((props) => {
     document.documentElement.requestFullscreen?.().catch(() => undefined);
   });
 
-  // Closing the slideshow by a press on its photo opens that photo.
-  const endSlideshow = $((photoId?: string) => {
+  // The photo shown has the URL, as in the overlay (to share, to reload, for
+  // Web Analytics): the first one's over the list's, the others' in its
+  // place. Back ends the slideshow.
+  const showInSlideshow = $((photoId: string) => {
+    // Already closed.
+    if (playing.value === null) return;
+    const url = overlayUrl(state, view.value.camera, photoId, props.album);
+    if (isOverlayEntry())
+      window.history.replaceState(window.history.state, "", url);
+    else window.history.pushState({ [OVERLAY_ENTRY]: true }, "", url);
+  });
+
+  // Closing it by a press on its photo leaves that photo open.
+  const endSlideshow = $(async (photoId?: string) => {
+    if (playing.value === null) return;
+    if (photoId !== undefined) {
+      await showInSlideshow(photoId);
+      // (Not the button that started it: see openImage.)
+      (document.activeElement as HTMLElement | null)?.blur();
+      state.selectedImageId = photoId;
+    }
     playing.value = null;
-    if (photoId !== undefined) openImage(photoId);
+    if (photoId === undefined && isOverlayEntry()) window.history.back();
   });
 
   // Closing returns to the list entry the overlay was pushed over, so
@@ -464,6 +483,7 @@ export default component$<GalleryProps>((props) => {
 
   // Back/Forward: restore the photo and filter from the URL we pushed.
   const onPopState = $(() => {
+    playing.value = null;
     const url = new URL(window.location.href);
     const { album } = props;
     const albumId = albumIdFromPath(url.pathname);
@@ -832,7 +852,11 @@ export default component$<GalleryProps>((props) => {
         })()}
       </div>
       {playing.value && (
-        <Slideshow photos={playing.value} onClose$={endSlideshow} />
+        <Slideshow
+          photos={playing.value}
+          onShow$={showInSlideshow}
+          onClose$={endSlideshow}
+        />
       )}
     </>
   );
