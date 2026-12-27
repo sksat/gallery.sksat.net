@@ -165,6 +165,13 @@ export const Slideshow = component$<SlideshowProps>((props) => {
       signal,
     });
 
+    // One after another: called while its code still loads, Qwik runs the
+    // later call first.
+    let told: Promise<unknown> = Promise.resolve();
+    const tell = (photoId: string) => {
+      told = told.then(() => props.onShow$(photoId)).catch(console.error);
+    };
+
     const run = async () => {
       const count = photos.length;
       const around = (i: number) => (i + count) % count;
@@ -209,7 +216,7 @@ export const Slideshow = component$<SlideshowProps>((props) => {
         if (signal.aborted) return;
         on = at;
         slides.value = [...slides.value.slice(-2), { ...slide, n, quick }];
-        void props.onShow$(slide.photo.id);
+        tell(slide.photo.id);
         // A single photo just stays.
         if (count === 1) return;
         const next = around(at + 1);
