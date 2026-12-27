@@ -148,6 +148,20 @@ export const photoUrl = photoPath("");
  */
 export const photoDetailUrl = photoPath("detail/");
 
+/**
+ * The slideshow of the same list showing the photo,
+ * `/photo/{id}/slideshow/`: a path of its own, so that Web Analytics (which
+ * keeps no query) tells it from the photo opened by hand. Loaded directly,
+ * it plays from that photo on.
+ */
+export const photoSlideshowUrl = photoPath("slideshow/");
+
+/** The photo of a `/photo/{id}/slideshow/` path, if any. */
+export const slideshowIdFromPath = (pathname: string): string | null => {
+  const match = /^\/photo\/([^/]+)\/slideshow\/?$/.exec(pathname);
+  return match && PUBLIC_ID_RE.test(match[1]) ? match[1] : null;
+};
+
 /** The photo of a `/photo/{id}/` path (trailing slash optional), if any. */
 export const photoIdFromPath = (pathname: string): string | null => {
   const match = /^\/photo\/([^/]+)\/?$/.exec(pathname);

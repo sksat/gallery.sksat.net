@@ -23,6 +23,8 @@ import {
   galleryUrl,
   neighborIds,
   photoDetailUrl,
+  photoSlideshowUrl,
+  slideshowIdFromPath,
   photoUrl,
   visibleMedia,
   type GalleryUrlState,
@@ -31,6 +33,7 @@ import { AlbumHeader } from "./album-header";
 import {
   albumIdFromPath,
   albumPhotoDetailUrl,
+  albumPhotoSlideshowUrl,
   albumPhotoUrl,
   albumUrl,
   type Album,
@@ -158,6 +161,17 @@ const detailUrl = (
   album
     ? albumPhotoDetailUrl(imageId, album, s.filter, camera)
     : photoDetailUrl(imageId, s.filter, s.sort, camera, s.date);
+
+/** The slideshow of the same list, showing the photo. */
+const slideshowUrl = (
+  s: GalleryState,
+  camera: string | null,
+  imageId: string,
+  album?: Album,
+) =>
+  album
+    ? albumPhotoSlideshowUrl(imageId, album, s.filter, camera)
+    : photoSlideshowUrl(imageId, s.filter, s.sort, camera, s.date);
 
 /** What a URL says to show; an album has its own order and no date. */
 const stateFromUrl = (url: URL, album?: Album): GalleryState => {
@@ -345,12 +359,15 @@ export default component$<GalleryProps>((props) => {
       return;
     state.camera = null;
     const id = state.selectedImageId;
+    const played = slideshowIdFromPath(window.location.pathname);
     window.history.replaceState(
       window.history.state,
       "",
-      id === null
-        ? listUrl(state, null, props.album)
-        : overlayUrl(state, null, id, props.album),
+      played !== null
+        ? slideshowUrl(state, null, played, props.album)
+        : id === null
+          ? listUrl(state, null, props.album)
+          : overlayUrl(state, null, id, props.album),
     );
   });
 
@@ -395,27 +412,23 @@ export default component$<GalleryProps>((props) => {
     );
   });
 
-  // The photos listed now, in the same order, over the whole screen.
-  const startSlideshow = $(() => {
-    playing.value = view.value.filteredMedia.map((m) => m.value);
-    // Not on an iPhone, or refused: it covers the page all the same.
-    document.documentElement.requestFullscreen?.().catch(() => undefined);
+  // Arrow keys replace the entry, so one Back returns to the list. It
+  // keeps its mark: a photo URL loaded as it is has no list entry under
+  // it to go back to.
+  const stepImage = $((imageId: string) => {
+    state.selectedImageId = imageId;
+    window.history.replaceState(
+      window.history.state,
+      "",
+      overlayUrl(state, view.value.camera, imageId, props.album),
+    );
   });
 
-  // Closing the slideshow by a press on its photo opens that photo.
-  const endSlideshow = $((photoId?: string) => {
-    playing.value = null;
-    if (photoId !== undefined) openImage(photoId);
-  });
-
-  // Closing returns to the list entry the overlay was pushed over, so
-  // Forward reopens the photo and Back leaves the list. A photo URL that
-  // was loaded as it is (a shared link, a reload) has no list entry under
-  // it: it is replaced by the list instead.
-  const closeImage = $(() => {
-    // Already closed (a second click before the overlay went away).
-    if (state.selectedImageId === null) return;
-    state.selectedImageId = null;
+  // Back to the list entry the open photo or the slideshow was pushed over,
+  // so that Forward reopens it and Back leaves the list. A URL that was
+  // loaded as it is (a shared link, a reload) has no list entry under it: it
+  // is replaced by the list instead.
+  const closeEntry = $(() => {
     if (isOverlayEntry()) window.history.back();
     else
       window.history.replaceState(
@@ -423,6 +436,70 @@ export default component$<GalleryProps>((props) => {
         "",
         listUrl(state, view.value.camera, props.album),
       );
+  });
+
+  // The photos listed, in the same order, from the photo `from` on (they go
+  // round); one that is not among them (an unlisted photo) alone.
+  const play = $((from: string) => {
+    const photos = view.value.filteredMedia.map((m) => m.value);
+    const i = photos.findIndex((p) => p.id === from);
+    if (i >= 0) playing.value = [...photos.slice(i), ...photos.slice(0, i)];
+    else if (props.photo?.id === from)
+      playing.value = [transformMediaInfo(props.photo)];
+  });
+
+  // Over the whole screen, from the first photo.
+  const startSlideshow = $(() => {
+    playing.value = view.value.filteredMedia.map((m) => m.value);
+    // Not on an iPhone, or refused: it covers the page all the same.
+    document.documentElement
+      .requestFullscreen?.()
+      // Closed before the screen was full: the slideshow had none to leave.
+      .then(() =>
+        playing.value === null ? document.exitFullscreen() : undefined,
+      )
+      .catch(() => undefined);
+  });
+
+  // Its URL loaded as it is (a shared link, a reload): it plays.
+  // eslint-disable-next-line qwik/no-use-visible-task
+  useVisibleTask$(
+    () => {
+      const from = slideshowIdFromPath(window.location.pathname);
+      if (from !== null) void play(from);
+    },
+    { strategy: "document-ready" },
+  );
+
+  // Its URL follows the photo shown: the first one's over the list's, the
+  // others' in its place. Back ends the slideshow.
+  const showInSlideshow = $((photoId: string) => {
+    // Already closed.
+    if (playing.value === null) return;
+    const url = slideshowUrl(state, view.value.camera, photoId, props.album);
+    if (slideshowIdFromPath(window.location.pathname) !== null)
+      window.history.replaceState(window.history.state, "", url);
+    else window.history.pushState({ [OVERLAY_ENTRY]: true }, "", url);
+  });
+
+  // Closing it by a press on its photo leaves that photo open, in its place.
+  const endSlideshow = $((photoId?: string) => {
+    if (playing.value === null) return;
+    playing.value = null;
+    const shown = slideshowIdFromPath(window.location.pathname) !== null;
+    if (photoId !== undefined) {
+      // (Not the button that started it: see openImage.)
+      (document.activeElement as HTMLElement | null)?.blur();
+      if (shown) stepImage(photoId);
+      else openImage(photoId);
+    } else if (shown) closeEntry();
+  });
+
+  const closeImage = $(() => {
+    // Already closed (a second click before the overlay went away).
+    if (state.selectedImageId === null) return;
+    state.selectedImageId = null;
+    closeEntry();
   });
 
   // A tag in the info panel: close the photo and show the photos with
@@ -450,20 +527,9 @@ export default component$<GalleryProps>((props) => {
     window.history.pushState(null, "", url);
   });
 
-  // Arrow keys replace the entry, so one Back returns to the list. It
-  // keeps its mark: a photo URL loaded as it is has no list entry under
-  // it to go back to.
-  const stepImage = $((imageId: string) => {
-    state.selectedImageId = imageId;
-    window.history.replaceState(
-      window.history.state,
-      "",
-      overlayUrl(state, view.value.camera, imageId, props.album),
-    );
-  });
-
   // Back/Forward: restore the photo and filter from the URL we pushed.
   const onPopState = $(() => {
+    playing.value = null;
     const url = new URL(window.location.href);
     const { album } = props;
     const albumId = albumIdFromPath(url.pathname);
@@ -474,12 +540,16 @@ export default component$<GalleryProps>((props) => {
       return;
     }
     const next = stateFromUrl(url, album);
+    // Forward to the slideshow.
+    const from = slideshowIdFromPath(url.pathname);
     // Nor are its filters in the URL of an open photo: they stay.
-    if (album?.unlisted && next.selectedImageId !== null) {
+    if (album?.unlisted && (next.selectedImageId !== null || from !== null)) {
       state.selectedImageId = next.selectedImageId;
+      if (from !== null) void play(from);
       return;
     }
     Object.assign(state, next);
+    if (from !== null) void play(from);
   });
 
   // ←/→ and swipes. A photo opened from a URL may not match the filter;
@@ -832,7 +902,11 @@ export default component$<GalleryProps>((props) => {
         })()}
       </div>
       {playing.value && (
-        <Slideshow photos={playing.value} onClose$={endSlideshow} />
+        <Slideshow
+          photos={playing.value}
+          onShow$={showInSlideshow}
+          onClose$={endSlideshow}
+        />
       )}
     </>
   );

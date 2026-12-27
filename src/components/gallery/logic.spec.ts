@@ -8,6 +8,8 @@ import {
   galleryStateFromUrl,
   photoIdFromPath,
   photoDetailUrl,
+  photoSlideshowUrl,
+  slideshowIdFromPath,
   photoUrl,
   visibleMedia,
 } from "./logic";
@@ -124,6 +126,19 @@ describe("photoUrl", () => {
     ).toBe(
       `/photo/${id}/?camera=virtuallens2&tag=VRChat&tag=night&mode=or&sort=random&seed=3`,
     );
+  });
+});
+
+describe("photoSlideshowUrl", () => {
+  const id = "vrcxxxxxxa";
+  it("is a path of its own, read back", () => {
+    const url = photoSlideshowUrl(id, { tags: ["film"], mode: "and" });
+    expect(url).toBe(`/photo/${id}/slideshow/?tag=film`);
+    const { pathname } = new URL(url, "https://x");
+    expect(slideshowIdFromPath(pathname)).toBe(id);
+    expect(photoIdFromPath(pathname)).toBeNull();
+    expect(slideshowIdFromPath(`/photo/${id}/`)).toBeNull();
+    expect(slideshowIdFromPath("/photo/nope/slideshow/")).toBeNull();
   });
 });
 

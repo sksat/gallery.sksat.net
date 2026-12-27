@@ -228,6 +228,29 @@ test("Esc and the close button end it, back on the button that started it", asyn
   }
 });
 
+test("closed before the screen is full, it does not stay full", async ({
+  page,
+}) => {
+  await page.goto(`/album/${TRIP}/`);
+  // Slow to get there.
+  await page.evaluate(() => {
+    const el = document.documentElement;
+    const real = el.requestFullscreen.bind(el);
+    el.requestFullscreen = async () => {
+      await new Promise((done) => setTimeout(done, 1000));
+      await real();
+      document.body.dataset.full = "was";
+    };
+  });
+  await start(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("slideshow")).toHaveCount(0);
+  await expect(page.locator("body")).toHaveAttribute("data-full", "was");
+  await expect
+    .poll(() => page.evaluate(() => document.fullscreenElement === null))
+    .toBe(true);
+});
+
 test("other keys and the wheel do nothing", async ({ page }) => {
   await page.goto("/");
   await start(page);
@@ -255,6 +278,62 @@ test("a press opens the photo shown, over the list it was played from", async ({
   await expect(button(page)).not.toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(`/album/${TRIP}/`);
+});
+
+/** The slideshow's URL showing `id`, of the album. */
+const urlOf = (id: string) => `/photo/${id}/slideshow/?album=${TRIP}`;
+
+test("its URL follows the photo shown, and Back ends it", async ({ page }) => {
+  await page.goto(`/album/${TRIP}/`);
+  const length = await page.evaluate(() => history.length);
+  await start(page);
+  await expect(page).toHaveURL(urlOf("reaxxxxxxa"));
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(urlOf("vrcxxxxxxa"));
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(urlOf("reaxxxxxxb"));
+  // One entry over the list's, however many photos.
+  expect(await page.evaluate(() => history.length)).toBe(length + 1);
+
+  await page.goBack();
+  await expect(page.getByTestId("slideshow")).toHaveCount(0);
+  await expect(page.getByTestId("overlay")).toHaveCount(0);
+  await expect(page).toHaveURL(`/album/${TRIP}/`);
+  // And Forward goes on from there.
+  await page.goForward();
+  await expect(top(page)).toHaveAttribute("data-photo-id", "reaxxxxxxb");
+
+  // Closed by hand, it is the list again too, not an entry more.
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(`/album/${TRIP}/`);
+  await expect(page.getByTestId("slideshow")).toHaveCount(0);
+  await expect(page.getByTestId("overlay")).toHaveCount(0);
+  expect(await page.evaluate(() => history.length)).toBe(length + 1);
+});
+
+test("its URL plays the same list from that photo", async ({ page }) => {
+  await page.goto(urlOf("reaxxxxxxb"));
+  await expect(top(page)).toHaveAttribute("data-photo-id", "reaxxxxxxb");
+  // The last of the album: round to the first.
+  await page.keyboard.press("ArrowRight");
+  await expect(top(page)).toHaveAttribute("data-photo-id", "reaxxxxxxa");
+  await expect(page).toHaveURL(urlOf("reaxxxxxxa"));
+  // Reloaded, it goes on.
+  await page.reload();
+  await expect(top(page)).toHaveAttribute("data-photo-id", "reaxxxxxxa");
+  // Closed, the list is there, though no entry was under it.
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(`/album/${TRIP}/`);
+  await expect(page.getByTestId("slideshow")).toHaveCount(0);
+  await expect(page.getByTestId("gallery-tile")).toHaveCount(3);
+});
+
+test("its URL with an unknown camera plays every photo", async ({ page }) => {
+  await page.goto("/photo/reaxxxxxxb/slideshow/?camera=nope");
+  await expect(top(page)).toHaveAttribute("data-photo-id", "reaxxxxxxb");
+  await expect(page).toHaveURL("/photo/reaxxxxxxb/slideshow/");
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL("/");
 });
 
 test("moving the mouse shows the pointer and the close button for a while", async ({

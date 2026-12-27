@@ -39,6 +39,8 @@ type Shown = Slide & {
 interface SlideshowProps {
   /** What to show, in this order, round and round. */
   photos: MediaInfo[];
+  /** A photo comes on. */
+  onShow$: QRL<(photoId: string) => void>;
   /** With the photo to open, when it was the photo that was pressed. */
   onClose$: QRL<(photoId?: string) => void>;
 }
@@ -201,6 +203,7 @@ export const Slideshow = component$<SlideshowProps>((props) => {
         if (signal.aborted) return;
         on = at;
         slides.value = [...slides.value.slice(-2), { ...slide, n, quick }];
+        void props.onShow$(slide.photo.id);
         // A single photo just stays.
         if (count === 1) return;
         const next = around(at + 1);
