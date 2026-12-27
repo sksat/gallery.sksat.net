@@ -311,6 +311,33 @@ test("its URL follows the photo shown, and Back ends it", async ({ page }) => {
   expect(await page.evaluate(() => history.length)).toBe(length + 1);
 });
 
+test("Forward before the screen is left keeps playing", async ({ page }) => {
+  await page.goto(`/album/${TRIP}/`);
+  // Slow to leave.
+  await page.evaluate(() => {
+    const real = document.exitFullscreen.bind(document);
+    document.exitFullscreen = async () => {
+      await new Promise((done) => setTimeout(done, 1000));
+      await real();
+      document.body.dataset.left = "yes";
+    };
+  });
+  await start(page);
+  await expect(page).toHaveURL(urlOf("reaxxxxxxa"));
+  await expect
+    .poll(() => page.evaluate(() => document.fullscreenElement !== null))
+    .toBe(true);
+  await page.goBack();
+  await expect(page.getByTestId("slideshow")).toHaveCount(0);
+  await page.goForward();
+  await expect(top(page)).toHaveAttribute("data-photo-id", "reaxxxxxxa");
+  // The first one's screen is left only now.
+  await expect(page.locator("body")).toHaveAttribute("data-left", "yes");
+  await page.waitForTimeout(500);
+  await expect(top(page)).toHaveAttribute("data-photo-id", "reaxxxxxxa");
+  await expect(page).toHaveURL(urlOf("reaxxxxxxa"));
+});
+
 test("its URL plays the same list from that photo", async ({ page }) => {
   await page.goto(urlOf("reaxxxxxxb"));
   await expect(top(page)).toHaveAttribute("data-photo-id", "reaxxxxxxb");
