@@ -15,6 +15,7 @@ import { ProgressiveImage } from "./progressive-image";
 import { ShareButton } from "./share-button";
 import type { MediaInfo } from "./types";
 import { SWIPE_CLICK_MS, useSwipe } from "./use-swipe";
+import { VideoPlayer } from "./video-player";
 
 // `!` on the colour: the site's unlayered `a { color }` would win otherwise.
 const ROUND_BUTTON =
@@ -86,6 +87,10 @@ export const PhotoOverlay = component$<PhotoOverlayProps>((props) => {
     "--info-top": "calc(var(--photo-h) / 2 - 50dvh)",
   };
 
+  const boxClass = hasInfo
+    ? "relative flex h-(--photo-h) w-[90vw] items-center justify-center lg:h-auto lg:min-h-0 lg:flex-1"
+    : overlayClass.box;
+
   // The photo, its info and its buttons are keyed by photo, so stepping to
   // the next one starts from its thumbnail with a fresh progress bar. The
   // elements around them stay (do not key the overlay): a click outside the
@@ -133,16 +138,22 @@ export const PhotoOverlay = component$<PhotoOverlayProps>((props) => {
             hasInfo && "lg:h-auto lg:min-h-0 lg:pt-4 lg:pb-3",
           ]}
         >
-          <ProgressiveImage
-            key={photoKey}
-            src={props.src}
-            boxRef={box}
-            boxClass={
-              hasInfo
-                ? "relative flex h-(--photo-h) w-[90vw] items-center justify-center lg:h-auto lg:min-h-0 lg:flex-1"
-                : overlayClass.box
-            }
-          />
+          {props.info?.kind === "video" && typeof props.src !== "string" ? (
+            <VideoPlayer
+              key={photoKey}
+              src={props.src}
+              boxRef={box}
+              boxClass={boxClass}
+              label="動画"
+            />
+          ) : (
+            <ProgressiveImage
+              key={photoKey}
+              src={props.src}
+              boxRef={box}
+              boxClass={boxClass}
+            />
+          )}
         </div>
         {hasInfo && (
           <InfoPanel

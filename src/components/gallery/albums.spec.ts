@@ -8,6 +8,7 @@ import {
   parseAlbum,
   parseAlbumList,
 } from "./albums";
+import { HIDDEN_ORIGINAL, imageUrl } from "./images";
 import { parseMediaList } from "./types";
 
 const ID = "aabbccddee";
@@ -46,6 +47,16 @@ describe("parseAlbum", () => {
     ]);
     expect(parseAlbum({ ...album, photos: [], visibility: "public" })).toEqual(
       expect.objectContaining({ unlisted: false, photos: [] }),
+    );
+  });
+
+  it("keeps that a cover is a video, whose file is no image", () => {
+    const [a] = parseAlbumList([
+      { ...album, cover: { ...cover, file: "/a.mp4", kind: "video" } },
+    ]);
+    expect(a.cover.kind).toBe("video");
+    expect(imageUrl("https://b2/", a.cover, undefined, "h240")).toBe(
+      HIDDEN_ORIGINAL,
     );
   });
 

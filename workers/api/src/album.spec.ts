@@ -152,6 +152,36 @@ describe("getAlbum", () => {
     );
   });
 
+  it("shows a video as a photo, and says that its cover is one", async () => {
+    for (const [album, visibility, shown] of [
+      ["public", "public", true],
+      ["public", "unlisted", false],
+      ["unlisted", "unlisted", true],
+      ["unlisted", "private", false],
+    ] as const) {
+      const { raw, db } = setup(album);
+      raw
+        .prepare(
+          `INSERT INTO media (id, public_id, file, platform, visibility, kind, duration_ms)
+           VALUES (20, 'vdvdvdvdvd', '/clip.mp4', 'Real', ?, 'video', 1500)`,
+        )
+        .run(visibility);
+      raw.exec("INSERT INTO album_media (album_id, media_id) VALUES (1, 20)");
+      raw.exec("UPDATE album SET cover_media_id = 20");
+      const got = (await getAlbum(db, ALBUM))!;
+      const name = `${visibility} video in a ${album} album`;
+      expect(
+        got.photos.filter((p) => p.kind === "video").map((p) => p.duration_ms),
+        name,
+      ).toEqual(shown ? [1500] : []);
+      expect(got.cover.kind, name).toBe(shown ? "video" : "image");
+      if (!shown) expect(JSON.stringify(got)).not.toContain("vdvdvdvdvd");
+      expect(JSON.stringify(await listAlbums(db)).includes("vdvdvdvdvd")).toBe(
+        shown && album === "public",
+      );
+    }
+  });
+
   it("projects its photos: no private tag, and only what the levels allow", async () => {
     const { raw, db } = setup("unlisted");
     raw.exec(`UPDATE media SET latitude = 22.5, longitude = 114.0,

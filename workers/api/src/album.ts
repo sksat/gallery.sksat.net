@@ -112,12 +112,14 @@ const coverJSON = ({
   width,
   height,
   rotation,
+  kind,
 }: MediaItemJSON): AlbumSummaryJSON["cover"] => ({
   id,
   file,
   width,
   height,
   rotation,
+  kind,
 });
 
 const summary = (

@@ -42,6 +42,8 @@ const DETAIL = "mt-0.5 text-sm text-white/65";
 
 /** 24×24 stroke icons, one per kind of row. */
 const ICON = {
+  // A play triangle in a frame.
+  video: "M3 5h18v14H3zM10 9v6l5-3z",
   camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
   // An aperture.
   exposure:
@@ -270,7 +272,7 @@ interface PhotoInfoListProps {
 /**
  * The rest of a photo's metadata, after its title and exposure, as a
  * description list, exactly as photoInfo() gives it (only what the API
- * returned): the camera, what it was scanned with, its tags and their
+ * returned): a video's length, the camera, what it was scanned with, its tags and their
  * fields, and its file name. One row per kind, marked by an icon, with
  * the main value first and its details under it (beside it in the
  * overlay's one-line info). The overlay and the photo page show the same
@@ -283,6 +285,11 @@ export const PhotoInfoList = component$<PhotoInfoListProps>((props) => {
   const detail = row ? "text-white/60" : DETAIL;
   const items = (
     <>
+      {i.duration && (
+        <Row icon="video" label="長さ" id="info-duration" row={row}>
+          <dd class="tabular-nums">{i.duration}</dd>
+        </Row>
+      )}
       {(i.camera || i.body || i.lens) && (
         <Row icon="camera" label="カメラ" id="info-camera" row={row}>
           {i.camera && (

@@ -33,6 +33,7 @@ import {
   TakenText,
 } from "./photo-info-list";
 import { ProgressiveImage } from "./progressive-image";
+import { VideoPlayer } from "./video-player";
 import { ShareButton } from "./share-button";
 import { DEFAULT_TAG_MODE, mediaTags } from "./tags";
 import { transformMediaInfo, type MediaInfoJSON } from "./types";
@@ -92,6 +93,13 @@ const StepLink = component$<{ dir: "prev" | "next"; href: string }>(
     );
   },
 );
+
+/**
+ * The photo's box. Phones: its own shape at the screen's width (at most
+ * most of the screen tall), set before it loads so nothing shifts; 3:2
+ * when its size is not known. From sm: the band.
+ */
+const BOX = "relative max-h-[75svh] w-full sm:h-full sm:max-h-none";
 
 /**
  * A photo's detail page (/photo/<id>/detail/): the photo as a wide band
@@ -188,6 +196,8 @@ export const PhotoDetail = component$<{
   const onKeyDown = $((e: KeyboardEvent) => {
     if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.repeat) return;
     if (isTextTarget(e.target)) return;
+    // A focused video player seeks with the arrows itself.
+    if (e.target instanceof Element && e.target.closest("video")) return;
     if (e.key === "ArrowLeft") go("prev");
     else if (e.key === "ArrowRight") go("next");
   });
@@ -236,7 +246,13 @@ export const PhotoDetail = component$<{
           info.taken ? "" : "sr-only",
         ]}
       >
-        {info.taken ? <TakenText taken={info.taken} /> : "写真"}
+        {info.taken ? (
+          <TakenText taken={info.taken} />
+        ) : photo.kind === "video" ? (
+          "動画"
+        ) : (
+          "写真"
+        )}
       </h1>
 
       {/* The photo: a dark band across the whole page, the photo as large
@@ -247,16 +263,25 @@ export const PhotoDetail = component$<{
         class="relative overflow-hidden bg-black/45 shadow-[inset_0_1px_0_rgb(255_255_255/0.04),inset_0_-1px_0_rgb(255_255_255/0.04)]"
       >
         <div class="mx-auto flex max-w-[110rem] flex-col items-center gap-2 sm:h-[min(80svh,58rem)] sm:justify-center sm:px-24 sm:py-8">
-          <ProgressiveImage
-            src={{ id: photo.id, file: photo.file }}
-            boxRef={box}
-            // Phones: the photo's own shape at the screen's width (at most
-            // most of the screen tall), set before it loads so nothing
-            // shifts; 3:2 when its size is not known. From sm: the band.
-            boxClass="relative max-h-[75svh] w-full sm:h-full sm:max-h-none"
-            boxStyle={{ aspectRatio: aspect }}
-            alt={info.taken ? `${info.taken.text} の写真` : "写真"}
-          />
+          {photo.kind === "video" ? (
+            // The previous / next zones (StepLink) are in the band's side
+            // padding, so they never cover the player's controls.
+            <VideoPlayer
+              src={{ id: photo.id, file: photo.file, kind: "video" }}
+              boxRef={box}
+              boxClass={BOX}
+              boxStyle={{ aspectRatio: aspect }}
+              label={info.taken ? `${info.taken.text} の動画` : "動画"}
+            />
+          ) : (
+            <ProgressiveImage
+              src={{ id: photo.id, file: photo.file }}
+              boxRef={box}
+              boxClass={BOX}
+              boxStyle={{ aspectRatio: aspect }}
+              alt={info.taken ? `${info.taken.text} の写真` : "写真"}
+            />
+          )}
         </div>
         {(ctx.prevHref || ctx.nextHref) && (
           <div class="flex px-3 pb-3 sm:contents">

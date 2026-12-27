@@ -117,6 +117,13 @@ export type MediaItemJSON = {
    * Empty when there are none, or the tags are hidden.
    */
   tag_fields: PublicTagField[];
+  /**
+   * A photo or a video (admin migration 0025). A video plays from
+   * /video/<id> (the image Worker); its images (/img/<id>) are its poster.
+   */
+  kind: "image" | "video";
+  /** A video's length; null for photos. */
+  duration_ms: number | null;
 };
 
 /** A platform's kind (admin migration 0014). */
@@ -164,7 +171,10 @@ export type AlbumSummaryJSON = {
   first: string | null;
   last: string | null;
   /** The chosen cover, or its first photo: what an image URL needs. */
-  cover: Pick<MediaItemJSON, "id" | "file" | "width" | "height" | "rotation">;
+  cover: Pick<
+    MediaItemJSON,
+    "id" | "file" | "width" | "height" | "rotation" | "kind"
+  >;
   /** The public tag it took the place of: links to that tag lead here. */
   replaced_tag: string | null;
 };
