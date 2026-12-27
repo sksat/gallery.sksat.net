@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
+import { goToPlace } from "./places";
+
 // Albums: /album/ and /album/<id>/. Test data: the albums at the end of
 // e2e/fixture.sql.
 
@@ -24,7 +26,7 @@ test.describe("public albums", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "アルバム" }).click();
+    await goToPlace(page, "アルバム");
     await expect(page).toHaveURL(/\/album\/$/);
     const cards = page.getByTestId("album-card");
     await expect(cards).toHaveCount(2);
@@ -86,7 +88,7 @@ test.describe("public albums", () => {
     await page.goto(`/album/${TRIP}/`);
     await page.getByTestId("tag-chip").filter({ hasText: "film" }).click();
     await expect(page).toHaveURL(`/album/${TRIP}/?tag=film`);
-    await expect(page.getByTestId("result-count")).toHaveText("1 枚");
+    await expect(page.getByTestId("result-count")).toHaveText("3 枚中 1 枚");
     await openTile(page, 0);
     await expect(page).toHaveURL(`/photo/reaxxxxxxa/?album=${TRIP}&tag=film`);
   });

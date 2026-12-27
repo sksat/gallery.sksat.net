@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
+import { goToPlace } from "./places";
+
 // Test data: e2e/fixture.sql. reaxxxxxxa is at an exact position and
 // reaxxxxxxb only to the city; the VRChat, private and hidden positions
 // must not appear. The map style has no tiles (VITE_MAP_STYLE_URL).
@@ -25,7 +27,7 @@ const mapReady = (page: Page) =>
 const browseMap = async (page: Page) => {
   const external = await noExternalRequests(page);
   await page.goto("/");
-  await page.getByRole("link", { name: "地図", exact: true }).click();
+  await goToPlace(page, "地図");
   await expect(page).toHaveURL(/\/map\/$/);
   await mapReady(page);
 

@@ -1,40 +1,33 @@
-import { component$ } from "@builder.io/qwik";
-
-import { SiteNav } from "../layout/site-nav";
+import { BackLink } from "../layout/back-link";
 import { ALBUM_LIST_HREF, type AlbumSummary } from "./albums";
 
-/** Above the gallery when it shows one album (/album/<id>/). */
-export const AlbumHeader = component$<{ album: AlbumSummary }>(({ album }) => (
-  <div class="mb-5 px-1">
-    <div class="flex flex-wrap items-center gap-x-3">
-      {/* Plain <a>s: see the note in components/layout/header.tsx. */}
-      <nav aria-label="戻る" class="flex gap-4 text-sm">
-        <a
-          href={ALBUM_LIST_HREF}
-          class="inline-flex min-h-11 items-center opacity-80 hover:opacity-100 sm:min-h-8"
-        >
-          ← アルバム
-        </a>
-        <a
-          href="/"
-          class="inline-flex min-h-11 items-center opacity-80 hover:opacity-100 sm:min-h-8"
-        >
-          すべての写真
-        </a>
-      </nav>
-      <SiteNav section={ALBUM_LIST_HREF} />
-    </div>
+interface AlbumHeaderProps {
+  album: AlbumSummary;
+  /** Its photos shown now, and all of them. */
+  shown: number;
+  total: number;
+}
+
+/**
+ * Above the gallery when it shows one album (/album/<id>/). An inline
+ * component: as a component$, Qwik (1.20) can stop updating the count
+ * (see filter-chip.tsx).
+ */
+export const AlbumHeader = ({ album, shown, total }: AlbumHeaderProps) => (
+  <div class="mb-4 px-1">
+    <BackLink href={ALBUM_LIST_HREF} label="アルバム" />
     <h1
       data-testid="album-title"
-      class="mt-2 text-2xl font-semibold tracking-tight text-balance sm:text-3xl"
+      class="mt-1 text-2xl font-semibold tracking-tight text-balance sm:text-3xl"
     >
       {album.title}
     </h1>
-    {album.period && (
-      <p data-testid="album-period" class="mt-1 text-sm opacity-70">
-        {album.period}
-      </p>
-    )}
+    <p class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-sm tabular-nums opacity-70">
+      {album.period && <span data-testid="album-period">{album.period}</span>}
+      <span data-testid="result-count" aria-live="polite">
+        {shown === total ? `${total} 枚` : `${total} 枚中 ${shown} 枚`}
+      </span>
+    </p>
     {album.description && (
       <p
         data-testid="album-description"
@@ -44,4 +37,4 @@ export const AlbumHeader = component$<{ album: AlbumSummary }>(({ album }) => (
       </p>
     )}
   </div>
-));
+);

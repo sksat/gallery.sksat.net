@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 
-import { imagesSettled } from "./images";
+import { FULL_PAGE, imagesSettled } from "./images";
 
 // Fixture: e2e/fixture.sql (see public/test-media/README.md).
 
@@ -44,14 +44,14 @@ for (const [label, viewport, suffix] of [
     test("camera page", async ({ page }) => {
       await cameraPage(page);
       await expect(page).toHaveScreenshot(`camera-virtuallens2${suffix}.png`, {
-        fullPage: true,
+        ...FULL_PAGE,
       });
     });
 
     test("camera list", async ({ page }) => {
       await cameraList(page);
       await expect(page).toHaveScreenshot(`camera-list${suffix}.png`, {
-        fullPage: true,
+        ...FULL_PAGE,
       });
     });
   });

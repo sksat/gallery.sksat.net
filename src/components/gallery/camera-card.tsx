@@ -16,7 +16,7 @@ export const CameraCard = component$<{ summary: CameraSummary }>(
   ({ summary: { camera, count, cover } }) => (
     <li
       data-testid="camera-card"
-      class="relative overflow-hidden rounded border border-white/15 transition-colors hover:border-white/50"
+      class="relative isolate overflow-hidden rounded border border-white/15 transition-colors hover:border-white/50"
     >
       <div class="aspect-[4/3] bg-white/5">
         {cover && (

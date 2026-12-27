@@ -1,0 +1,7 @@
+/* In a full-page screenshot the bar fixed to the bottom of the screen
+   would cover the middle of the page. */
+@media not ((min-width: 640px) and (hover: hover) and (pointer: fine)) {
+  nav[aria-label="サイト"] {
+    visibility: hidden;
+  }
+}

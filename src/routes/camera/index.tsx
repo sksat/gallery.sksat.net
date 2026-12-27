@@ -7,7 +7,7 @@ import {
   type CameraSummary,
 } from "~/components/gallery/cameras";
 import { transformMediaInfo } from "~/components/gallery/types";
-import { TopLine } from "~/components/layout/site-nav";
+import { PageTitle } from "~/components/layout/page-title";
 import { cameraListOgp, ogpHead, type Ogp } from "~/components/ogp";
 import { useGalleryIndex } from "../layout";
 
@@ -31,13 +31,10 @@ export const useCameraList = routeLoader$<CameraList>(async (event) => {
 export default component$(() => {
   const list = useCameraList();
   return (
-    <div class="px-2 py-3 sm:px-3">
-      <TopLine />
-      <h1 class="mb-4 px-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-        カメラ
-      </h1>
+    <div class="px-2 py-2 sm:px-3">
+      <PageTitle title="カメラ" />
       {list.value.cameras.length === 0 ? (
-        <p class="px-1 opacity-80">カメラの情報がまだありません。</p>
+        <p class="opacity-80">カメラの情報がまだありません。</p>
       ) : (
         <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {list.value.cameras.map((summary) => (

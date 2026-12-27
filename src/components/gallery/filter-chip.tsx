@@ -1,14 +1,14 @@
 import type { PropsOf } from "@builder.io/qwik";
 
 /**
- * The filter bar's pill shape (tags, the camera, the sort): one height,
+ * The filter bar's pill shape (tags, the camera): one height,
  * 40px on touch screens' widths.
  */
 export const CHIP =
   "inline-flex min-h-10 items-center rounded-full border text-sm transition-colors sm:min-h-9";
 
 /** A filter that is off, or on (filled with the accent). */
-export const CHIP_OFF = "border-white/30 hover:border-white/70";
+export const CHIP_OFF = "border-transparent bg-white/[0.09] hover:bg-white/15";
 export const CHIP_ON =
   "border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-bg)]";
 

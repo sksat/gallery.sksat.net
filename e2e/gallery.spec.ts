@@ -617,3 +617,218 @@ test("gallery: the next photo starts at the top, not scrolled to the info", asyn
   await expectShown(page, "reaxxxxxxa");
   await expect.poll(scrollTop).toBe(0);
 });
+
+test.describe("the filters on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("are one line that scrolls, showing the chosen tag", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const chips = page.getByTestId("tag-chip");
+    await expect(chips.first()).toBeVisible({ timeout: 10000 });
+    const tops = await chips.evaluateAll((els) => [
+      ...new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))),
+    ]);
+    expect(tops).toHaveLength(1);
+    // The page itself does not scroll sideways.
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390);
+
+    // The last tag, out of view at first, when a link chose it.
+    const last = chips.last();
+    await expect(last).not.toBeInViewport();
+    const tag = await last.evaluate((el) => el.firstChild?.textContent?.trim());
+    await page.goto(`/?tag=${encodeURIComponent(tag!)}`);
+    const chosen = page.locator("[data-testid=tag-chip][aria-pressed=true]");
+    await expect(chosen).toBeInViewport({ ratio: 1, timeout: 10000 });
+  });
+});
+
+test("the site's places on a phone: a bar at the bottom", async ({ page }) => {
+  const site = page.getByRole("navigation", { name: "サイト" });
+  const footer = page.locator("footer");
+
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto("/");
+  await expect(page.getByTestId("gallery-image").first()).toBeVisible({
+    timeout: 10000,
+  });
+  const bar = (await site.boundingBox())!;
+  expect(bar.y + bar.height).toBe(600);
+  // The end of the page is above it.
+  await footer.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const end = (await footer.boundingBox())!;
+  expect(end.y + end.height).toBeLessThanOrEqual(bar.y);
+  // An open photo covers it.
+  await page.getByTestId("gallery-image").first().click();
+  await expect(page.getByTestId("overlay")).toBeVisible();
+  expect(
+    await site.evaluate((nav) => {
+      const r = nav.getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + 30);
+      return nav.contains(top);
+    }),
+  ).toBe(false);
+});
+
+test.describe("the site's menu, with a mouse", () => {
+  const parts = (page: Page) => ({
+    button: page.getByRole("button", { name: "メニュー" }),
+    menu: page.getByTestId("site-menu"),
+  });
+
+  test("opens on hover, over the page, and closes behind the pointer", async ({
+    page,
+  }) => {
+    // (No photos here, whose loading would change the page's height.)
+    await page.goto("/calendar/2023/");
+    const { button, menu } = parts(page);
+    const main = page.getByRole("main");
+    const before = await main.boundingBox();
+    await expect(menu).toBeHidden();
+
+    await button.hover();
+    await expect(menu).toBeVisible();
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(await main.boundingBox()).toEqual(before);
+    // On its way down to a link, and resting there.
+    const from = (await button.boundingBox())!;
+    const link = menu.getByRole("link", { name: "地図" });
+    const to = (await link.boundingBox())!;
+    await page.mouse.move(from.x + 18, from.y + from.height + 3);
+    await page.waitForTimeout(500);
+    await expect(menu).toBeVisible();
+    await page.mouse.move(to.x + 60, to.y + 20, { steps: 4 });
+    await page.waitForTimeout(500);
+    await expect(menu).toBeVisible();
+
+    await page.mouse.move(900, 600);
+    await expect(menu).toBeHidden();
+  });
+
+  test("a click keeps it open until a press elsewhere", async ({ page }) => {
+    await page.goto("/");
+    const { button, menu } = parts(page);
+    await button.click();
+    await expect(menu).toBeVisible();
+    await page.mouse.move(900, 600);
+    await page.waitForTimeout(500);
+    await expect(menu).toBeVisible();
+    await page.mouse.click(900, 10);
+    await expect(menu).toBeHidden();
+  });
+
+  test("the keyboard opens it, and Esc goes back to the button", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const { button, menu } = parts(page);
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(menu.getByRole("link", { name: "写真" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(button).toBeFocused();
+  });
+
+  test("its button covers nothing, on any page", async ({ page }) => {
+    for (const path of [
+      "/",
+      "/?date=2023-12-02",
+      "/album/",
+      "/album/abxxxxxxxa/",
+      "/calendar/",
+      "/calendar/2023/",
+      "/map/",
+      "/camera/",
+      "/camera/virtuallens2/",
+      "/photo/vrcxxxxxxa/detail/",
+    ]) {
+      await page.goto(path);
+      for (const width of [640, 800, 900, 1100, 1240, 1280]) {
+        await page.setViewportSize({ width, height: 700 });
+        const covered = await parts(page).button.evaluate((button) => {
+          const b = button.getBoundingClientRect();
+          return [...document.querySelectorAll("main :is(a, button, h1, span)")]
+            .filter((el) => {
+              // The text itself: a title's box is as wide as the page.
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              return [...range.getClientRects()].some(
+                (r) =>
+                  r.width > 0 &&
+                  r.left < b.right &&
+                  r.right > b.left &&
+                  r.top < b.bottom &&
+                  r.bottom > b.top,
+              );
+            })
+            .map((el) => el.textContent);
+        });
+        expect(covered, `${path} at ${width}px`).toEqual([]);
+      }
+    }
+  });
+});
+
+test.describe("a tablet", () => {
+  test.use({
+    viewport: { width: 1024, height: 768 },
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test("has the site's places at the bottom: nothing can hover", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const bar = await page
+      .getByRole("navigation", { name: "サイト" })
+      .boundingBox();
+    expect(bar).toMatchObject({ x: 0, width: 1024 });
+    expect(bar!.y + bar!.height).toBe(768);
+  });
+});
+
+test("the bar on a phone leaves while scrolling down, and is back on the way up", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto("/calendar/2023/");
+  const site = page.getByRole("navigation", { name: "サイト" });
+  // One at a time: a frame has one scroll event, whatever moved in it.
+  const scroll = (y: number) =>
+    page.evaluate(
+      (to) =>
+        new Promise<void>((done) => {
+          addEventListener("scroll", () => requestAnimationFrame(() => done()), {
+            once: true,
+          });
+          scrollTo(0, to);
+        }),
+      y,
+    );
+  await expect(site).toBeInViewport({ ratio: 1 });
+
+  await scroll(150);
+  await scroll(400);
+  await expect(site).not.toBeInViewport();
+  await scroll(360);
+  await expect(site).toBeInViewport({ ratio: 1 });
+
+  await scroll(500);
+  await expect(site).not.toBeInViewport();
+  // The keyboard reaches it all the same.
+  await site.getByRole("link", { name: "写真" }).focus();
+  await expect(site).toBeInViewport({ ratio: 1 });
+  await site.getByRole("link", { name: "写真" }).blur();
+  await expect(site).not.toBeInViewport();
+
+  // There again at the end of the page, which has room for it.
+  await scroll(10_000);
+  await expect(site).toBeInViewport({ ratio: 1 });
+});

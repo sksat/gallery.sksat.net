@@ -2,7 +2,7 @@ import { component$, useSignal } from "@builder.io/qwik";
 
 import { formatDateKey } from "@shared/calendar/calendar";
 
-import { SiteNav } from "../layout/site-nav";
+import { BackLink } from "../layout/back-link";
 import { Manufacturer } from "./camera-header";
 import {
   CAMERA_KIND_LABELS,
@@ -33,27 +33,6 @@ const period = (first: string, last: string) =>
   first === last
     ? formatDateKey(first)
     : `${formatDateKey(first)} – ${formatDateKey(last)}`;
-
-// Plain <a>s: see the note in components/layout/header.tsx.
-const BackLinks = component$(() => (
-  <div class="flex flex-wrap items-center gap-x-3">
-    <nav aria-label="戻る" class="flex gap-4 text-sm">
-      <a
-        href={CAMERA_LIST_HREF}
-        class="inline-flex min-h-11 items-center opacity-80 hover:opacity-100 sm:min-h-8"
-      >
-        ← カメラ一覧
-      </a>
-      <a
-        href="/"
-        class="inline-flex min-h-11 items-center opacity-80 hover:opacity-100 sm:min-h-8"
-      >
-        すべての写真
-      </a>
-    </nav>
-    <SiteNav />
-  </div>
-));
 
 /**
  * The camera a camera page (/camera/<slug>/) is about: its pictures (one
@@ -93,10 +72,10 @@ export const CameraProfile = component$<{
       aria-labelledby="camera-name"
       class="px-1"
     >
-      <BackLinks />
+      <BackLink href={CAMERA_LIST_HREF} label="カメラ" />
       <div
         class={[
-          "mt-3 grid gap-x-10 gap-y-6",
+          "mt-2 grid gap-x-10 gap-y-6",
           pictures && "md:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]",
         ]}
       >

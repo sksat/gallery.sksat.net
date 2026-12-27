@@ -3,7 +3,7 @@ import { routeLoader$, type DocumentHead } from "@builder.io/qwik-city";
 
 import { imageUrl } from "~/components/gallery/images";
 import { PUBLIC_ID_RE } from "~/components/gallery/types";
-import { TopLine } from "~/components/layout/site-nav";
+import { PageTitle } from "~/components/layout/page-title";
 import { PhotoMap } from "~/components/map/photo-map";
 import { placeOf, publicPlaces, type MapPlace } from "~/components/map/places";
 import { mapOgp, ogpHead, type Ogp } from "~/components/ogp";
@@ -45,21 +45,16 @@ export default component$(() => {
   );
   const count = places.reduce((n, p) => n + p.items.length, 0);
   return (
-    <div class="px-2 py-3 sm:px-3">
-      <TopLine />
-      <h1 class="mb-3 px-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-        地図
-      </h1>
+    <div class="px-2 py-2 sm:px-3">
+      <PageTitle title="地図" />
       {places.length === 0 ? (
-        <p class="px-1 opacity-80">
-          撮影場所を公開している写真はまだありません。
-        </p>
+        <p class="opacity-80">撮影場所を公開している写真はまだありません。</p>
       ) : (
         <>
           <PhotoMap places={places} focus={focus} />
           {/* The same places as a list: for the keyboard and screen
               readers, and to find a place on the map. */}
-          <section aria-label="場所の一覧" class="mt-4 px-1">
+          <section aria-label="場所の一覧" class="mt-4">
             <p class="mb-2 text-sm opacity-80">
               {places.length} か所 · {count} 枚
             </p>

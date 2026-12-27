@@ -5,10 +5,10 @@ import { component$ } from "@builder.io/qwik";
 import LogoSksat from "~/media/sksat-round.png?jsx";
 import HeaderSksat from "~/media/sksat-header.png?jsx";
 
-// The illustration and the logo only: the site's links are in each page's
-// first line (SiteNav, components/layout/site-nav.tsx).
+// The illustration and the logo only: the site's places are in SiteNav
+// (site-nav.tsx).
 export default component$(() => (
-  <header class="relative h-32 overflow-hidden">
+  <header class="relative isolate h-32 overflow-hidden">
     {/* The face in the illustration is on the left; below xl it would sit
         under the centred title. There the image is drawn wider and moved
         left by the same amount, so the face sits beside the title (cut at

@@ -23,7 +23,6 @@ import { albumPhotoContext, photoContext } from "./detail";
 import { imageUrl, photoSize } from "./images";
 import { isTextTarget } from "./keys";
 import { galleryUrl } from "./logic";
-import { SiteNav } from "../layout/site-nav";
 import { MiniMap } from "../map/mini-map";
 import { MiniCalendar } from "./mini-calendar";
 import { photoInfo } from "./photo-info";
@@ -209,7 +208,8 @@ export const PhotoDetail = component$<{
       document:onKeyDown$={onKeyDown}
       class="pb-14"
     >
-      <div class="mx-auto flex max-w-6xl items-center gap-3 px-3 py-2 sm:px-6">
+      {/* `menu:`: clear of the site's menu button (site-nav.tsx). */}
+      <div class="menu:max-xl:pl-16 mx-auto flex max-w-6xl items-center gap-3 px-4 py-2 sm:px-6">
         {/* Plain <a>s: see the note in components/layout/header.tsx. */}
         <a
           href={ctx.backHref}
@@ -221,8 +221,7 @@ export const PhotoDetail = component$<{
           </span>
           <span class="truncate">{backLabel}</span>
         </a>
-        <span class="ml-auto flex shrink-0 items-center gap-1">
-          <SiteNav />
+        <span class="ml-auto shrink-0">
           <ShareButton photoId={photo.id} variant="inline" />
         </span>
       </div>
@@ -282,7 +281,7 @@ export const PhotoDetail = component$<{
               <div
                 data-testid="camera-card"
                 class={[
-                  "relative flex items-center gap-4 transition-colors hover:bg-white/[0.08]",
+                  "relative isolate flex items-center gap-4 transition-colors hover:bg-white/[0.08]",
                   cover ? "p-3" : "px-4 py-3",
                   CARD,
                 ]}

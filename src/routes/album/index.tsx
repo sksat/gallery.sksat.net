@@ -3,7 +3,7 @@ import { routeLoader$, type DocumentHead } from "@builder.io/qwik-city";
 
 import { AlbumCard } from "~/components/gallery/album-card";
 import type { AlbumSummary } from "~/components/gallery/albums";
-import { TopLine } from "~/components/layout/site-nav";
+import { PageTitle } from "~/components/layout/page-title";
 import { albumListOgp, ogpHead, type Ogp } from "~/components/ogp";
 import { loadAlbums, UNAVAILABLE } from "~/lib/api";
 import { useGalleryIndex } from "../layout";
@@ -35,13 +35,10 @@ export const useAlbumList = routeLoader$<AlbumList>(async (event) => {
 export default component$(() => {
   const list = useAlbumList();
   return (
-    <div class="px-2 py-3 sm:px-3">
-      <TopLine />
-      <h1 class="mb-4 px-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-        アルバム
-      </h1>
+    <div class="px-2 py-2 sm:px-3">
+      <PageTitle title="アルバム" />
       {list.value.albums.length === 0 ? (
-        <p class="px-1 opacity-80">アルバムはまだありません。</p>
+        <p class="opacity-80">アルバムはまだありません。</p>
       ) : (
         <ul class="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {list.value.albums.map((album) => (
