@@ -87,9 +87,9 @@ describe("an album's photos", () => {
     expect(added).toBe(3);
     expect(await order(db, id)).toEqual([1, 3, 7]);
     // 3 is in it already, 99 is no photo.
-    expect(await addToAlbum(db, id, [3, 2, 99])).toEqual({
+    expect(await addToAlbum(db, id, [3, 2, 99])).toMatchObject({
       title: "旅",
-      added: [2],
+      undo: { ids: [2] },
     });
     expect(await order(db, id)).toEqual([1, 2, 3, 7]);
     expect(await addToAlbum(db, 99, [1])).toBeNull();
@@ -184,11 +184,7 @@ describe("undo", () => {
       s,
       async () => (await createAlbum(db, { title: "B", ids: [1] })).undo,
     );
-    await undoes(s, async () => ({
-      kind: "add",
-      albumId: id,
-      ids: (await addToAlbum(db, id, [3, 6, 7]))!.added,
-    }));
+    await undoes(s, async () => (await addToAlbum(db, id, [3, 6, 7]))!.undo);
     await undoes(s, async () => ({
       kind: "remove",
       albumId: id,
@@ -241,6 +237,19 @@ describe("an undo after a later change (another tab)", () => {
     raw.exec(later);
     expect(await undoAlbum(db, undo)).toMatchObject({ ok: false });
     expect(await getAlbum(db, id)).not.toBeNull();
+  });
+
+  it("does not take out a photo that was added again since", async () => {
+    const { raw, db } = setup();
+    const { id } = await createAlbum(db, { title: "A" });
+    const { undo } = (await addToAlbum(db, id, [1, 2]))!;
+    await removeFromAlbum(db, id, [1]);
+    await addToAlbum(db, id, [1]);
+    raw.exec(
+      "UPDATE album_media SET added_at = '2030-01-01T00:00:00.000Z' WHERE media_id = 1",
+    );
+    expect(await undoAlbum(db, undo)).toEqual({ ok: true });
+    expect(await order(db, id)).toEqual([1]);
   });
 
   it("does not undo a move over a later one", async () => {

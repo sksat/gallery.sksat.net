@@ -324,12 +324,12 @@ const addPhotos = (
          CROSS JOIN media m ON m.id = j.value
          CROSS JOIN album a ON ${"id" in album ? "a.id" : "a.public_id"} = ?2
        WHERE true
-       ON CONFLICT DO NOTHING RETURNING media_id`,
+       ON CONFLICT DO NOTHING RETURNING media_id, added_at`,
     )
     .bind(JSON.stringify(ids), "id" in album ? album.id : album.publicId);
 
-const mediaIds = (res: D1Result<unknown>): number[] =>
-  ((res.results ?? []) as { media_id: number }[]).map((r) => r.media_id);
+const addedRows = (res: D1Result<unknown>) =>
+  (res.results ?? []) as { media_id: number; added_at: string }[];
 
 /** A new album, with these photos; `added` is how many. */
 export const createAlbum = async (
@@ -356,17 +356,19 @@ export const createAlbum = async (
   const { id, at } = (row.results ?? [])[0] as { id: number; at: string };
   return {
     id,
-    added: mediaIds(added).length,
+    added: addedRows(added).length,
     undo: { kind: "create", albumId: id, at },
   };
 };
 
-/** Null when there is no such album. */
+type AddUndo = Extract<AlbumUndo, { kind: "add" }>;
+
+/** `undo.ids` are the photos that were new; null when there is no such album. */
 export const addToAlbum = async (
   db: D1Database,
   albumId: number,
   ids: readonly number[],
-): Promise<{ title: string; added: number[] } | null> => {
+): Promise<{ title: string; undo: AddUndo } | null> => {
   const [album, added] = await db.batch<unknown>([
     db.prepare("SELECT title FROM album WHERE id = ?").bind(albumId),
     addPhotos(db, ids, { id: albumId }),
@@ -374,7 +376,18 @@ export const addToAlbum = async (
     contentVersionStatement(db),
   ]);
   const row = (album.results ?? [])[0] as { title: string } | undefined;
-  return row ? { title: row.title, added: mediaIds(added) } : null;
+  if (!row) return null;
+  const rows = addedRows(added);
+  return {
+    title: row.title,
+    undo: {
+      kind: "add",
+      albumId,
+      ids: rows.map((r) => r.media_id),
+      // One statement: the same for all of them.
+      at: rows[0]?.added_at ?? "",
+    },
+  };
 };
 
 /** Take photos out of an album; the photos themselves stay. */
@@ -647,10 +660,6 @@ export const undoAlbum = async (
   db: D1Database,
   u: AlbumUndo,
 ): Promise<{ ok: true } | { ok: false; error: string }> => {
-  if (u.kind === "add") {
-    await removeFromAlbum(db, u.albumId, u.ids);
-    return { ok: true };
-  }
   if (u.kind === "edit") {
     const row = await db
       .prepare("SELECT * FROM album WHERE id = ?")
@@ -673,6 +682,18 @@ export const undoAlbum = async (
   const drop = (id: number) =>
     db.prepare("DELETE FROM album WHERE id = ?").bind(id);
   switch (u.kind) {
+    case "add":
+      stmts.push(
+        // Not one taken out and added again since.
+        db
+          .prepare(
+            `DELETE FROM album_media WHERE album_id = ?1 AND added_at = ?3
+               AND media_id IN (SELECT value FROM json_each(?2))`,
+          )
+          .bind(u.albumId, JSON.stringify(u.ids), u.at),
+        touch(db, u.albumId),
+      );
+      break;
     case "create":
       stmts.push(untouched(db, u), drop(u.albumId));
       break;

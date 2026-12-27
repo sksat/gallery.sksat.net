@@ -44,7 +44,7 @@ const at = z.string().max(40);
 
 /** What a change returned (AlbumUndo), sent back to undo it. */
 export const albumUndoSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("add"), albumId: id, ids }),
+  z.object({ kind: z.literal("add"), albumId: id, ids, at }),
   z.object({ kind: z.literal("remove"), albumId: id, rows }),
   z.object({ kind: z.literal("create"), albumId: id, at }),
   z.object({
@@ -119,8 +119,8 @@ export const addPhotosToAlbum = server$(async function (
     ok: true,
     albumId,
     title: r.title,
-    added: r.added.length,
-    undo: { kind: "add", albumId, ids: r.added },
+    added: r.undo.ids.length,
+    undo: r.undo,
   };
 });
 

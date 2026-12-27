@@ -139,8 +139,8 @@ export const dropIndex = (
  * what was done since (in another tab), it does nothing if that moved on.
  */
 export type AlbumUndo =
-  /** Photos added: taken out again. */
-  | { kind: "add"; albumId: number; ids: number[] }
+  /** Photos added (`at`: their added_at): taken out again. */
+  | { kind: "add"; albumId: number; ids: number[]; at: string }
   /** Photos taken out: back at their places. */
   | { kind: "remove"; albumId: number; rows: AlbumMediaRow[] }
   /** An album made (with its photos): gone again. */

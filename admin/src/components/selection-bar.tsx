@@ -489,8 +489,8 @@ export const SelectionBar = component$<Props>(
             class={quietTool}
           >
             <Icon d={ALBUM_ICON} />
-            {/* The icon alone where the words would wrap the bar. */}
-            <span class="sm:max-lg:sr-only">アルバム…</span>
+            {/* From sm the icon alone, as the arrows. */}
+            <span class="sm:sr-only">アルバム…</span>
           </button>
           <button
             type="button"
