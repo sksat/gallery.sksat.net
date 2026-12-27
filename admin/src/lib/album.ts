@@ -156,9 +156,7 @@ export type AlbumUndo =
       positions: [number, number | null][];
     }
   /** Its title, description, visibility or cover, and what they became. */
-  | { kind: "edit"; albumId: number; before: AlbumEdit; after: AlbumEdit }
-  /** An album made from a tag: gone, and the tag back on its photos. */
-  | { kind: "from-tag"; albumId: number; at: string; tag: TagSnapshot };
+  | { kind: "edit"; albumId: number; before: AlbumEdit; after: AlbumEdit };
 
 export type AlbumMediaRow = {
   id: number;
@@ -184,16 +182,6 @@ export type AlbumSnapshot = {
   replacedTag: string | null;
   createdAt: string;
   photos: AlbumMediaRow[];
-};
-
-export type TagSnapshot = {
-  name: string;
-  /** Whether it was public (a tag without a row is private). */
-  public: boolean;
-  /** Its row, when it was deleted. */
-  row: { id: number; createdAt: string } | null;
-  /** The photos it was taken off: id, and where in their tags it was. */
-  photos: [number, number][];
 };
 
 /** What the toast says after アルバムに追加. */

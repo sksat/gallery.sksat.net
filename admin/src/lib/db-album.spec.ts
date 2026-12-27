@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { AlbumUndo } from "./album";
 import {
   addToAlbum,
-  albumFromTag,
   createAlbum,
   deleteAlbum,
   editAlbum,
@@ -12,14 +11,12 @@ import {
   listAlbums,
   listPhotoAlbums,
   moveInAlbum,
-  planTagAlbum,
   removeFromAlbum,
   sortAlbumByTaken,
   undoAlbum,
 } from "./db-album";
 import { CONTENT_VERSION_KEY } from "./last-good";
 import { migratedSqlite, sqliteD1 } from "./sqlite-d1";
-import { UPLOAD_RULES_KEY } from "./upload-rules";
 
 const setup = () => {
   const raw = migratedSqlite();
@@ -56,12 +53,7 @@ const snapshot = (raw: DatabaseSync) => ({
   photos: raw
     .prepare("SELECT * FROM album_media ORDER BY album_id, media_id")
     .all(),
-  media: raw
-    .prepare("SELECT id, tags, tag_visibility, visibility FROM media")
-    .all(),
-  tags: raw.prepare("SELECT * FROM tag ORDER BY id").all(),
-  cameras: raw.prepare("SELECT * FROM camera_tag").all(),
-  fields: raw.prepare("SELECT * FROM tag_field").all(),
+  media: raw.prepare("SELECT * FROM media").all(),
 });
 
 /** `change` alters something and bumps; undoing it alters it all back. */
@@ -214,6 +206,8 @@ describe("undo", () => {
           coverId: null,
         }))!,
     );
+    // Written by hand, and kept all the same.
+    s.raw.exec("UPDATE album SET replaced_tag = 'trip'");
     await undoes(s, async () => ({
       kind: "delete",
       album: (await deleteAlbum(db, id))!,
@@ -247,10 +241,6 @@ describe("an undo after a later change (another tab)", () => {
     raw.exec(later);
     expect(await undoAlbum(db, undo)).toMatchObject({ ok: false });
     expect(await getAlbum(db, id)).not.toBeNull();
-    const t = await fromTag(db, "trip");
-    raw.exec(later);
-    expect(await undoAlbum(db, t.undo)).toMatchObject({ ok: false });
-    expect(await getAlbum(db, t.id)).not.toBeNull();
   });
 
   it("does not undo a move over a later one", async () => {
@@ -260,169 +250,6 @@ describe("an undo after a later change (another tab)", () => {
     raw.exec(later);
     expect(await undoAlbum(db, undo)).toMatchObject({ ok: false });
     expect(await order(db, id)).toEqual([3, 1, 2]);
-  });
-
-  it("does not put a private tag's photos on a public tag of its name", async () => {
-    const { raw, db } = setup();
-    const { undo } = await fromTag(db, "memo");
-    raw.exec("DELETE FROM tag WHERE name = 'memo'");
-    raw.exec("INSERT INTO tag (name, public) VALUES ('memo', 1)");
-    const before = snapshot(raw);
-    expect(await undoAlbum(db, undo)).toMatchObject({ ok: false });
-    expect(snapshot(raw)).toEqual(before);
-  });
-});
-
-const fromTag = async (db: D1Database, tag: string) => {
-  const r = await albumFromTag(db, tag);
-  if (!r.ok) throw new Error(r.error);
-  return r;
-};
-
-const tagsOf = (raw: DatabaseSync) =>
-  Object.fromEntries(
-    (
-      raw.prepare("SELECT id, tags FROM media").all() as {
-        id: number;
-        tags: string;
-      }[]
-    ).map((r) => [r.id, JSON.parse(r.tags) as string[]]),
-  );
-
-describe("an album from a tag", () => {
-  it("has its photos and its public state, and takes it off them", async () => {
-    const { raw, db } = setup();
-    expect(await planTagAlbum(db, "trip")).toEqual({
-      tag: "trip",
-      visibility: "public",
-      count: 3,
-      hidden: 1,
-      kept: null,
-      rules: 0,
-    });
-    const r = await fromTag(db, "trip");
-    // The one in the trash too, so it is there when restored; not the one
-    // that hides the tag.
-    expect(await order(db, r.id)).toEqual([1, 2, 3, 4]);
-    expect(raw.prepare("SELECT * FROM album").get()).toMatchObject({
-      title: "trip",
-      visibility: "public",
-      replaced_tag: "trip",
-    });
-    expect(tagsOf(raw)).toMatchObject({
-      1: ["film"],
-      2: ["film"],
-      3: [],
-      4: [],
-      // Keeps the tag, still hidden, and so the tag's row.
-      5: ["trip"],
-    });
-    expect(
-      raw.prepare("SELECT tag_visibility FROM media WHERE id = 5").get(),
-    ).toEqual({ tag_visibility: '{"trip":"hidden"}' });
-    expect(raw.prepare("SELECT public FROM tag WHERE id = 1").get()).toEqual({
-      public: 1,
-    });
-  });
-
-  it("removes the tag's row when no photo keeps it, and undoes it all", async () => {
-    const s = setup();
-    s.raw.exec("DELETE FROM media WHERE id = 5");
-    await undoes(s, async () => (await fromTag(s.db, "trip")).undo);
-    await fromTag(s.db, "trip");
-    expect(
-      s.raw.prepare("SELECT COUNT(*) AS n FROM tag WHERE name = 'trip'").get(),
-    ).toEqual({ n: 0 });
-  });
-
-  it("undoes with a photo that hides the tag, too", async () => {
-    const s = setup();
-    await undoes(s, async () => (await fromTag(s.db, "trip")).undo);
-  });
-
-  it("keeps an edit made to a photo's tags before the undo", async () => {
-    const { raw, db } = setup();
-    const { undo } = await fromTag(db, "trip");
-    raw.exec(`UPDATE media SET tags = '["sea","film"]' WHERE id = 2`);
-    expect(await undoAlbum(db, undo)).toEqual({ ok: true });
-    expect(tagsOf(raw)[2]).toEqual(["sea", "trip", "film"]);
-  });
-
-  it("is private from a private tag, whose name no link gives away", async () => {
-    const { raw, db } = setup();
-    await fromTag(db, "memo");
-    expect(raw.prepare("SELECT * FROM album").get()).toMatchObject({
-      title: "memo",
-      visibility: "private",
-      replaced_tag: null,
-    });
-  });
-
-  it("does not take over links to a public tag that was never shown", async () => {
-    const { raw, db } = setup();
-    raw.exec("UPDATE media SET visibility = 'private'");
-    await fromTag(db, "trip");
-    expect(raw.prepare("SELECT replaced_tag FROM album").get()).toEqual({
-      replaced_tag: null,
-    });
-  });
-
-  it("leaves a tag with fields on its photos", async () => {
-    const s = setup();
-    const { raw, db } = s;
-    raw.exec(`INSERT INTO tag_field (id, tag_id, label, type) VALUES (10, 1, '宿', 'text');
-      UPDATE media SET tag_values = '{"10":"x"}' WHERE id = 1;`);
-    const before = snapshot(raw);
-    expect(await planTagAlbum(db, "trip")).toMatchObject({ kept: "fields" });
-    await undoes(s, async () => (await fromTag(db, "trip")).undo);
-    await fromTag(db, "trip");
-    const after = snapshot(raw);
-    expect([after.media, after.tags, after.fields]).toEqual([
-      before.media,
-      before.tags,
-      before.fields,
-    ]);
-    // The tag still works, so its links do too.
-    expect(raw.prepare("SELECT replaced_tag FROM album").get()).toEqual({
-      replaced_tag: null,
-    });
-  });
-
-  it("takes the photos a camera passes the tag on to, and leaves the tag", async () => {
-    const { raw, db } = setup();
-    raw.exec(
-      "INSERT INTO camera_tag (camera_id, tag, propagate) VALUES (1, 'trip', 1)",
-    );
-    const before = snapshot(raw);
-    expect(await planTagAlbum(db, "trip")).toMatchObject({
-      kept: "camera",
-      count: 4,
-    });
-    const r = await fromTag(db, "trip");
-    expect(await order(db, r.id)).toEqual([1, 2, 3, 4, 7]);
-    const after = snapshot(raw);
-    expect([after.media, after.tags, after.cameras]).toEqual([
-      before.media,
-      before.tags,
-      before.cameras,
-    ]);
-  });
-
-  it("counts the upload rules that give the tag", async () => {
-    const { raw, db } = setup();
-    raw.prepare("INSERT INTO setting (key, value) VALUES (?, ?)").run(
-      UPLOAD_RULES_KEY,
-      JSON.stringify([
-        { id: "a", actions: { tags: ["trip"] } },
-        { id: "b", actions: { platform: "Real" } },
-      ]),
-    );
-    expect(await planTagAlbum(db, "trip")).toMatchObject({ rules: 1 });
-  });
-
-  it("refuses a tag with no photo", async () => {
-    const { db } = setup();
-    expect((await albumFromTag(db, "nope")).ok).toBe(false);
   });
 });
 

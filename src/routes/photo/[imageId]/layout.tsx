@@ -8,12 +8,7 @@ import type {
 import { albumParam, type Album } from "~/components/gallery/albums";
 import { PUBLIC_ID_RE, type MediaInfoJSON } from "~/components/gallery/types";
 import { ogpHead, photoOgp, type Ogp } from "~/components/ogp";
-import {
-  loadAlbum,
-  loadPhoto,
-  replacedTagRedirect,
-  UNAVAILABLE,
-} from "~/lib/api";
+import { loadAlbum, loadPhoto, UNAVAILABLE } from "~/lib/api";
 import { useGalleryIndex } from "../../layout";
 
 type PhotoPage = {
@@ -56,8 +51,6 @@ export const usePhotoPage = routeLoader$<PhotoPage>(async (event) => {
     );
   }
   const { media } = await event.resolveValue(useGalleryIndex);
-  const to = await replacedTagRedirect(event, media);
-  if (to !== null) throw event.redirect(302, to);
   return {
     photo,
     unlisted: !media.some((m) => m.id === photo.id),

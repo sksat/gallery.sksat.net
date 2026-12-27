@@ -1,21 +1,18 @@
 // Albums, as called from the browser outside a route's own actions
-// (server$, like the sheets' loads): what an action on /media/ or /tag/
-// changes there, the page does not show, so its loaders need not run
-// again. The changes are db-album.ts; every input is checked here.
+// (server$, like the sheets' loads): what they change, /media/ does not
+// show, so its loaders need not run again. The changes are db-album.ts;
+// every input is checked here.
 import { server$, z } from "@builder.io/qwik-city";
 import { validateAlbumTitle, type AlbumUndo } from "./album";
 import {
   addToAlbum,
-  albumFromTag,
   createAlbum,
   listAlbumChoices,
   listPhotoAlbums,
-  planTagAlbum,
   removeFromAlbum,
   undoAlbum,
   type AlbumChoice,
   type PhotoAlbum,
-  type TagAlbumPlan,
 } from "./db-album";
 import { getDB } from "./env";
 import { PUBLIC_ID_RE } from "./public-id";
@@ -78,22 +75,6 @@ export const albumUndoSchema = z.discriminatedUnion("kind", [
     before: edit,
     after: edit,
   }),
-  z.object({
-    kind: z.literal("from-tag"),
-    albumId: id,
-    at,
-    tag: z.object({
-      name: z.string().min(1).max(200),
-      public: z.boolean(),
-      row: z
-        .object({
-          id,
-          createdAt: z.string().max(40),
-        })
-        .nullable(),
-      photos: z.array(z.tuple([id, z.number().int().min(0)])).max(100_000),
-    }),
-  }),
 ]);
 
 /** The albums to add photos to, and how many of the photos each has. */
@@ -147,18 +128,6 @@ export const undoAlbumChange = server$(async function (
   undo: AlbumUndo,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   return undoAlbum(getDB(this.platform), albumUndoSchema.parse(undo));
-});
-
-const tagName = z.string().min(1).max(200);
-
-export const loadTagAlbumPlan = server$(async function (
-  tag: string,
-): Promise<TagAlbumPlan> {
-  return planTagAlbum(getDB(this.platform), tagName.parse(tag));
-});
-
-export const makeAlbumFromTag = server$(async function (tag: string) {
-  return albumFromTag(getDB(this.platform), tagName.parse(tag));
 });
 
 export const loadPhotoAlbums = server$(async function (

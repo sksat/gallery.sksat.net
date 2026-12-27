@@ -171,7 +171,7 @@ const renamedChoices = (
   return next === choices ? raw : storedChoiceMap(next);
 };
 
-export const setTags = (
+const setTags = (
   db: D1Database,
   rows: readonly PhotoWrite[],
 ): D1PreparedStatement => db.prepare(SET_TAGS_SQL).bind(JSON.stringify(rows));
@@ -195,7 +195,7 @@ const setRules = (
 // unless the write changed `n` rows: either every place is rewritten or
 // none is.
 const CONFLICT_MARK = "malformed JSON";
-export const changed = (db: D1Database, n: number): D1PreparedStatement =>
+const changed = (db: D1Database, n: number): D1PreparedStatement =>
   db
     .prepare(
       "SELECT json(CASE WHEN changes() = ?1 THEN '0' ELSE '!' END) AS ok",

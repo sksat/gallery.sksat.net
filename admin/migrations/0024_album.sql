@@ -18,10 +18,11 @@
 --   not show (removed from it, private, …): its first shown photo is used
 --   instead. Kept when that photo is taken out, so putting it back brings
 --   the cover back.
--- album.replaced_tag: the public tag the album was made from (タグ →
---   アルバムにする), when the public site showed that tag: links to
---   `/?tag=<name>` lead to the album while it is public. NULL otherwise, so
---   a private tag's name is never here.
+-- album.replaced_tag: a tag the album took the place of: links to
+--   `/?tag=<name>` that were shared lead to the album while it is public.
+--   Nothing in the UI sets it: it is written by hand (SQL) when such a tag
+--   is turned into an album, and only for one that was public and on a
+--   public photo, as the album's page gives the name away.
 CREATE TABLE album (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
   public_id      TEXT NOT NULL UNIQUE

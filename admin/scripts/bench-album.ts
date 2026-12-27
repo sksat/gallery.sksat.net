@@ -11,13 +11,11 @@ import * as api from "../../workers/api/src/album";
 import { listPublicMedia } from "../../workers/api/src/query";
 import {
   addToAlbum,
-  albumFromTag,
   getAlbum,
   listAlbumChoices,
   listAlbums,
   listPhotoAlbums,
   moveInAlbum,
-  planTagAlbum,
   removeFromAlbum,
 } from "../src/lib/db-album";
 
@@ -40,8 +38,7 @@ for (const f of readdirSync(resolve(adminRoot, "migrations"))
   await db.batch(unstable_splitSqlQuery(sql).map((s) => db.prepare(s)));
 }
 
-// Half the photos public, a tenth unlisted, the rest private; BIG of them
-// with the tag "trip".
+// Half the photos public, a tenth unlisted, the rest private.
 await db
   .prepare(
     `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
@@ -49,13 +46,13 @@ await db
      SELECT '/VRChat/2026/p' || i || '.png', 'VRChat',
        strftime('%Y-%m-%dT%H:%M:%SZ', 1767225600 + i * 3600, 'unixepoch'),
        CASE WHEN i % 10 < 5 THEN 'public' WHEN i % 10 = 5 THEN 'unlisted' ELSE 'private' END,
-       'ready', CASE WHEN i <= ?2 THEN '["trip","film"]' ELSE '["film"]' END, 1000000
+       'ready', '["film"]', 1000000
      FROM n`,
   )
-  .bind(N, BIG)
+  .bind(N)
   .run();
 await db.batch([
-  db.prepare("INSERT INTO tag (name, public) VALUES ('trip', 1), ('film', 1)"),
+  db.prepare("INSERT INTO tag (name, public) VALUES ('film', 1)"),
   db
     .prepare(
       `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
@@ -139,8 +136,6 @@ await measure("admin: take out 100 photos", (d) => removeFromAlbum(d, 1, some));
 await measure("admin: move a photo to the front", (d) =>
   moveInAlbum(d, 1, [BIG], 1),
 );
-await measure("admin: tag → album, dialog", (d) => planTagAlbum(d, "trip"));
-await measure("admin: tag → album", (d) => albumFromTag(d, "trip"));
 
 // Not built: what they would cost.
 console.log("\nNot built:");

@@ -1,5 +1,4 @@
-// Albums (/album/ and /album/<id>/): what the API gives, their URLs, and
-// where links to a tag that became an album lead.
+// Albums (/album/ and /album/<id>/): what the API gives, and their URLs.
 import { formatPeriod } from "@shared/album/album";
 import { parseDateKey } from "@shared/calendar/calendar";
 import type { ImageSource } from "./images";
@@ -9,7 +8,7 @@ import {
   parseMediaItem,
   parseMediaList,
   PUBLIC_ID_RE,
-  type MediaIndex,
+  transformMediaInfo,
   type MediaInfoJSON,
 } from "./types";
 
@@ -25,7 +24,7 @@ export type AlbumSummary = {
   /** 「2026年10月1日〜5日」, of its photos' public dates. */
   period: string | null;
   cover: Exclude<ImageSource, string>;
-  /** The public tag it took the place of (replacedTagUrl). */
+  /** The public tag it took the place of, whose links lead to it. */
   replacedTag: string | null;
 };
 
@@ -158,38 +157,14 @@ export const albumParam = (params: URLSearchParams): string | null => {
   return id !== null && PUBLIC_ID_RE.test(id) ? id : null;
 };
 
-/** The tags of a URL's filter that no listed photo has. */
-export const goneTags = (params: URLSearchParams, media: MediaIndex) => {
-  const { tags } = parseTagFilter(params);
-  if (tags.length === 0) return [];
-  const known = new Set(media.flatMap(mediaTags));
-  return tags.filter((t) => !known.has(t));
-};
-
-/**
- * Where a link to a tag leads once the tag became an album (「アルバムに
- * する」 in the admin): the album with the rest of the link's filter
- * (`/?tag=旅行&tag=film` → `/album/<id>/?tag=film`), and for a photo opened
- * from that list, the photo in the album. Null when there is nothing to
- * follow: the tag is on a photo (again), no public album took its place,
- * or the filter was "any of these tags", which an album cannot stand for.
- * Its sort order and date are left out: an album has its own order.
- */
-export const replacedTagUrl = (
-  url: Pick<URL, "pathname" | "searchParams">,
-  albums: readonly Pick<AlbumSummary, "id" | "replacedTag">[],
-  media: MediaIndex,
+/** The tag of a link to one (`/?tag=<name>`) that no listed photo has. */
+export const goneTag = (
+  params: URLSearchParams,
+  media: readonly MediaInfoJSON[],
 ): string | null => {
-  const filter = parseTagFilter(url.searchParams);
-  if (filter.mode === "or" && filter.tags.length > 1) return null;
-  for (const tag of goneTags(url.searchParams, media)) {
-    const album = albums.find((a) => a.replacedTag === tag);
-    if (!album) continue;
-    const rest = { ...filter, tags: filter.tags.filter((t) => t !== tag) };
-    const camera = url.searchParams.get("camera") || null;
-    return url.pathname === "/"
-      ? albumUrl(album.id, rest, camera)
-      : withQuery(url.pathname, filterParams(album.id, rest, camera));
-  }
-  return null;
+  const { tags } = parseTagFilter(params);
+  return tags.length === 1 &&
+    !media.some((m) => mediaTags(transformMediaInfo(m)).includes(tags[0]))
+    ? tags[0]
+    : null;
 };

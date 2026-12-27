@@ -1,10 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { folderWith, tick, tile } from "./files-helpers";
-import { setTags as setEditorTags } from "./tag-editor-helpers";
+import { folderWith, tick } from "./files-helpers";
 
-// Albums: made from the selection, edited on their own page, and made of a
-// tag, each with 元に戻す. On photos uploaded into folders of its own; the
-// albums it makes are deleted at the end.
+// Albums: made from the selection and edited on their own page, each change
+// with 元に戻す. On photos uploaded into a folder of its own; the album it
+// makes is deleted at the end.
 
 const toast = (page: Page) => page.getByTestId("toast");
 const undo = async (page: Page) => {
@@ -120,51 +119,3 @@ test("add to a new album, reorder, set the cover, take out and delete, with undo
   await expect(page.getByTestId("file-tile")).toHaveCount(3);
 });
 
-test("make an album of a tag, and undo it", async ({ page }) => {
-  const TAG = "e2e-album-tag";
-  await folderWith(page, "albtag", ["t.png"]);
-  await tile(page, "t.png").dblclick();
-  await expect(page).toHaveURL(/\/media\/\d+\//);
-  const photo = new URL(page.url()).pathname;
-  await setEditorTags(page, TAG);
-  await page.getByRole("button", { name: "保存", exact: true }).click();
-  await expect(page.getByText(/ に保存しました。/)).toBeVisible();
-
-  await page.goto("/tag/");
-  const row = page.getByTestId("tag-row").filter({ hasText: TAG });
-  await page.getByRole("button", { name: `${TAG}をアルバムにする` }).click();
-  const dialog = page.getByTestId("tag-album");
-  await expect(dialog).toContainText("写真 1 枚で");
-  await dialog.getByRole("button", { name: "アルバムにする" }).click();
-  await expect(toast(page)).toContainText("1 枚を追加しました。");
-  await expect(row).toHaveCount(0);
-  await page.goto(photo);
-  await expect(page.getByTestId("photo-albums")).toContainText(TAG);
-  await expect(page.getByTestId("tag-chip")).toHaveCount(0);
-
-  // Again, undone: the tag is back and the album gone.
-  await page.goto("/album/");
-  await page
-    .getByTestId("album-card")
-    .filter({ hasText: TAG })
-    .getByRole("link")
-    .click();
-  await page.getByRole("button", { name: "アルバムを削除" }).click();
-  await expect(
-    page.getByRole("heading", { name: "アルバムがありません" }),
-  ).toBeVisible();
-  await page.goto(photo);
-  await setEditorTags(page, TAG);
-  await page.getByRole("button", { name: "保存", exact: true }).click();
-  await expect(page.getByText(/ に保存しました。/)).toBeVisible();
-  await page.goto("/tag/");
-  await page.getByRole("button", { name: `${TAG}をアルバムにする` }).click();
-  await dialog.getByRole("button", { name: "アルバムにする" }).click();
-  await expect(row).toHaveCount(0);
-  await undo(page);
-  await expect(row).toContainText("1 枚");
-  await page.goto("/album/");
-  await expect(
-    page.getByTestId("album-card").filter({ hasText: TAG }),
-  ).toHaveCount(0);
-});

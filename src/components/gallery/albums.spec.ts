@@ -4,11 +4,11 @@ import {
   albumPhotoDetailUrl,
   albumPhotoUrl,
   albumUrl,
+  goneTag,
   parseAlbum,
   parseAlbumList,
-  replacedTagUrl,
 } from "./albums";
-import { transformMediaInfo, parseMediaList } from "./types";
+import { parseMediaList } from "./types";
 
 const ID = "aabbccddee";
 const PHOTO = "reaxxxxxxa";
@@ -90,37 +90,17 @@ describe("URLs within an album", () => {
   });
 });
 
-describe("replacedTagUrl", () => {
-  const media = parseMediaList([
-    { id: PHOTO, file: null, platform: "Real", tags: ["film"] },
-  ]).map(transformMediaInfo);
-  const albums = [{ id: ID, replacedTag: "2026-10 旅行" }];
-  const to = (path: string) =>
-    replacedTagUrl(new URL(path, "https://gallery.sksat.net"), albums, media);
-  const tag = encodeURIComponent("2026-10 旅行");
-
-  it("leads a tag's links to the album that took its place", () => {
-    expect(to(`/?tag=${tag}`)).toBe(`/album/${ID}/`);
-    expect(to(`/?tag=${tag}&tag=film&sort=old`)).toBe(`/album/${ID}/?tag=film`);
-    expect(to(`/?camera=gr&tag=${tag}`)).toBe(`/album/${ID}/?camera=gr`);
-    expect(to(`/photo/${PHOTO}/?tag=${tag}&tag=film`)).toBe(
-      `/photo/${PHOTO}/?album=${ID}&tag=film`,
-    );
-  });
-
-  it("leaves any other link alone", () => {
-    expect(to("/")).toBeNull();
-    expect(to("/?tag=film")).toBeNull();
-    expect(to("/?tag=unknown")).toBeNull();
-    // "Any of these" is no album.
-    expect(to(`/?tag=${tag}&tag=film&mode=or`)).toBeNull();
-    // The tag is in use again.
-    expect(
-      replacedTagUrl(
-        new URL("https://gallery.sksat.net/?tag=film"),
-        [{ id: ID, replacedTag: "film" }],
-        media,
-      ),
-    ).toBeNull();
+describe("goneTag", () => {
+  it("is the one tag of a link that no photo has", () => {
+    const media = parseMediaList([
+      { id: PHOTO, file: null, platform: "Real", tags: ["film"] },
+    ]);
+    const gone = (query: string) => goneTag(new URLSearchParams(query), media);
+    expect(gone("tag=2026-10 旅行")).toBe("2026-10 旅行");
+    expect(gone("")).toBeNull();
+    expect(gone("tag=film")).toBeNull();
+    expect(gone("tag=Real")).toBeNull();
+    // With another tag it is a filter, not a link to the tag.
+    expect(gone("tag=2026-10 旅行&tag=film")).toBeNull();
   });
 });

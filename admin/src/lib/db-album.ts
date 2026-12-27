@@ -1,7 +1,7 @@
 // Albums in D1 (migration 0024; db-album.spec.ts, on the real schema).
 // Each write is one D1 batch with the content version bump, and returns
 // what its undo needs (AlbumUndo, album.ts). Nothing here changes a photo
-// itself, but albumFromTag, which takes the tag off its photos.
+// itself.
 //
 // album_media's primary key (album_id, media_id) makes an album's photos
 // one range; a photo's albums go by idx_album_media_media.
@@ -12,7 +12,6 @@ import {
   type AlbumSort,
   type AlbumVisibility,
 } from "@shared/album/album";
-import { ownTagChoice, parseTagVisibility } from "@shared/tag-field/tag-field";
 import {
   albumShown,
   moveBefore,
@@ -21,15 +20,12 @@ import {
   type AlbumSnapshot,
   type AlbumUndo,
   type Shown,
-  type TagSnapshot,
 } from "./album";
-import { changed, commit, CONFLICT, setTags } from "./db-tag-rename";
+import { commit, CONFLICT } from "./db-tag-rename";
 import { contentVersionStatement } from "./last-good";
 import { parseOverrides, siteDefaults, type MetadataLevels } from "./metadata";
 import { generatePublicId } from "./public-id";
-import { parseTagList } from "./tag-rename";
-import { LIVE_PHOTO, type MediaPlatform, type Visibility } from "./types";
-import { UPLOAD_RULES_KEY } from "./upload-rules";
+import type { MediaPlatform, Visibility } from "./types";
 
 type AlbumRow = {
   id: number;
@@ -627,229 +623,6 @@ const restoreAlbum = (
   putBack(db, a.id, a.photos),
 ];
 
-// ---- An album from a tag ----
-
-/** Photos with the tag of their own, in the trash or uploading too. */
-export const TAGGED_SQL = `SELECT id, tags, tag_visibility, visibility,
-    ${LIVE_PHOTO} AS live FROM media
-  WHERE json_valid(tags) AND EXISTS (
-    SELECT 1 FROM json_each(media.tags) j
-    WHERE j.type = 'text' AND j.value = ?1)`;
-
-/** Photos that have it only because their camera passes it on (0011). */
-export const PASSED_ON_SQL = `SELECT m.id, m.tags, m.tag_visibility,
-    m.visibility, (m.status = 'ready' AND m.trashed_at IS NULL) AS live
-  FROM camera_tag ct CROSS JOIN media m ON m.camera_id = ct.camera_id
-  WHERE ct.tag = ?1 AND ct.propagate = 1`;
-
-/** Why a tag stays on its photos when an album is made from it. */
-export type TagKept = "fields" | "camera";
-
-/** What making an album from a tag will do, for the dialog to say. */
-export type TagAlbumPlan = {
-  tag: string;
-  /** The album's visibility: the tag's (public, or private). */
-  visibility: "private" | "public";
-  /** Photos that go into the album. */
-  count: number;
-  /** Photos that hide the tag: left out, and they keep it. */
-  hidden: number;
-  /** The tag has fields, or a camera has it: it stays everywhere. */
-  kept: TagKept | null;
-  /** How many upload rules give photos this tag. */
-  rules: number;
-};
-
-type Tagged = {
-  id: number;
-  tags: string;
-  tag_visibility: string | null;
-  visibility: Visibility;
-  live: number;
-};
-
-const readTag = async (db: D1Database, tag: string) => {
-  const [rows, cameras, rules, own, passed] = await db.batch<unknown>([
-    db
-      .prepare(
-        `SELECT id, public, created_at,
-           (SELECT COUNT(*) FROM tag_field f WHERE f.tag_id = tag.id) AS fields
-         FROM tag WHERE name = ?`,
-      )
-      .bind(tag),
-    db.prepare("SELECT camera_id FROM camera_tag WHERE tag = ?").bind(tag),
-    db
-      .prepare(
-        `SELECT COUNT(*) AS n FROM setting s, json_each(s.value) r
-         WHERE s.key = ?1 AND EXISTS (
-           SELECT 1 FROM json_each(r.value, '$.actions.tags') t
-           WHERE t.value = ?2)`,
-      )
-      .bind(UPLOAD_RULES_KEY, tag),
-    db.prepare(TAGGED_SQL).bind(tag),
-    db.prepare(PASSED_ON_SQL).bind(tag),
-  ]);
-  const row = (rows.results ?? [])[0] as
-    | { id: number; public: number; created_at: string; fields: number }
-    | undefined;
-  const tagged = (own.results ?? []) as Tagged[];
-  const ids = new Set(tagged.map((t) => t.id));
-  const all = [
-    ...tagged,
-    ...((passed.results ?? []) as Tagged[]).filter((t) => !ids.has(t.id)),
-  ];
-  // A photo that hides the tag must not be tied to it by the album's
-  // title. (Read as the API Worker reads it.)
-  const hides = (t: Tagged) =>
-    ownTagChoice(parseTagVisibility(t.tag_visibility), tag) === "hidden";
-  const kept: TagKept | null =
-    (row?.fields ?? 0) > 0
-      ? "fields"
-      : (cameras.results ?? []).length > 0
-        ? "camera"
-        : null;
-  return {
-    row,
-    own: tagged,
-    members: all.filter((t) => !hides(t)),
-    hidden: all.filter(hides),
-    kept,
-    rules: ((rules.results ?? [])[0] as { n: number } | undefined)?.n ?? 0,
-  };
-};
-
-export const planTagAlbum = async (
-  db: D1Database,
-  tag: string,
-): Promise<TagAlbumPlan> => {
-  const t = await readTag(db, tag);
-  const live = (list: Tagged[]) => list.filter((p) => p.live === 1).length;
-  return {
-    tag,
-    visibility: t.row?.public === 1 ? "public" : "private",
-    count: live(t.members),
-    hidden: live(t.hidden),
-    kept: t.kept,
-    rules: t.rules,
-  };
-};
-
-type FromTagUndo = Extract<AlbumUndo, { kind: "from-tag" }>;
-
-/**
- * Make an album of a tag's photos, named after it and as public as it is,
- * and take the tag off them:
- * - photos in the trash or not finished go in too (not shown), so they are
- *   right when they come back;
- * - a photo that hides the tag (0021) is left out and keeps the tag, and
- *   with it the tag's row;
- * - a tag with fields (0010) or on a camera (0011) stays everywhere: its
- *   photos' values, and the photos of that camera to come, depend on it;
- * - links to `/?tag=<tag>` follow the album (replaced_tag) when the tag
- *   went away and the public site showed it.
- */
-export const albumFromTag = async (
-  db: D1Database,
-  tag: string,
-  publicId = generatePublicId(),
-): Promise<
-  | { ok: true; id: number; added: number; undo: FromTagUndo }
-  | { ok: false; error: string }
-> => {
-  const t = await readTag(db, tag);
-  if (t.members.length === 0) {
-    return { ok: false, error: `『${tag}』の写真がありません` };
-  }
-  const isPublic = t.row?.public === 1;
-  const members = new Set(t.members.map((m) => m.id));
-  const off = t.kept
-    ? []
-    : t.own.flatMap((p) => {
-        const tags = parseTagList(p.tags);
-        const at = tags?.indexOf(tag) ?? -1;
-        return tags && at >= 0 && members.has(p.id) ? [{ p, tags, at }] : [];
-      });
-  const dropRow = t.kept === null && t.hidden.length === 0 && t.row;
-  const wasShown =
-    isPublic &&
-    t.kept === null &&
-    t.members.some((m) => m.live === 1 && m.visibility === "public");
-
-  const stmts: D1PreparedStatement[] = [
-    db
-      .prepare(
-        `INSERT INTO album (public_id, title, visibility, replaced_tag)
-         VALUES (?1, ?2, ?3, ?4)`,
-      )
-      .bind(
-        publicId,
-        tag,
-        isPublic ? "public" : "private",
-        wasShown ? tag : null,
-      ),
-    addPhotos(db, [...members], { publicId }),
-  ];
-  if (off.length > 0) {
-    stmts.push(
-      setTags(
-        db,
-        off.map(
-          ({ p, tags }) =>
-            [
-              p.id,
-              p.tags,
-              JSON.stringify(tags.filter((x) => x !== tag)),
-              p.tag_visibility,
-              p.tag_visibility,
-            ] as const,
-        ),
-      ),
-      changed(db, off.length),
-    );
-  }
-  if (dropRow) {
-    stmts.push(
-      // Not if it got a field or a camera since it was read.
-      db
-        .prepare(
-          `DELETE FROM tag WHERE id = ?1
-             AND NOT EXISTS (SELECT 1 FROM tag_field WHERE tag_id = ?1)
-             AND NOT EXISTS (SELECT 1 FROM camera_tag WHERE tag = ?2)`,
-        )
-        .bind(dropRow.id, tag),
-      changed(db, 1),
-    );
-  }
-  stmts.push(contentVersionStatement(db));
-  if (!(await commit(db, stmts))) return { ok: false, error: CONFLICT.error };
-  const album = await db
-    .prepare("SELECT id, updated_at AS at FROM album WHERE public_id = ?")
-    .bind(publicId)
-    .first<{ id: number; at: string }>();
-  if (!album) return { ok: false, error: CONFLICT.error };
-  return {
-    ok: true,
-    id: album.id,
-    added: t.members.filter((m) => m.live === 1).length,
-    undo: {
-      kind: "from-tag",
-      albumId: album.id,
-      at: album.at,
-      tag: {
-        name: tag,
-        public: isPublic,
-        row: dropRow
-          ? {
-              id: dropRow.id,
-              createdAt: dropRow.created_at,
-            }
-          : null,
-        photos: off.map(({ p, at }) => [p.id, at]),
-      },
-    },
-  };
-};
-
 /** Fails the batch (`commit`) where `condition` does not hold. */
 const must = (
   db: D1Database,
@@ -868,65 +641,6 @@ const untouched = (db: D1Database, u: { albumId: number; at: string }) =>
     u.albumId,
     u.at,
   );
-
-/**
- * The tag back on the photos it was taken off, and its row. Not when the
- * tag was made again, or changed, to be public where it was private (or the
- * other way): the undo must not publish what was not.
- */
-const restoreTag = async (
-  db: D1Database,
-  t: TagSnapshot,
-): Promise<D1PreparedStatement[]> => {
-  const stmts: D1PreparedStatement[] = [
-    must(
-      db,
-      "NOT EXISTS (SELECT 1 FROM tag WHERE name = ?1 AND public <> ?2)",
-      t.name,
-      t.public ? 1 : 0,
-    ),
-  ];
-  if (t.row) {
-    stmts.push(
-      // (Made again meanwhile: that one stays.)
-      db
-        .prepare(
-          `INSERT INTO tag (id, name, public, created_at) VALUES (?1, ?2, ?3, ?4)
-           ON CONFLICT DO NOTHING`,
-        )
-        .bind(t.row.id, t.name, t.public ? 1 : 0, t.row.createdAt),
-    );
-  }
-  if (t.photos.length === 0) return stmts;
-  const at = new Map(t.photos);
-  const now =
-    (
-      await db
-        .prepare(
-          `SELECT id, tags, tag_visibility FROM media
-           WHERE id IN (SELECT value FROM json_each(?))`,
-        )
-        .bind(JSON.stringify([...at.keys()]))
-        .all<{ id: number; tags: string; tag_visibility: string | null }>()
-    ).results ?? [];
-  const rows = now.flatMap((r) => {
-    const tags = parseTagList(r.tags);
-    if (!tags || tags.includes(t.name)) return [];
-    const next = [...tags];
-    next.splice(Math.min(at.get(r.id) ?? next.length, next.length), 0, t.name);
-    return [
-      [
-        r.id,
-        r.tags,
-        JSON.stringify(next),
-        r.tag_visibility,
-        r.tag_visibility,
-      ] as const,
-    ];
-  });
-  if (rows.length > 0) stmts.push(setTags(db, rows), changed(db, rows.length));
-  return stmts;
-};
 
 /** Undo a change (what it returned), in one batch. */
 export const undoAlbum = async (
@@ -973,13 +687,6 @@ export const undoAlbum = async (
         untouched(db, u),
         setPositions(db, u.albumId, u.positions),
         setSort(db, u.albumId, u.sort),
-      );
-      break;
-    case "from-tag":
-      stmts.push(
-        untouched(db, u),
-        ...(await restoreTag(db, u.tag)),
-        drop(u.albumId),
       );
       break;
   }

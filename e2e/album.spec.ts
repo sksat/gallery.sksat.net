@@ -93,11 +93,11 @@ test.describe("public albums", () => {
 
   test("a link to the tag it replaced leads to it", async ({ page }) => {
     const tag = encodeURIComponent("2023-12 旅行");
-    await page.goto(`/?tag=${tag}&tag=film&sort=old`);
-    await expect(page).toHaveURL(`/album/${TRIP}/?tag=film`);
-    await expect(page.getByTestId("result-count")).toHaveText("1 枚");
-    await page.goto(`/photo/reaxxxxxxa/?tag=${tag}`);
-    await expect(page).toHaveURL(`/photo/reaxxxxxxa/?album=${TRIP}`);
+    await page.goto(`/?tag=${tag}`);
+    await expect(page).toHaveURL(`/album/${TRIP}/`);
+    // Any other tag no photo has finds no photo, as before.
+    await page.goto("/?tag=unknown");
+    await expect(page).toHaveURL("/?tag=unknown");
   });
 });
 

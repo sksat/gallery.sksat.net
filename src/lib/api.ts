@@ -9,17 +9,16 @@
 import type { RequestEventBase } from "@builder.io/qwik-city";
 
 import {
-  goneTags,
+  albumUrl,
+  goneTag,
   parseAlbum,
   parseAlbumList,
-  replacedTagUrl,
   type Album,
   type AlbumSummary,
 } from "~/components/gallery/albums";
 import {
   parseMediaItem,
   parseMediaList,
-  transformMediaInfo,
   type CameraJSON,
   type MediaInfoJSON,
 } from "~/components/gallery/types";
@@ -118,20 +117,19 @@ export const loadCamera = async (
   ) ?? null;
 
 /**
- * Where a link to a tag that became an album leads (replacedTagUrl), or
- * null. The albums are read only when the URL's filter has a tag no
- * photo has.
+ * The album a shared `/?tag=<name>` link leads to, when one took the
+ * place of the tag (album.replaced_tag). The albums are read only for a tag
+ * no photo has.
  */
-export const replacedTagRedirect = async (
-  event: Pick<RequestEventBase, "platform" | "url">,
+export const replacedTagUrl = async (
+  event: Pick<RequestEventBase, "platform" | "query">,
   media: MediaInfoJSON[],
 ): Promise<string | null> => {
-  const { url } = event;
-  if (!url.searchParams.has("tag")) return null;
-  const index = media.map(transformMediaInfo);
-  if (goneTags(url.searchParams, index).length === 0) return null;
+  const tag = goneTag(event.query, media);
+  if (tag === null) return null;
   try {
-    return replacedTagUrl(url, await loadAlbums(event), index);
+    const album = (await loadAlbums(event)).find((a) => a.replacedTag === tag);
+    return album ? albumUrl(album.id) : null;
   } catch (error) {
     // The filter then finds no photo, as for any unknown tag.
     console.error("Failed to load the albums:", error);
