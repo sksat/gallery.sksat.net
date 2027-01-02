@@ -203,7 +203,7 @@ importers:
         version: 1.20.5(patch_hash=0f98a715582820c799f6ab6f0c250e2c7af1e97fd2cc1caa754f5c55fdc8e64c)(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(rollup@4.68.5)(supports-color@10.2.2)(tsx@4.23.16)(typescript@6.0.3)
       '@cloudflare/workers-types':
         specifier: ^5.0.0
-        version: 5.20261217.1
+        version: 5.20261227.1
       '@playwright/test':
         specifier: 1.66.1
         version: 1.66.1
@@ -320,6 +320,9 @@ packages:
 
   '@cloudflare/workers-types@5.20261217.1':
     resolution: {integrity: sha512-0Mav2trcrOoKasQhMZ23WjvmwMMRGfM2obbKsn24dWEq6i/75pZHy/4qNLkqrPQZjNG1N02o3zZokwbw74Zdqg==}
+
+  '@cloudflare/workers-types@5.20261227.1':
+    resolution: {integrity: sha512-IOfKM+ZSuVV98MrvvPOaHxArNLGr253KD8hLmrYJhBiiWKYydffJpN18qr78mxt16g0nEQ2djrYM27gRppFDBA==}
 
   '@cloudflare/workers-utils@0.67.1':
     resolution: {integrity: sha512-VOobtXfJ3bn1+SxNNywwKzP/I0hxteHygZI8hPjoxqXSBgsIARDrhCuLE3pkhiMCjSep/I9BBhaKjHKqW85otA==}
@@ -2033,6 +2036,8 @@ snapshots:
     optional: true
 
   '@cloudflare/workers-types@5.20261217.1': {}
+
+  '@cloudflare/workers-types@5.20261227.1': {}
 
   '@cloudflare/workers-utils@0.67.1(vitest@5.1.2(@types/node@26.6.12)(vite@7.3.8(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.16)(yaml@2.9.1)))':
     dependencies:
